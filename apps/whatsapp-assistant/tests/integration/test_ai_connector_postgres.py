@@ -138,9 +138,39 @@ async def test_sign_in_and_look_up_end_to_end_on_the_real_api(setup, monkeypatch
             assert got["isError"] is False, got
             assert "Green Villa AIC" in got["content"][0]["text"]
             assert "Not Yours AIC" not in got["content"][0]["text"]
+
+            # AIC-02: a save, as the person, through the real route and its checks, logged as an AI app's change
+            async with db.transaction() as conn:
+                pid = (await conn.execute(text("SELECT id FROM projects WHERE organization_id = :o"),
+                                          {"o": org})).scalar_one()
+            saved = (await http.post("/mcp", headers=auth, json={
+                "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                "params": {"name": "add_site", "arguments": {"project_id": str(pid), "name": "Block AIC"}}})).json()
+            assert saved["result"]["isError"] is False, saved
+            other_pid = None
+            async with db.transaction() as conn:
+                assert (await conn.execute(text("SELECT count(*) FROM sites WHERE project_id = :p AND name = 'Block AIC'"),
+                                           {"p": pid})).scalar_one() == 1
+                rows = (await conn.execute(text("SELECT source, route FROM activity_log WHERE organization_id = :o"),
+                                           {"o": org})).all()
+                # the site, as the AI app's change; the person's own Allow is logged as theirs (this app's source)
+                assert sorted((r.source, r.route) for r in rows) == [
+                    ("ai_app", "/projects/{project_id}/sites"), ("whatsapp", "/oauth/consent")]
+                other_pid = (await conn.execute(text("SELECT id FROM projects WHERE organization_id = :o"),
+                                                {"o": other_org})).scalar_one()
+            # another company's project: the API refuses, nothing saved there
+            refused = (await http.post("/mcp", headers=auth, json={
+                "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                "params": {"name": "add_site", "arguments": {"project_id": str(other_pid), "name": "Sneaky"}}})).json()
+            assert refused["result"]["isError"] is True
+            async with db.transaction() as conn:
+                assert (await conn.execute(text("SELECT count(*) FROM sites WHERE name = 'Sneaky'"))).scalar_one() == 0
     finally:
         async with db.transaction() as conn:
             await conn.execute(text("DELETE FROM organization_settings WHERE organization_id = :o"), {"o": org})
+            await conn.execute(text("DELETE FROM activity_log WHERE organization_id = :o"), {"o": org})
+            await conn.execute(text("DELETE FROM sites WHERE project_id IN (SELECT id FROM projects "
+                                    "WHERE organization_id IN (:a, :b))"), {"a": org, "b": other_org})
             await conn.execute(text("DELETE FROM projects WHERE organization_id IN (:a, :b)"),
                                {"a": org, "b": other_org})
             await conn.execute(text("DELETE FROM organizations WHERE id = :o"), {"o": other_org})

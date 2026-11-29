@@ -4,16 +4,20 @@ Stateless: every ``POST`` is one JSON-RPC message answered with one JSON respons
 stream: the spec lets a server answer a request with plain JSON). ``GET`` / ``DELETE`` are 405.
 
 The tools are v3's (``agent_api.tools.ALLOWED``), built from this app's own OpenAPI document by v3's own
-``build_tools``, so a route added for WhatsApp is here too with no change in this file. **Read only:** only ``GET``
-routes are listed, and ``tools/call`` refuses anything else. Each call goes into this same app in process
-(``agent_api.client.ApiClient``) as the signed-in person, with a 5-minute token made for that call, so the API's
-own login, role, project / site access and company checks decide what they see.
+``build_tools``, so a route added for WhatsApp is here too with no change in this file. Reads (``GET``) for every
+grant; writes (AIC-02, asked 29 Nov 2026: "now write power also") for a grant with the ``write`` scope, saved at
+once with an idempotency key, after the host's own approve dialog (write tools are not marked read only). Each call
+goes into this same app in process (``agent_api.client.ApiClient``) as the signed-in person, with a 5-minute token
+made for that call and marked ``via = ai_app``, so the API's own login, role, project / site access, company checks
+and business rules decide, and the Activity log says "AI app".
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import uuid
+from datetime import timedelta
 from typing import Any
 from urllib.parse import quote
 
@@ -38,14 +42,23 @@ Mesiri is a construction company's site records: projects and sites, daily progr
 materials (received, used, stock, requests, orders), expenses and money, equipment, tasks, issues, cost control.
 You are looking at it as the person who signed in, with exactly what they may see in Mesiri.
 
-- Read only for now: you can look things up, not record or change anything. To record an update, the person sends
-  it to Mesiri on WhatsApp or uses the Mesiri web app. Say so plainly when they ask you to record something.
 - Start from list_projects (and list_sites) to find the project and site they mean; never ask for an id.
 - Answer in the person's own language. Never show ids, tool names or error codes. Money is in Indian rupees (₹).
 - Never make up a figure: every number comes from a tool. When a tool has nothing, say so.
+- Recording (when the write tools are there): a tool that records saves at once. Before calling it, say in one line
+  exactly what will be saved (what, how much, which site, which day) and wait for the person's yes.
+- Save only what the person said: their number and their unit, never a quantity worked out or guessed. Look up the
+  material, site, worker or vendor first (list_materials, list_sites ...) and use the one they named; when two could
+  fit, ask. Never add a material, vendor or worker that is already in the list under a near name.
+- Every text saved is in English (the material, the work, the note), whatever language they spoke.
+- After a save, say what was saved, from the tool's answer. If the tool refused, say why in plain words.
 - Structural or safety questions: answer as an experienced site engineer, and end with "a structural engineer must
   check it on site".
 """
+
+
+#: Writes that need what only WhatsApp has (a photo the person sent).
+NOT_HERE = frozenset({"add_bill_photo"})
 
 
 def _unauthorized(description: str = "Sign in to Mesiri") -> JSONResponse:
@@ -55,9 +68,9 @@ def _unauthorized(description: str = "Sign in to Mesiri") -> JSONResponse:
         headers={"WWW-Authenticate": f'Bearer resource_metadata="{meta}", error="invalid_token"'})
 
 
-def read_tools(app: Any) -> dict[str, Any]:
-    """The GET tools of ``ALLOWED`` this app serves, built once per app. A route missing here is skipped (and
-    logged), never an error for every call."""
+def connector_tools(app: Any) -> dict[str, Any]:
+    """The tools of ``ALLOWED`` this app serves (reads and writes), built once per app. A route missing here is
+    skipped (and logged), never an error for every call."""
     cached = getattr(app.state, "ai_connector_tools", None)
     if cached is not None:
         return cached
@@ -66,7 +79,7 @@ def read_tools(app: Any) -> dict[str, Any]:
     openapi = app.openapi()
     tools: dict[str, Any] = {}
     for item in ALLOWED:
-        if item.method != "GET":
+        if item.name in NOT_HERE:
             continue
         try:
             tools.update(build_tools(openapi, (item,)))
@@ -76,14 +89,55 @@ def read_tools(app: Any) -> dict[str, Any]:
     return tools
 
 
+def can_write(grant: dict[str, Any]) -> bool:
+    return oauth.SCOPE_WRITE in str(grant.get("scope") or "").split()
+
+
+def tools_for(app: Any, grant: dict[str, Any]) -> dict[str, Any]:
+    tools = connector_tools(app)
+    return tools if can_write(grant) else {n: t for n, t in tools.items() if not t.is_write}
+
+
+def _description(tool: Any) -> str:
+    """v3's description, without its WhatsApp words: here a write saves at once (the host asks the person first)."""
+    from agent_api.tools import _WRITE
+
+    text = tool.spec.description.replace(_WRITE, "").strip()
+    if not tool.is_write:
+        return text
+    if text.startswith("Prepare "):
+        text = text[len("Prepare "):]
+        text = text[:1].upper() + text[1:]
+    return text + " Saves at once: say what will be saved and get the person's yes first."
+
+
+def _schema(tool: Any) -> dict[str, Any]:
+    """The arguments, without v3's own (its Save-card line and the material word the WhatsApp code checks)."""
+    from agent_api.tools import CONFIRM_ARG, MATERIAL_SAID
+
+    params = dict(tool.spec.parameters)
+    props = {k: v for k, v in params.get("properties", {}).items() if k not in (CONFIRM_ARG, MATERIAL_SAID)}
+    params["properties"] = props
+    required = [r for r in params.get("required", []) if r in props]
+    if required:
+        params["required"] = required
+    else:
+        params.pop("required", None)
+    return params
+
+
+def _destructive(tool: Any) -> bool:
+    return tool.method == "DELETE" or tool.name.startswith(("undo_", "cancel_", "delete_", "remove_"))
+
+
 def _tool_listing(tool: Any) -> dict[str, Any]:
     return {
         "name": tool.name,
         "title": tool.name.replace("_", " ").capitalize(),
-        "description": tool.spec.description,
-        "inputSchema": tool.spec.parameters,
-        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True,
-                        "openWorldHint": False},
+        "description": _description(tool),
+        "inputSchema": _schema(tool),
+        "annotations": {"readOnlyHint": not tool.is_write, "destructiveHint": _destructive(tool),
+                        "idempotentHint": not tool.is_write, "openWorldHint": False},
     }
 
 
@@ -109,12 +163,13 @@ def _plain_error(status: int, body: Any) -> str:
 
 
 async def _call_tool(request: Request, grant: dict[str, Any], name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    tool = read_tools(request.app).get(name)
+    tool = connector_tools(request.app).get(name)
     if tool is None:
-        return _result(f"There is no tool named {name}. Read only: Mesiri can look things up here, not record.",
+        return _result(f"There is no tool named {name}.", error=True)
+    if tool.is_write and not can_write(grant):  # not listed for a read-only grant either
+        return _result("This connection can only look things up. To record, disconnect Mesiri in this app and "
+                       "connect it again (the new connection can record), or use WhatsApp or the Mesiri web app.",
                        error=True)
-    if tool.is_write:  # never listed; kept as the last line of the read-only rule
-        return _result("Read only: record this on WhatsApp or in the Mesiri web app.", error=True)
     missing = [p for p in tool.path_params if arguments.get(p) in (None, "")]
     if missing:
         return _result(f"Missing {', '.join(missing)}: look it up first (for a project or site, list_projects).",
@@ -123,13 +178,15 @@ async def _call_tool(request: Request, grant: dict[str, Any], name: str, argumen
     for p in tool.path_params:
         path = path.replace("{" + p + "}", quote(str(arguments[p]), safe=""))
     params = {q: arguments[q] for q in tool.query_params if arguments.get(q) not in (None, "")}
-    from agent_api.client import Actor, ApiClient
+    # Only the route's own body fields the tool lists: hidden ones never come from the AI app, and v3's fixed values
+    # (source "whatsapp") are left out, so the API's own default (the dashboard's) applies.
+    body = {f: arguments[f] for f in tool.body_fields if f in arguments} if tool.is_write else None
+    from agent_api.client import ApiClient
 
-    actor = Actor(user_id=str(grant["user_id"]), organization_id=str(grant["organization_id"]),
-                  role=str(grant["role"]), name=str(grant.get("full_name") or ""))
-    client = ApiClient(actor, app=request.app, timeout_seconds=30.0)
+    client = ApiClient(token=_call_token(grant), app=request.app, timeout_seconds=30.0)
     try:
-        response = await client.call("GET", path, params=params)
+        response = await client.call(tool.method, path, params=params, json=body,
+                                     idempotency_key=f"ai-app-{uuid.uuid4()}" if tool.is_write else None)
     finally:
         await client.close()
     _log.info("ai_connector.call client=%s user=%s org=%s tool=%s status=%s", grant["client_id"],
@@ -139,6 +196,16 @@ async def _call_tool(request: Request, grant: dict[str, Any], name: str, argumen
     body = response.body
     text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False, default=str)
     return _result(text)
+
+
+def _call_token(grant: dict[str, Any]) -> str:
+    """The person's own short-lived token for one call, as v3 makes it (``agent_api.client.token_for``), marked
+    ``via = ai_app`` so the Activity log says where a change came from."""
+    from mesiri.domains.identity.auth_service import create_access_token
+
+    claims = {"sub": str(grant["user_id"]), "org": str(grant["organization_id"]), "role": str(grant["role"]),
+              "name": str(grant.get("full_name") or ""), "via": "ai_app"}
+    return create_access_token(claims, expires_delta=timedelta(minutes=5))
 
 
 def _reply(msg_id: Any, result: Any = None, error: tuple[int, str] | None = None) -> dict[str, Any]:
@@ -166,7 +233,7 @@ async def _handle(request: Request, grant: dict[str, Any], message: Any) -> dict
     if method == "ping":
         return _reply(msg_id, {})
     if method == "tools/list":
-        return _reply(msg_id, {"tools": [_tool_listing(t) for t in read_tools(request.app).values()]})
+        return _reply(msg_id, {"tools": [_tool_listing(t) for t in tools_for(request.app, grant).values()]})
     if method == "tools/call":
         name, arguments = params.get("name"), params.get("arguments") or {}
         if not isinstance(name, str) or not isinstance(arguments, dict):

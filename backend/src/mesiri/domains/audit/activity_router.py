@@ -54,7 +54,7 @@ async def activity(
     user_id: uuid.UUID | None = Query(default=None, description="Only this person's changes"),
     date_from: datetime.date | None = Query(default=None, description="From this day (the company's calendar)"),
     date_to: datetime.date | None = Query(default=None, description="To this day, inclusive"),
-    source: Literal["web", "whatsapp"] | None = None,
+    source: Literal["web", "whatsapp", "ai_app"] | None = None,
     kind: str | None = Query(default=None, max_length=60, description="Record kind: task, ra_bill, request, ..."),
     q: str | None = Query(default=None, max_length=100, description="Words in the action or the record's ref / name"),
     before: str | None = Query(default=None, description="The `next` value of the previous page"),

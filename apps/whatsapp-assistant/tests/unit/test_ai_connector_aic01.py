@@ -1,9 +1,10 @@
-"""AIC-01: Mesiri in ChatGPT, Claude and Gemini (MCP + OAuth sign-in, read only).
+"""AIC-01 / AIC-02: Mesiri in ChatGPT, Claude and Gemini (MCP + OAuth sign-in, look up and record).
 
 The whole sign-in as an AI app runs it (register -> authorize -> consent -> token -> /mcp), against an app with one
 real-shaped route (``GET /projects``, as ``ALLOWED`` names it) that answers from the token it is called with, so
 the tests show the call is made as the signed-in person. Plus: off by default, redirect hosts, PKCE, one-time codes,
-refresh rotation, disconnect, the company's module, a person no longer active, read only, and that a connector token
+refresh rotation, disconnect, the company's module, a person no longer active, writes (as the person, marked
+``via = ai_app``, with an idempotency key; refused on an older read-only grant), and that a connector token
 opens nothing on the dashboard's API.
 """
 
@@ -18,6 +19,7 @@ import httpx
 import jwt
 import pytest
 from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
 
 import ai_connector.mcp as mcp_module
 import ai_connector.router as router_module
@@ -30,6 +32,10 @@ USER_A, USER_B = str(uuid.uuid4()), str(uuid.uuid4())
 CALLBACK = "https://claude.ai/api/mcp/auth_callback"
 VERIFIER = "v" * 64
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
+
+
+class AliasIn(BaseModel):
+    alias: str
 
 
 def _app(store: MemoryConnectorStore) -> FastAPI:
@@ -45,6 +51,15 @@ def _app(store: MemoryConnectorStore) -> FastAPI:
             raise HTTPException(status_code=401, detail="Could not validate credentials") from exc
         return [{"name": f"Project of {claims['org']}", "seen_by": claims["sub"], "role": claims["role"]}]
 
+    @app.post("/materials/{material_id}/aliases", status_code=201)
+    async def add_material_alias(material_id: str, body: AliasIn, authorization: str | None = Header(None),
+                                 idempotency_key: str | None = Header(None)):  # the shape ALLOWED names
+        claims = jwt.decode((authorization or "")[7:], SECRET_KEY, algorithms=[ALGORITHM])
+        app.state.saved.append({"material_id": material_id, "alias": body.alias, "via": claims.get("via"),
+                                "sub": claims["sub"], "key": idempotency_key})
+        return {"id": "a1", "alias": body.alias}
+
+    app.state.saved = []
     app.state.ai_connector_store = store
     return app
 
@@ -70,8 +85,8 @@ def store(monkeypatch) -> MemoryConnectorStore:
     return s
 
 
-def _client(store: MemoryConnectorStore) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=_app(store)), base_url="https://api.example.test")
+def _client(store: MemoryConnectorStore, app: FastAPI | None = None) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app or _app(store)), base_url="https://api.example.test")
 
 
 def _dashboard_token(user: str, org: str, **extra) -> str:
@@ -143,6 +158,7 @@ async def test_redirect_outside_the_ai_apps_is_refused(store, uri) -> None:
 
 
 @pytest.mark.parametrize("uri", [CALLBACK, "https://chatgpt.com/connector_platform_oauth_redirect",
+                                 "https://platform.openai.com/apps-manage/oauth",
                                  "http://localhost:7777/oauth/callback", "http://127.0.0.1:33418/callback"])
 def test_ai_app_and_local_redirects_are_allowed(store, uri) -> None:
     assert oauth.redirect_allowed(uri)
@@ -189,8 +205,8 @@ async def test_consent_page_says_who_and_what(store) -> None:
         r = await http.get("/oauth/consent", params={"client_id": cid, "redirect_uri": CALLBACK},
                            headers={"Authorization": f"Bearer {_dashboard_token(USER_A, ORG_A)}"})
         assert r.json() | {} == {"client_name": "Claude", "redirect_host": "claude.ai", "person": "Ravi",
-                                 "company": "Acme Builders", "allowed": True, "scope": "read",
-                                 "can": "look things up (read only)"}
+                                 "company": "Acme Builders", "allowed": True, "scope": "read write",
+                                 "can": "look things up and record updates, as you (it asks you before saving)"}
 
 
 @pytest.mark.parametrize("token", [
@@ -274,26 +290,36 @@ def test_pkce_rfc7636_example() -> None:
 
 
 # -- /mcp ------------------------------------------------------------------------------------------------------
-async def test_initialize_and_the_read_only_tool_list(store) -> None:
+async def test_initialize_and_the_tool_list(store) -> None:
     async with _client(store) as http:
         _, tokens = await _sign_in(http)
         init = (await _rpc(http, tokens["access_token"], "initialize", {"protocolVersion": "2025-06-18"})).json()
         assert init["result"]["protocolVersion"] == "2025-06-18"
-        assert "Read only" in init["result"]["instructions"]
-        listed = (await _rpc(http, tokens["access_token"], "tools/list")).json()["result"]["tools"]
-        assert [t["name"] for t in listed] == ["list_projects"]  # the one ALLOWED route this test app serves
-        assert listed[0]["annotations"]["readOnlyHint"] is True
+        assert "wait for the person's yes" in init["result"]["instructions"]
+        listed = {t["name"]: t for t in
+                  (await _rpc(http, tokens["access_token"], "tools/list")).json()["result"]["tools"]}
+        assert set(listed) == {"list_projects", "add_material_alias"}  # the two ALLOWED routes this app serves
+        assert listed["list_projects"]["annotations"]["readOnlyHint"] is True
+        write = listed["add_material_alias"]
+        assert write["annotations"]["readOnlyHint"] is False  # the host asks the person before calling it
+        assert write["description"].startswith("Remembering another name") and "Saves at once" in write["description"]
+        assert set(write["inputSchema"]["properties"]) == {"material_id", "alias"}  # no confirm_line, no material_said
+        assert set(write["inputSchema"]["required"]) == {"material_id", "alias"}
 
 
-def test_on_the_real_tool_list_only_reads_are_listed(store) -> None:
-    """Every ALLOWED GET route, and no write, on the v3 API app (the same routers the live app mounts)."""
+def test_on_the_real_tool_list_every_route_but_the_photo_ones(store) -> None:
+    """Every ALLOWED route on the v3 API app (the same routers the live app mounts), but the ones that need a photo."""
     from agent_api.app import build_api_app
     from agent_api.tools import ALLOWED
 
     app = build_api_app(database=None)
-    tools = mcp_module.read_tools(app)
-    assert set(tools) == {a.name for a in ALLOWED if a.method == "GET"}
-    assert not any(t.is_write for t in tools.values())
+    tools = mcp_module.connector_tools(app)
+    assert set(tools) == {a.name for a in ALLOWED} - mcp_module.NOT_HERE
+    assert sum(t.is_write for t in tools.values()) > 60
+    for tool in tools.values():  # no tool asks the AI app for a field the WhatsApp code fills itself
+        listing = mcp_module._tool_listing(tool)
+        assert not set(tool.hidden) & set(listing["inputSchema"]["properties"])
+        assert "Saved only after the person confirms" not in listing["description"]
 
 
 async def test_a_call_is_made_as_the_person_who_signed_in(store) -> None:
@@ -317,13 +343,48 @@ async def test_two_companies_each_see_their_own(store) -> None:
         assert ORG_B in text_b and ORG_A not in text_b
 
 
-async def test_writes_are_refused(store) -> None:
+async def test_a_write_saves_as_the_person_marked_as_an_ai_app(store) -> None:
+    app = _app(store)
+    async with _client(store, app) as http:
+        _, tokens = await _sign_in(http)
+        r = (await _rpc(http, tokens["access_token"], "tools/call", {"name": "add_material_alias", "arguments": {
+            "material_id": "m-1", "alias": "kambi", "confirm_line": "x", "smuggled": "y"}})).json()["result"]
+        assert r["isError"] is False and '"alias": "kambi"' in r["content"][0]["text"]
+        [saved] = app.state.saved
+        assert saved["material_id"] == "m-1" and saved["alias"] == "kambi"
+        assert saved["sub"] == USER_A and saved["via"] == "ai_app"
+        assert saved["key"].startswith("ai-app-")
+
+
+async def test_a_grant_made_before_writes_only_looks_up(store) -> None:
+    app = _app(store)
+    async with _client(store, app) as http:
+        _, tokens = await _sign_in(http)
+        for grant in store.grants.values():
+            grant["scope"] = "read"
+        listed = (await _rpc(http, tokens["access_token"], "tools/list")).json()["result"]["tools"]
+        assert [t["name"] for t in listed] == ["list_projects"]
+        r = (await _rpc(http, tokens["access_token"], "tools/call", {"name": "add_material_alias", "arguments": {
+            "material_id": "m-1", "alias": "kambi"}})).json()["result"]
+        assert r["isError"] is True and "connect it again" in r["content"][0]["text"]
+        assert app.state.saved == []
+
+
+async def test_unknown_tool_and_missing_id(store) -> None:
     async with _client(store) as http:
         _, tokens = await _sign_in(http)
-        for name in ("update_site", "add_material_alias", "no_such_tool"):
-            r = (await _rpc(http, tokens["access_token"], "tools/call",
-                            {"name": name, "arguments": {}})).json()["result"]
-            assert r["isError"] is True
+        r = (await _rpc(http, tokens["access_token"], "tools/call", {"name": "no_such_tool", "arguments": {}})).json()
+        assert r["result"]["isError"] is True
+        r = (await _rpc(http, tokens["access_token"], "tools/call",
+                        {"name": "add_material_alias", "arguments": {"alias": "kambi"}})).json()
+        assert r["result"]["isError"] is True and "material_id" in r["result"]["content"][0]["text"]
+
+
+def test_activity_log_names_an_ai_apps_change() -> None:
+    from mesiri.http.activity import _source
+
+    assert _source({"via": "ai_app"}, "web") == "ai_app"
+    assert _source({}, "web") == "web" and _source({"via": "something"}, "whatsapp") == "whatsapp"
 
 
 async def test_connector_token_opens_nothing_on_the_dashboard_api(store) -> None:
@@ -392,8 +453,8 @@ async def test_notifications_and_unknown_methods(store) -> None:
 
 
 # -- the app that runs in production --------------------------------------------------------------------------
-async def test_mounted_on_the_production_app_with_every_read_tool(store) -> None:
-    """runtime/lifecycle.py's create_app (infra/mesiri.service) serves the connector and every ALLOWED GET route."""
+async def test_mounted_on_the_production_app_with_every_tool(store) -> None:
+    """runtime/lifecycle.py's create_app (infra/mesiri.service) serves the connector and every ALLOWED route."""
     from agent_api.tools import ALLOWED
     from runtime.dependencies import Settings
     from runtime.lifecycle import create_app
@@ -402,4 +463,12 @@ async def test_mounted_on_the_production_app_with_every_read_tool(store) -> None
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://api.example.test") as http:
         assert (await http.get("/.well-known/oauth-protected-resource")).status_code == 200
         assert (await http.post("/mcp", json={})).status_code == 401
-    assert set(mcp_module.read_tools(app)) == {a.name for a in ALLOWED if a.method == "GET"}
+    assert set(mcp_module.connector_tools(app)) == {a.name for a in ALLOWED} - mcp_module.NOT_HERE
+
+
+async def test_openai_domain_check(store, monkeypatch) -> None:
+    async with _client(store) as http:
+        assert (await http.get("/.well-known/openai-apps-challenge")).status_code == 404
+        monkeypatch.setenv("MESIRI_OPENAI_APPS_CHALLENGE", "tok-123")
+        r = await http.get("/.well-known/openai-apps-challenge")
+        assert r.status_code == 200 and r.text == "tok-123" and r.headers["content-type"].startswith("text/plain")

@@ -183,6 +183,20 @@ jobs:
           printf '%s' "${CLAUDE_OPS_TOKEN}" | ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" \
             "python3 /tmp/set_env_value.py /opt/mesiri/.env MESIRI_CLAUDE_OPS_TOKEN && rm -f /tmp/set_env_value.py"
 
+      # AIC-01 / AIC-02: Mesiri in ChatGPT, Claude and Gemini (/mcp + OAuth). On by default (asked 29 Nov 2026,
+      # "we need to deploy right?"); a company still needs its "AI apps" module switched on in the control panel
+      # before anyone in it can connect. Off: set the repository variable MESIRI_AI_CONNECTOR to "off". The restart
+      # below loads it.
+      - name: AI connector switch
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          AI_CONNECTOR: ${{ vars.MESIRI_AI_CONNECTOR || 'on' }}
+        run: |
+          scp -i ~/.ssh/deploy_key infra/deploy/set_env_value.py "${VPS_USER}@${VPS_HOST}:/tmp/set_env_value.py"
+          printf '%s' "${AI_CONNECTOR}" | ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" \
+            "python3 /tmp/set_env_value.py /opt/mesiri/.env MESIRI_AI_CONNECTOR && rm -f /tmp/set_env_value.py"
+
       # TM-19: the control panel's Requests page reads the team bot's request
       # log (127.0.0.1:8790) server-side with the bot's API token. Owner-approved
       # in chat 1 Nov. Same pattern as above: stdin, never in a log; the restart

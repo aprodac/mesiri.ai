@@ -126,6 +126,15 @@ def _reply_record(reply: Any) -> tuple[str | None, str | None]:
     return None, None
 
 
+#: AIC-02: a change an AI app made (ChatGPT, Claude, Gemini through /mcp) is logged as such. The mark is a claim in
+#: the person's own short-lived token, which only the server can sign (ai_connector/mcp.py ``_call_token``).
+AI_APP = "ai_app"
+
+
+def _source(claims: dict[str, Any], default: str) -> str:
+    return AI_APP if claims.get("via") == AI_APP else default
+
+
 def _claims(headers: dict[bytes, bytes]) -> dict[str, Any] | None:
     auth = headers.get(b"authorization", b"").decode("latin-1")
     if not auth.startswith("Bearer "):
@@ -231,7 +240,7 @@ class ActivityRecorder:
             reply = None
         kind, record_id, label = record_from(route, path_params, reply)
         row = {
-            "org": claims["org"], "actor": claims.get("sub"), "role": claims.get("role"), "source": self.source,
+            "org": claims["org"], "actor": claims.get("sub"), "role": claims.get("role"), "source": _source(claims, self.source),
             "method": method, "route": route, "action": action_words(getattr(endpoint, "__name__", None), method, kind),
             "kind": kind, "rid": record_id, "label": label, "ids": json.dumps(path_params), "status": status,
             "cid": headers.get(b"x-correlation-id", b"").decode("latin-1") or None,

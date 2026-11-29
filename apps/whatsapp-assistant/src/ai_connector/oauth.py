@@ -23,8 +23,11 @@ import jwt
 
 AUDIENCE = "mesiri-mcp"
 SCOPE_READ = "read"
-#: Read only in this version (approved 29 Nov 2026: "build it with read-only first").
-SUPPORTED_SCOPES = (SCOPE_READ,)
+SCOPE_WRITE = "write"
+#: Read first (approved 29 Nov 2026: "build it with read-only first"), then writes the same day (AIC-02: "now write
+#: power also"). A grant made before writes keeps "read" until the person connects again.
+SUPPORTED_SCOPES = (SCOPE_READ, SCOPE_WRITE)
+GRANT_SCOPE = f"{SCOPE_READ} {SCOPE_WRITE}"
 ACCESS_MINUTES = 60
 CODE_MINUTES = 5
 DEFAULT_PUBLIC_API_URL = "https://api.whatsapp.mesiri.ai"
@@ -32,7 +35,9 @@ DEFAULT_DASHBOARD_URL = "https://app.whatsapp.mesiri.ai"
 #: Where an AI app may send the person back after sign-in. Open registration lets anyone register an app, so the
 #: hosts are limited to the AI apps themselves (and this computer, for Gemini CLI / Claude Code). More, without a
 #: code change: ``MESIRI_AI_CONNECTOR_REDIRECT_HOSTS`` (comma separated).
-DEFAULT_REDIRECT_HOSTS = ("chatgpt.com", "chat.openai.com", "claude.ai", "claude.com")
+#: Claude's is confirmed (https://claude.ai/api/mcp/auth_callback); ChatGPT's exact one is not published, so its own
+#: domains are allowed whole (a refused one is in the log: ``ai_connector.register``).
+DEFAULT_REDIRECT_HOSTS = ("chatgpt.com", "openai.com", "claude.ai", "claude.com")
 
 
 def enabled() -> bool:
@@ -150,7 +155,7 @@ def authorization_server_metadata() -> dict[str, Any]:
         "token_endpoint_auth_methods_supported": ["none"],
         "revocation_endpoint_auth_methods_supported": ["none"],
         "scopes_supported": list(SUPPORTED_SCOPES),
-        "service_documentation": f"{dashboard_url()}/settings?section=ai-apps",
+        "service_documentation": f"{dashboard_url()}/settings/ai-apps",
     }
 
 

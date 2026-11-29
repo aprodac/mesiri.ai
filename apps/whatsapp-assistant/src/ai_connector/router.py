@@ -1,11 +1,12 @@
-"""AIC-01: OAuth 2.1 sign-in for AI apps, and the person's own list of connected apps.
+"""AIC-01 / AIC-02: OAuth 2.1 sign-in for AI apps, and the person's own list of connected apps.
 
 The flow, as ChatGPT / Claude / Gemini run it:
 
 1. ``POST /mcp`` with no token -> 401 naming ``/.well-known/oauth-protected-resource``, which names this server.
 2. ``POST /oauth/register``: the app registers itself (dynamic client registration), redirect hosts limited.
 3. ``GET /oauth/authorize`` -> the dashboard's ``/connect`` page: the person signs in the usual way (WhatsApp
-   code or password) and sees "ChatGPT wants to look at Mesiri as <name> at <company>".
+   code or password) and sees "ChatGPT wants to use Mesiri as <name> at <company>: look things up and record
+   updates (it asks you before saving)". A grant's scope is ``read write``; one made before writes stays ``read``.
 4. Allow -> ``POST /oauth/consent`` (with their dashboard login) -> a one-time code back to the app.
 5. ``POST /oauth/token``: code + PKCE verifier -> access token (1 h, ``/mcp`` only) + refresh token.
 
@@ -32,6 +33,8 @@ _log = logging.getLogger(__name__)
 router = APIRouter(tags=["ai-connector"])
 
 MODULE = "ai_apps"
+#: What a connected app can do, as the consent page and Settings say it.
+CAN = "look things up and record updates, as you (it asks you before saving)"
 _ACTIVE = "active"
 
 
@@ -120,6 +123,21 @@ async def authorization_server() -> JSONResponse:
     return JSONResponse(oauth.authorization_server_metadata())
 
 
+@router.get("/.well-known/openai-apps-challenge", include_in_schema=False)
+async def openai_domain_check() -> Any:
+    """ChatGPT's app review checks Mesiri owns the domain: the token OpenAI's portal gives, as plain text, from
+    ``MESIRI_OPENAI_APPS_CHALLENGE`` (not a secret: it is shown to anyone who asks, as OpenAI requires)."""
+    import os
+
+    from fastapi.responses import PlainTextResponse
+
+    require_on()
+    value = (os.environ.get("MESIRI_OPENAI_APPS_CHALLENGE") or "").strip()
+    if not value:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return PlainTextResponse(value)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Registration, authorize, consent, token, revoke
 # ---------------------------------------------------------------------------------------------------------------
@@ -154,7 +172,7 @@ async def register(request: Request) -> JSONResponse:
         "token_endpoint_auth_method": "none",
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
-        "scope": oauth.SCOPE_READ,
+        "scope": oauth.GRANT_SCOPE,
     })
 
 
@@ -213,8 +231,8 @@ async def consent_info(request: Request, client_id: str = "", redirect_uri: str 
         "person": person.get("full_name") or "",
         "company": person.get("organization_name") or "",
         "allowed": await module_on(request, str(person["organization_id"])),
-        "scope": oauth.SCOPE_READ,
-        "can": "look things up (read only)",
+        "scope": oauth.GRANT_SCOPE,
+        "can": CAN,
     }
 
 
@@ -242,7 +260,7 @@ async def consent(request: Request, authorization: str | None = Header(None)) ->
     if body.get("code_challenge_method") != "S256" or not challenge:
         raise HTTPException(status_code=400, detail="PKCE S256 is required.")
     store = store_for(request)
-    grant_id = await store.add_grant(str(person["organization_id"]), str(person["id"]), client_id, oauth.SCOPE_READ)
+    grant_id = await store.add_grant(str(person["organization_id"]), str(person["id"]), client_id, oauth.GRANT_SCOPE)
     code = oauth.new_secret("mcode")
     await store.add_code(oauth.digest(code), grant_id, redirect_uri, challenge, oauth.code_expiry())
     _log.info("ai_connector.grant user=%s org=%s client=%s grant=%s", person["id"], person["organization_id"],
@@ -334,10 +352,11 @@ async def my_ai_apps(request: Request, authorization: str | None = Header(None))
         "available": True,
         "allowed": await module_on(request, str(person["organization_id"])),
         "connect_url": f"{oauth.public_api_url()}/mcp",
-        "can": "look things up (read only)",
+        "can": CAN,
         "apps": [{
             "id": g["id"],
             "name": g.get("client_name") or "AI app",
+            "can_record": oauth.SCOPE_WRITE in str(g.get("scope") or "").split(),
             "connected_at": g["created_at"].isoformat() if g.get("created_at") else None,
             "last_used_at": g["last_used_at"].isoformat() if g.get("last_used_at") else None,
         } for g in grants],
