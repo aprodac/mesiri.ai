@@ -127,6 +127,8 @@ MODULES: dict[str, str] = {
     "accounts": "Accounts: the company's books (chart of accounts, journals, trial balance, ledgers), posted from the "
                 "records automatically",
     "tasks": "Tasks: who does what by when, given and closed on the web, late ones flagged",
+    # AIC-01 (29 Nov 2026): not in V1_MODULES, so off until a platform admin switches it on for a company.
+    "ai_apps": "AI apps: people look things up in Mesiri from ChatGPT, Claude and Gemini (read only)",
 }
 
 # Short names for the control panel's module switches (SA-07).
@@ -140,6 +142,7 @@ MODULE_LABELS: dict[str, str] = {
     "cost": "Cost control",
     "accounts": "Accounts",
     "tasks": "Tasks",
+    "ai_apps": "AI apps (ChatGPT, Claude, Gemini)",
 }
 
 # DPR is the product: a company without it has nothing to use.

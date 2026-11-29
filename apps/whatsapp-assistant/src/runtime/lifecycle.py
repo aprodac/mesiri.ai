@@ -403,6 +403,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         logging.getLogger(__name__).warning("Claude-ops router not loaded: %s", exc)
 
+    # AIC-01: Mesiri in ChatGPT, Claude and Gemini (MCP + OAuth sign-in, read only); off until MESIRI_AI_CONNECTOR=on.
+    try:
+        from ai_connector.mcp import router as ai_connector_mcp_router
+        from ai_connector.router import router as ai_connector_router
+
+        app.include_router(ai_connector_router)
+        app.include_router(ai_connector_mcp_router)
+    except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).warning("AI connector router not loaded: %s", exc)
+
     # Auth routes (mobile app login/register)
     try:
         from auth.router import router as auth_router
