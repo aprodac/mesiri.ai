@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Bot, Eye, ShieldCheck } from 'lucide-react'
+import { Bot, Eye, PencilLine, ShieldCheck } from 'lucide-react'
 import { MesiriWordmark } from '@/components/brand/mesiri-logo'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,7 +9,7 @@ import { answerConsent, fetchConsent, type ConnectRequest } from '@/lib/ai-apps'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { usePageTitle } from '@/lib/page-title'
 
-// AIC-01: "ChatGPT wants to look at Mesiri as you". An AI app's sign-in (/oauth/authorize) lands here; the person is
+// AIC-01 / AIC-02: "ChatGPT wants to use Mesiri as you" (look up and record). An AI app's sign-in (/oauth/authorize) lands here; the person is
 // already signed in (RequireAuth sends them to the login and back). Allow gives the app a one-time code, Deny tells
 // it no; either way the browser goes back to the app's own registered address, which the API checked.
 
@@ -55,40 +55,39 @@ export default function ConnectPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4 text-sm">
           {!request.client_id || !request.redirect_uri ? (
-            <p>This link is not complete. Start again from the AI app: add Mesiri there and sign in.</p>
+            <p>This link is not complete. Start again from the AI app.</p>
           ) : info.isLoading ? (
             <p className="text-muted-foreground">Checking…</p>
           ) : info.isError ? (
             <p role="alert">{apiErrorMessage(info.error)}</p>
           ) : info.data && !info.data.allowed ? (
-            <p>
-              AI apps are not switched on for {info.data.company || 'your company'}. Ask the Mesiri team to switch on
-              “AI apps”, then try again.
-            </p>
+            <p>AI apps are off for {info.data.company || 'your company'}. Ask the Mesiri team.</p>
           ) : info.data ? (
             <>
               <p>
-                <span className="font-semibold">{app}</span> will see Mesiri as{' '}
+                <span className="font-semibold">{app}</span> will use Mesiri as{' '}
                 <span className="font-semibold">{info.data.person}</span>
-                {info.data.company && <> at <span className="font-semibold">{info.data.company}</span></>}: only what
-                you can see yourself.
+                {info.data.company && <> at <span className="font-semibold">{info.data.company}</span></>}.
               </p>
               <ul className="flex flex-col gap-2 rounded-lg border p-3">
                 <li className="flex gap-2">
                   <Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span>It can look things up: today’s reports, materials and stock, labour, money, tasks.</span>
+                  <span>It can look up reports, materials, labour, money and tasks.</span>
+                </li>
+                <li className="flex gap-2">
+                  <PencilLine className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span>It can record updates. It asks you before saving.</span>
                 </li>
                 <li className="flex gap-2">
                   <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span>
-                    Read only: it cannot record or change anything. Updates still go on WhatsApp or here.
-                  </span>
+                  <span>It sees and changes only what you can yourself.</span>
                 </li>
               </ul>
               <p className="text-muted-foreground">
-                You go back to <span className="font-medium text-foreground">{info.data.redirect_host}</span>. You
-                can disconnect it any time in{' '}
-                <Link to="/settings/ai-apps" className="underline">Settings › AI apps</Link>.
+                Then back to <span className="font-medium text-foreground">{info.data.redirect_host}</span>.
+              </p>
+              <p className="text-muted-foreground">
+                Disconnect it any time in <Link to="/settings/ai-apps" className="underline">Settings › AI apps</Link>.
               </p>
               {error && <p role="alert" className="text-destructive">{error}</p>}
               <div className="flex gap-2">

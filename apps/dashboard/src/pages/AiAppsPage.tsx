@@ -9,12 +9,12 @@ import { disconnectAiApp, fetchAiApps } from '@/lib/ai-apps'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { usePageTitle } from '@/lib/page-title'
 
-// AIC-01: Settings › AI apps. The address to paste into ChatGPT, Claude or Gemini, how to add it in each, and the
+// AIC-01 / AIC-02: Settings › AI apps. The address to paste into ChatGPT, Claude or Gemini, how to add it in each, and the
 // apps this person connected, each with Disconnect (stops it at its next call). Per person: everyone sees their own.
 
 const HOW = [
-  { app: 'Claude', steps: 'Settings › Connectors › Add custom connector. Paste the address, then Connect and sign in.' },
-  { app: 'ChatGPT', steps: 'Settings › Apps & Connectors › Advanced: turn on Developer mode. Then Create, paste the address, choose OAuth, and sign in.' },
+  { app: 'Claude', steps: 'Customize › Connectors › + Add › Add custom connector. Paste the address, Connect, sign in.' },
+  { app: 'ChatGPT', steps: 'chatgpt.com/plugins › + › Add custom MCP server. Paste the address, choose OAuth, sign in.' },
   { app: 'Gemini CLI', steps: 'Add it under "mcpServers" in ~/.gemini/settings.json with "httpUrl": the address, then run /mcp auth mesiri.' },
 ]
 
@@ -47,7 +47,7 @@ export default function AiAppsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-4 sm:px-2">
-      <PageHeader title="AI apps" subtitle="Look things up in Mesiri from ChatGPT, Claude or Gemini. Read only for now." />
+      <PageHeader title="AI apps" subtitle="Use Mesiri from ChatGPT, Claude or Gemini." />
       {apps.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : apps.isError ? (
@@ -55,12 +55,12 @@ export default function AiAppsPage() {
       ) : !apps.data?.available || !apps.data.allowed ? (
         <EmptyState
           icon={Bot}
-          title="AI apps are not switched on for your company"
-          about="Ask the Mesiri team to switch on “AI apps”. Then you can ask ChatGPT, Claude or Gemini about your sites."
+          title="AI apps are off for your company"
+          about="Ask the Mesiri team to switch them on."
         />
       ) : (
         <>
-          <Section title="Connect an app" note="It sees only what you can see in Mesiri, and cannot change anything.">
+          <Section title="Connect an app" note="It works as you, and asks before saving.">
             <div className="flex gap-2" data-guide="ai-apps.address">
               <Input readOnly value={apps.data.connect_url} aria-label="Mesiri's address for AI apps" />
               <Button variant="outline" onClick={() => copy(apps.data.connect_url)}>
@@ -88,6 +88,7 @@ export default function AiAppsPage() {
                       <span className="block text-sm font-semibold">{a.name}</span>
                       <span className="block text-sm text-muted-foreground">
                         Connected {when(a.connected_at)} · last used {when(a.last_used_at)}
+                        {!a.can_record && ' · look up only: connect again to record'}
                       </span>
                     </span>
                     <Button

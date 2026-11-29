@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { History, MessageCircle, Monitor, Search } from 'lucide-react'
+import { Bot, History, MessageCircle, Monitor, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -21,7 +21,14 @@ import { usePagedUrl } from '@/lib/paging'
 
 const ADMIN_ROLES = ['ADMIN', 'OWNER', 'SUPER_ADMIN']
 type Range = 'today' | 'week' | 'month' | 'all'
-type Source = 'all' | 'web' | 'whatsapp'
+type Source = 'all' | 'web' | 'whatsapp' | 'ai_app'
+
+/** Where a change was made: the web, WhatsApp, or an AI app (ChatGPT, Claude, Gemini; AIC-02). */
+const WHERE = {
+  web: { label: 'Web', title: 'On the web', icon: Monitor, tone: '' },
+  whatsapp: { label: 'WhatsApp', title: 'On WhatsApp', icon: MessageCircle, tone: 'text-emerald-600' },
+  ai_app: { label: 'AI app', title: 'From ChatGPT, Claude or Gemini', icon: Bot, tone: 'text-violet-600' },
+} as const
 
 function since(range: Range): string | undefined {
   const now = appNow()
@@ -78,7 +85,7 @@ export default function ActivityLogPage() {
               { value: 'today', label: 'Today' }, { value: 'week', label: '7 days' },
               { value: 'month', label: '30 days' }, { value: 'all', label: 'All' }]} />
             <Segmented label="Where" guide="activity.where" value={source} onChange={setSource} options={[
-              { value: 'all', label: 'All' }, { value: 'web', label: 'Web' }, { value: 'whatsapp', label: 'WhatsApp' }]} />
+              { value: 'all', label: 'All' }, { value: 'web', label: 'Web' }, { value: 'whatsapp', label: 'WhatsApp' }, { value: 'ai_app', label: 'AI app' }]} />
             <Select value={person} onValueChange={setPerson}>
               <SelectTrigger className="h-9 w-[180px]" aria-label="Person" data-guide="activity.person"><SelectValue placeholder="Everyone" /></SelectTrigger>
               <SelectContent>
@@ -137,11 +144,19 @@ function Row({ item }: { item: ActivityItem }) {
         {!label && url && <> · <Link to={url} className="text-muted-foreground underline-offset-2 hover:underline">open</Link></>}
         <span className="block text-xs text-muted-foreground">{item.actor_name ?? 'Someone'}</span>
       </span>
-      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title={item.source === 'whatsapp' ? 'On WhatsApp' : 'On the web'}>
-        {item.source === 'whatsapp' ? <MessageCircle className="size-3.5 text-emerald-600" /> : <Monitor className="size-3.5" />}
-        <span className="hidden sm:inline">{item.source === 'whatsapp' ? 'WhatsApp' : 'Web'}</span>
-      </span>
+      <Where source={item.source} />
     </li>
+  )
+}
+
+function Where({ source }: { source: ActivityItem['source'] }) {
+  const where = WHERE[source] ?? WHERE.web
+  const Icon = where.icon
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title={where.title}>
+      <Icon className={`size-3.5 ${where.tone}`} />
+      <span className="hidden sm:inline">{where.label}</span>
+    </span>
   )
 }
 

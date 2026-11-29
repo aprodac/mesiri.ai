@@ -8,6 +8,8 @@ export interface AiApp {
   name: string
   connected_at: string | null
   last_used_at: string | null
+  /** Made after writes came (AIC-02); an older one only looks things up until connected again. */
+  can_record?: boolean
 }
 
 export interface AiApps {

@@ -10,7 +10,7 @@ export interface ActivityItem {
   actor_user_id: string | null
   actor_name: string | null
   actor_role: string | null
-  source: 'web' | 'whatsapp'
+  source: 'web' | 'whatsapp' | 'ai_app'
   method: string
   route: string
   action: string
@@ -28,7 +28,7 @@ export interface ActivityPage {
 
 export interface ActivityFilters {
   user_id?: string
-  source?: 'web' | 'whatsapp'
+  source?: 'web' | 'whatsapp' | 'ai_app'
   date_from?: string
   q?: string
 }
