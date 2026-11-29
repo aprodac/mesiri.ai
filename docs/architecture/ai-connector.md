@@ -3,8 +3,8 @@
 > Asked 29 Nov 2026: "build a proper MCP or connector or plugin for ChatGPT, Gemini and Claude so that users can
 > update through that". Plan approved in session the same day: **"approved, build it with read-only first"**.
 > Writes asked the same day ("now write power also u give") and built as **AIC-02**.
-> **Status: built, look up and record. On in production from the next deploy (`deploy.yml` step "AI connector
-> switch"); each company still needs its "AI apps" module switched on.** Publishing in the apps' directories: below.
+> **Status: built, look up and record. On in production (`deploy.yml` step "AI connector switch"), and the "AI apps"
+> module on for every company** (29 Nov: "turn ai apps module on by default for everyone"; migration 0569). Publishing in the apps' directories: below.
 
 ## In one line
 
@@ -31,7 +31,7 @@ ChatGPT / Claude / Gemini --POST /mcp (Bearer, aud=mesiri-mcp)--> ai_connector/m
 | `/mcp` (Streamable HTTP, stateless JSON), reads and writes | `apps/whatsapp-assistant/src/ai_connector/mcp.py` |
 | Clients, codes, grants (Postgres + in-memory twin for tests) | `apps/whatsapp-assistant/src/ai_connector/store.py` |
 | Tables `oauth_clients`, `oauth_grants` (RLS by company), `oauth_codes` | `backend/migrations/versions/0567_ai_connector_oauth.py` (additive) |
-| Module `ai_apps` (off unless switched on) | `backend/src/mesiri/domains/organizations/settings.py` `MODULES` |
+| Module `ai_apps` (on for everyone since migration 0569; off per company in the control panel) | `backend/src/mesiri/domains/organizations/settings.py` `MODULES` |
 | Mounted on the live app | `apps/whatsapp-assistant/src/runtime/lifecycle.py` |
 | Consent page `/connect`, Settings → AI apps `/settings/ai-apps`, login `?next=` | `apps/dashboard/src/pages/ConnectPage.tsx`, `AiAppsPage.tsx`, `lib/ai-apps.ts`, `lib/api.ts` |
 | Gemini CLI extension | `tools/gemini-extension/` |
@@ -100,7 +100,8 @@ English; structural answers end with "a structural engineer must check it on sit
    `MESIRI_AI_CONNECTOR=on` into `/opt/mesiri/.env` before the restart. (Off: repository variable
    `MESIRI_AI_CONNECTOR` = `off`, then deploy.) `MESIRI_PUBLIC_API_URL` / `MESIRI_DASHBOARD_URL` only if not the
    defaults `https://api.whatsapp.mesiri.ai` / `https://app.whatsapp.mesiri.ai`.
-2. **Per company:** control panel → the company → Modules → switch on **AI apps** (test companies first).
+2. **Per company:** on for every company (V1 default; migration 0569 added it to stored lists). To stop one company:
+   control panel → the company → Modules → AI apps off.
 3. **Try it** with the address `https://api.whatsapp.mesiri.ai/mcp`: Claude (Customize → Connectors → + Add → Add
    custom connector), ChatGPT (chatgpt.com/plugins → + → Add custom MCP server, OAuth), Gemini CLI (below).
 

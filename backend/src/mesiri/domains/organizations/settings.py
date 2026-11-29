@@ -127,7 +127,8 @@ MODULES: dict[str, str] = {
     "accounts": "Accounts: the company's books (chart of accounts, journals, trial balance, ledgers), posted from the "
                 "records automatically",
     "tasks": "Tasks: who does what by when, given and closed on the web, late ones flagged",
-    # AIC-01 (29 Nov 2026): not in V1_MODULES, so off until a platform admin switches it on for a company.
+    # AIC-01 (29 Nov 2026). On for everyone since the same day (asked in session: "turn ai apps module on by default
+    # for everyone"; migration 0569 added it to companies whose list was already stored). Off per company here.
     "ai_apps": "AI apps: people look things up in Mesiri from ChatGPT, Claude and Gemini (read only)",
 }
 
@@ -158,7 +159,9 @@ ALWAYS_ON_MODULES: frozenset[str] = frozenset({"dpr"})
 # report; migration 0533 switched it on for companies whose list was already stored).
 # Accounts joined on 20 Nov 2026 (Ilan: "We are changing what V1 is, okay, let it be on for everything. V1 is bigger
 # now"; migration 0563 switched it on for companies whose list was already stored). Automations stays per company.
-V1_MODULES: tuple[str, ...] = ("dpr", "labour", "materials", "finance", "equipment", "cost", "tasks", "accounts")
+# AI apps joined on 29 Nov 2026 (asked in session: "on by default for everyone"; migration 0569).
+V1_MODULES: tuple[str, ...] = ("dpr", "labour", "materials", "finance", "equipment", "cost", "tasks", "accounts",
+                               "ai_apps")
 
 # A company that has never had its modules set gets V1. Flipped from "every
 # module on" in the same release as the dashboard hiding (WEB-02) and the

@@ -116,12 +116,17 @@ async def test_sign_in_and_look_up_end_to_end_on_the_real_api(setup, monkeypatch
                                                             "redirect_uris": [cb]})).json()["client_id"]
             ask = {"client_id": cid, "redirect_uri": cb, "allow": True, "code_challenge": challenge,
                    "code_challenge_method": "S256"}
-            # module off (the default): refused
-            assert (await http.post("/oauth/consent", headers=me, json=ask)).status_code == 403
+            # module switched off for the company: refused (on by default since migration 0569)
             async with db.transaction() as conn:
                 await conn.execute(text(
                     "INSERT INTO organization_settings (id, organization_id, key, value) VALUES "
                     "(gen_random_uuid(), :o, 'enabled_modules', CAST(:v AS jsonb))"),
+                    {"o": org, "v": _json.dumps(["dpr", "materials"])})
+            assert (await http.post("/oauth/consent", headers=me, json=ask)).status_code == 403
+            async with db.transaction() as conn:
+                await conn.execute(text(
+                    "UPDATE organization_settings SET value = CAST(:v AS jsonb) "
+                    "WHERE organization_id = :o AND key = 'enabled_modules'"),
                     {"o": org, "v": _json.dumps(["dpr", "materials", "ai_apps"])})
             back = (await http.post("/oauth/consent", headers=me, json=ask)).json()["redirect_to"]
             code = parse_qs(urlsplit(back).query)["code"][0]
