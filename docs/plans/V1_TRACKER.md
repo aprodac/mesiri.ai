@@ -51,6 +51,7 @@
 | Accounts decisions D-ACC1..D-ACC12 | ACC-01..ACC-23 | **Decided 9 Nov (Ilan: "go build it", recommended defaults):** books posted by a sweep from the records (no write path in other modules changes); a change after close posted on the first open day, flagged; Mesiri keeps the books, Tally export stays; wages booked when paid; deliveries not billed accrued at month end; owner / admin / finance read, close and (later) post vouchers, owner / admin reopen, PM project P&L only; April–March, INR; Tally groups seeded; WDV depreciation; overheads to projects off by default; separate books per company; new module `accounts`, off by default. |
 | UI story decisions D-UX1..D-UX5 (brand direction, sidebar sections, Settings page, ⌘K, login look) ([plan](ui-story-plan.md#9-decisions-needed-proposed-default-in-bold)) | UX-01, UX-04, UX-06 | **Decided 9 Nov (in session): the defaults** — keep yellow + charcoal, Plan / Site / Buy / Money, one Settings page, ⌘K, keep the sign-in demo restyled |
 | Guided onboarding decisions D-GO1..D-GO8: build it and when, the four answers, when WhatsApp asks, short sidebar for beginners, existing users, where the answer is stored, the `users` / `/me/preferences` change, later imports ([plan](guided-onboarding-plan.md#13-decisions-needed-from-ilan-recommended-in-bold)) | SS-27 to SS-37 | **Decided 15 Nov (in session: "I approve everything, let's build it"): the recommended defaults.** Built the same day |
+| AI connector (ChatGPT / Claude / Gemini over MCP): OAuth + tokens design, moving the v3 tool builder to a shared place, writes from day one or read-only first, who may connect ([plan](../architecture/ai-connector-plan.md#decisions-needed-ilan)) | AIC-01 | **Open (29 Nov)**: waiting for Ilan |
 
 ---
 
@@ -1178,6 +1179,14 @@ balance sheet, receivables, purchase cycle, returnables, variations, role-scoped
 | FB-05 | **GST and non-GST projects** ("90% of home owners won't pay 18% GST"). A contract's GST % is already per project (0% allowed) and the books follow what is billed. **Not built: a second, unrecorded set of books**: that would be tax evasion, so Mesiri won't do it. | — | — | | decision | Ilan | What to offer legitimately (e.g. GST-exempt / composition-scheme registration guidance per client) is a product decision. |
 | FB-06 | **Per-seat / tiered pricing** (entry tier ~3-4 users, 10-20 projects; upsell later). | — | — | | decision | Ilan | Pricing decision, not code; no plan limits exist in the product yet. |
 | FB-07 | **Crane operations, hourly equipment allocation across sites** (large builders' module). Hourly hire already exists (NXT-11/13/15). | L | Later | | todo | | The contractor called it an add-on for high-rise builders. |
+
+## AIC — Mesiri in ChatGPT, Claude and Gemini ([plan](../architecture/ai-connector-plan.md), 29 Nov 2026)
+
+Asked 29 Nov 2026 (in session): "a proper MCP or connector or plugin for ChatGPT, Gemini and Claude so that users can update through that". One remote MCP server; its tools are v3's `ALLOWED` routes, called as the signed-in person.
+
+| ID | Item | Size | Priority | Depends | Status | Owner | Notes |
+|---|---|---|---|---|---|---|---|
+| AIC-01 | **Remote MCP connector + OAuth sign-in**: `/mcp` (tools = `ALLOWED`), OAuth 2.1 (PKCE, dynamic client registration, refresh, revoke), consent page, Settings → AI apps (connect / disconnect), audit "via ChatGPT/Claude/Gemini", off by default | L | Should | — | blocked | Claude (session 29 Nov) | Plan written. **Blocked: needs Ilan** (stop rule 5 auth/tokens; stop rule 1 moving the v3 tool builder to a shared place). Additive migration only (`oauth_clients`, `oauth_grants`). Open: writes from day one or read-only first; who may connect. Gemini consumer-app support for custom MCP not verified |
 
 ## MOB — Mobile app, part 1: the site engineer ([plan](mobile-site-engineer-plan.md), 21 Nov 2026)
 
