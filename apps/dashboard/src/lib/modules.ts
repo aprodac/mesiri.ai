@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/AuthContext'
  * Mirrors the backend catalogue in domains/organizations/settings.py.
  * `dpr` is always on.
  */
-export type ModuleKey = 'dpr' | 'labour' | 'materials' | 'finance' | 'equipment' | 'automations' | 'cost' | 'accounts' | 'tasks'
+export type ModuleKey = 'dpr' | 'labour' | 'materials' | 'finance' | 'equipment' | 'automations' | 'cost' | 'accounts' | 'tasks' | 'ai_apps'
 
 export const MODULE_NAMES: Record<ModuleKey, string> = {
   dpr: 'Daily progress',
@@ -17,6 +17,7 @@ export const MODULE_NAMES: Record<ModuleKey, string> = {
   accounts: 'Accounts',
   tasks: 'Tasks',
   automations: 'Automations',
+  ai_apps: 'AI apps',
 }
 
 /** Every module, in the order the Settings page lists them. Read from MODULE_NAMES (a Record over ModuleKey), so a

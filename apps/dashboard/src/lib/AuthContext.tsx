@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
-import { fetchMe, getToken, type Me } from './api'
+import { fetchMe, getToken, loginUrl, type Me } from './api'
 import { ScopeProvider } from './ScopeContext'
 import { sandboxLeaving } from './sandbox'
 
@@ -47,7 +47,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (!state.me) {
-    return <Navigate to="/login" replace />
+    return <Navigate to={loginUrl()} replace />
   }
 
   return (

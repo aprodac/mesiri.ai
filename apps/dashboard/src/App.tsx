@@ -30,6 +30,8 @@ import LivePlansPage from '@/pages/LivePlansPage'
 import ClientsPage from '@/pages/ClientsPage'
 import ClientLinksPage from '@/pages/ClientLinksPage'
 import ActivityLogPage from '@/pages/ActivityLogPage'
+import AiAppsPage from '@/pages/AiAppsPage'
+import ConnectPage from '@/pages/ConnectPage'
 import ClientViewPage from '@/pages/ClientViewPage'
 import DrawingCheckPage from '@/pages/DrawingCheckPage'
 import RaBillsPage from '@/pages/RaBillsPage'
@@ -151,6 +153,8 @@ export default function App() {
         <Route path="/c/:token" element={<ClientViewPage />} />
         {/* After signup (SS-18): full screen, outside the sidebar layout. */}
         <Route path="/welcome" element={<RequireAuth><WelcomePage /></RequireAuth>} />
+        {/* AIC-01: an AI app's sign-in (ChatGPT, Claude, Gemini) asks here; no sidebar, like the welcome screen. */}
+        <Route path="/connect" element={<RequireAuth><ConnectPage /></RequireAuth>} />
         {/* The report writing itself as messages arrive (WEB-37): full screen, for demos too. */}
         <Route path="/live" element={<RequireAuth><LivePage /></RequireAuth>} />
         {/* PRC-26: the purchase order for the supplier, full screen so it prints clean. */}
@@ -259,6 +263,7 @@ export default function App() {
           <Route path="team/:id" element={<UserDetails />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/activity" element={<ActivityLogPage />} />
+          <Route path="settings/ai-apps" element={<AiAppsPage />} />
           {/* SS-32: guided onboarding, everything brought in from one place. */}
           <Route path="bring-data" element={<BringDataPage />} />
           {/* SS-41: Learn Mesiri, walkthroughs by role, workflow, module and page. */}

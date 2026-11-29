@@ -89,6 +89,7 @@ const LEVELS: [string, ScopeLevel][] = [
   ['/team', 'company'],
   ['/settings', 'company'],
   ['/settings/activity', 'company'],
+  ['/settings/ai-apps', 'company'],
   ['/bring-data', 'company'],
   ['/company', 'company'],
   ['/whatsapp', 'company'],

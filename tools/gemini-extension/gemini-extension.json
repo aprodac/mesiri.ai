@@ -1,0 +1,10 @@
+{
+  "name": "mesiri",
+  "version": "1.0.0",
+  "description": "Look things up in Mesiri (construction site records) from Gemini CLI. Read only.",
+  "mcpServers": {
+    "mesiri": {
+      "httpUrl": "https://api.whatsapp.mesiri.ai/mcp"
+    }
+  }
+}

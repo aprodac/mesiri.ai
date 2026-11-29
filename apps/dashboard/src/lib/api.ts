@@ -19,6 +19,18 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+/** The login page, coming back here after sign-in (AIC-01: an AI app's /connect page keeps its request). */
+export function loginUrl(): string {
+  const here = window.location.pathname + window.location.search
+  return here === '/' || here.startsWith('/login') ? '/login' : `/login?next=${encodeURIComponent(here)}`
+}
+
+/** Where to go after sign-in: the `next` the login page was given, only when it is a page of this app. */
+export function afterLogin(search: string): string {
+  const next = new URLSearchParams(search).get('next') ?? ''
+  return next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/'
+}
+
 /** Request options for a call about the person themself: their own token, even inside the sample company. */
 export const AS_ME = { asMe: true } as AxiosRequestConfig
 
@@ -65,7 +77,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !publicAuthCall) {
       clearToken()
       if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
+        window.location.href = loginUrl()
       }
     }
     return Promise.reject(error)

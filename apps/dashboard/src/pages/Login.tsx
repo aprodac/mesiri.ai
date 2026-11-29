@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { login, loginWithCode } from '@/lib/api'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { afterLogin, login, loginWithCode } from '@/lib/api'
 import { WhatsAppCodeForm } from '@/components/auth/whatsapp-code-form'
 import { MesiriLogo } from '@/components/brand/mesiri-logo'
 import { IntroConversation } from '@/components/onboarding/intro-conversation'
@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 export default function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -23,7 +24,7 @@ export default function Login() {
     setLoading(true)
     try {
       await login(email, password)
-      navigate('/', { replace: true })
+      navigate(afterLogin(location.search), { replace: true })
     } catch {
       setError('Invalid email or password.')
     } finally {
@@ -66,7 +67,7 @@ export default function Login() {
                   submitLabel="Sign in"
                   onCode={async (phone, code) => {
                     await loginWithCode(phone, code)
-                    navigate('/', { replace: true })
+                    navigate(afterLogin(location.search), { replace: true })
                   }}
                 />
               </TabsContent>
