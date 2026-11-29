@@ -1,22 +1,25 @@
-# Mesiri in ChatGPT, Claude and Gemini: one MCP connector (AIC-01)
+# Mesiri in ChatGPT, Claude and Gemini: one MCP connector (AIC-01, AIC-02)
 
 > Asked 29 Nov 2026: "build a proper MCP or connector or plugin for ChatGPT, Gemini and Claude so that users can
 > update through that". Plan approved in session the same day: **"approved, build it with read-only first"**.
-> **Status: built, read only, off until switched on** (see *Going live*). Writes are AIC-02.
+> Writes asked the same day ("now write power also u give") and built as **AIC-02**.
+> **Status: built, look up and record. On in production from the next deploy (`deploy.yml` step "AI connector
+> switch"); each company still needs its "AI apps" module switched on.** Publishing in the apps' directories: below.
 
 ## In one line
 
-One **remote MCP server** that Claude, ChatGPT and Gemini all connect to. Its tools are **v3's own**: the GET
-routes of `agent_api/tools.py` `ALLOWED` (58 today), built by v3's own `build_tools` from the app's OpenAPI document.
+One **remote MCP server** that Claude, ChatGPT and Gemini all connect to. Its tools are **v3's own**: the routes of
+`agent_api/tools.py` `ALLOWED` (58 reads, 71 writes today; only `add_bill_photo` is left out, it needs a photo),
+built by v3's own `build_tools` from the app's OpenAPI document.
 Every call is made **as the signed-in person**, in process, so the dashboard API's role, project / site access and
 company checks decide what they see. No new business logic, no workflow, no copy of the tool list.
 
 ```
 ChatGPT / Claude / Gemini --POST /mcp (Bearer, aud=mesiri-mcp)--> ai_connector/mcp.py
-     initialize | tools/list (GET routes of ALLOWED, readOnlyHint) | tools/call
+     initialize | tools/list (ALLOWED; reads readOnlyHint, writes not) | tools/call
         -> grant checked (not revoked, person active in that company, module "ai_apps" on)
-        -> agent_api.client.ApiClient(person, app=this app)   # 5-minute dashboard token, no network hop
-        -> the dashboard's own route -> JSON back as the tool's text
+        -> agent_api.client.ApiClient(person's 5-minute token, via=ai_app, app=this app)   # no network hop
+        -> the dashboard's own route (a write: Idempotency-Key, saved at once) -> JSON back as the tool's text
 ```
 
 ## Where it lives
@@ -25,14 +28,16 @@ ChatGPT / Claude / Gemini --POST /mcp (Bearer, aud=mesiri-mcp)--> ai_connector/m
 |---|---|
 | Switches, PKCE, tokens, redirect hosts, discovery documents | `apps/whatsapp-assistant/src/ai_connector/oauth.py` |
 | OAuth endpoints, consent API, Settings → AI apps API | `apps/whatsapp-assistant/src/ai_connector/router.py` |
-| `/mcp` (Streamable HTTP, stateless JSON) | `apps/whatsapp-assistant/src/ai_connector/mcp.py` |
+| `/mcp` (Streamable HTTP, stateless JSON), reads and writes | `apps/whatsapp-assistant/src/ai_connector/mcp.py` |
 | Clients, codes, grants (Postgres + in-memory twin for tests) | `apps/whatsapp-assistant/src/ai_connector/store.py` |
 | Tables `oauth_clients`, `oauth_grants` (RLS by company), `oauth_codes` | `backend/migrations/versions/0567_ai_connector_oauth.py` (additive) |
 | Module `ai_apps` (off unless switched on) | `backend/src/mesiri/domains/organizations/settings.py` `MODULES` |
 | Mounted on the live app | `apps/whatsapp-assistant/src/runtime/lifecycle.py` |
 | Consent page `/connect`, Settings → AI apps `/settings/ai-apps`, login `?next=` | `apps/dashboard/src/pages/ConnectPage.tsx`, `AiAppsPage.tsx`, `lib/ai-apps.ts`, `lib/api.ts` |
 | Gemini CLI extension | `tools/gemini-extension/` |
-| Tests | `apps/whatsapp-assistant/tests/unit/test_ai_connector_aic01.py` (46), `tests/integration/test_ai_connector_postgres.py` (2) |
+| Activity log names AI-app changes | `backend/src/mesiri/http/activity.py` `_source`, migration 0568, `audit/activity_router.py`, `ActivityLogPage.tsx` |
+| Switched on in production | `.github/workflows/deploy.yml` step "AI connector switch" |
+| Tests | `apps/whatsapp-assistant/tests/unit/test_ai_connector_aic01.py` (51), `tests/integration/test_ai_connector_postgres.py` (2) |
 
 It sits in the assistant app because that is the app production runs (`infra/mesiri.service`) and v3's tool builder
 lives there: imported, not moved, so no shared component changed.
@@ -61,42 +66,82 @@ company, and the company's `ai_apps` module on. So any of these stops an app at 
 → AI apps (`DELETE /me/ai-apps/{id}`, only the person's own), `POST /oauth/revoke`, removing or deactivating the
 person, or switching the module off.
 
+## Writes (AIC-02)
+
+- **Who can:** a grant with scope `read write` (every grant made from AIC-02 on). An older `read` grant lists only
+  reads; a write asks the person to connect again. The person's own role decides the rest, in the API, as on the
+  dashboard (a site engineer cannot pay wages there, nor here).
+- **Confirm before save:** write tools are not marked read only, so Claude and ChatGPT show their own approve dialog
+  before calling one (`destructiveHint` on DELETE, undo, cancel). The instructions and each write's description also
+  tell the model to say what will be saved and wait for a yes. This replaces v3's Save card.
+- **What is sent:** only the route's own body fields the tool lists. v3's hidden fields are never taken from the AI
+  app; v3's fixed values (`source = whatsapp`) are left out, so the API's own default applies (the dashboard's).
+  v3's extra arguments (`confirm_line`, `material_said`) are not in the schema.
+- **Saved once:** each write carries a new `Idempotency-Key` (`ai-app-<uuid>`).
+- **Logged:** the call's token is marked `via = ai_app`; the Activity log's recorder (`mesiri/http/activity.py`
+  `_source`) writes `source = ai_app`, shown as "AI app" with its own filter (migration 0568 widens the check).
+- **Not run for a host's model (said plainly):** v3's checks around a write in `agent_api/agent.py` (the material is
+  the one they named, the number is one they said, a near vendor is the listed one, non-English text translated).
+  They read the person's own WhatsApp words, which a host never sends. What holds instead: the API's own rules (the
+  same as for a dashboard form), the host's approve dialog, and the instructions. Watch the first weeks' AI-app
+  changes in the Activity log; a check that proves needed moves into the API so every way in gets it.
+
 ## What a host's model is told
 
-`initialize` returns short `instructions` (in `mcp.py`): what Mesiri is, **read only, so updates still go on WhatsApp
-or the web app**, start from `list_projects`, answer in their language, no ids, no made-up figures, structural answers
-end with "a structural engineer must check it on site". Tool descriptions are `ALLOWED`'s own.
+`initialize` returns short `instructions` (in `mcp.py`): what Mesiri is, start from `list_projects`, answer in their
+language, no ids, no made-up figures; before a save, say what will be saved and wait for a yes; save only the number
+and unit they said; find the material / site / worker / vendor first and never add a near duplicate; saved text in
+English; structural answers end with "a structural engineer must check it on site". Tool descriptions are
+`ALLOWED`'s own, without v3's Save-card words.
 
-## Going live (ops)
+## Going live
 
-1. Deploy (migration 0567 runs by itself; nothing answers yet).
-2. Set `MESIRI_AI_CONNECTOR=on` in `/opt/mesiri/.env` (and `MESIRI_PUBLIC_API_URL` / `MESIRI_DASHBOARD_URL` if not
-   the defaults `https://api.whatsapp.mesiri.ai` / `https://app.whatsapp.mesiri.ai`), restart.
-3. Control panel → the company → Modules → switch on **AI apps** (test companies first).
-4. Try it: Claude (Settings → Connectors → Add custom connector → `https://api.whatsapp.mesiri.ai/mcp`), ChatGPT
-   (developer mode → create connector, OAuth), Gemini CLI (`tools/gemini-extension`).
+1. **Deploy** (automatic on push to `main`): migrations 0567 and 0568 run, and the step "AI connector switch" writes
+   `MESIRI_AI_CONNECTOR=on` into `/opt/mesiri/.env` before the restart. (Off: repository variable
+   `MESIRI_AI_CONNECTOR` = `off`, then deploy.) `MESIRI_PUBLIC_API_URL` / `MESIRI_DASHBOARD_URL` only if not the
+   defaults `https://api.whatsapp.mesiri.ai` / `https://app.whatsapp.mesiri.ai`.
+2. **Per company:** control panel → the company → Modules → switch on **AI apps** (test companies first).
+3. **Try it** with the address `https://api.whatsapp.mesiri.ai/mcp`: Claude (Customize → Connectors → + Add → Add
+   custom connector), ChatGPT (chatgpt.com/plugins → + → Add custom MCP server, OAuth), Gemini CLI (below).
 
-**Rollback:** `MESIRI_AI_CONNECTOR` off + restart (every path 404s); per company, the module off. Full: revert the
-code; the three tables are additive and can stay (or `alembic downgrade 0566`).
+**Rollback:** the variable `off` + deploy, or `MESIRI_AI_CONNECTOR=off` in the `.env` + restart (every path 404s);
+per company, the module off; one person, Disconnect. Full: revert the code; the tables are additive (or
+`alembic downgrade 0566`, which relabels AI-app activity rows "web").
+
+## Publishing: so anyone can find it in the app (ops, not code)
+
+Without publishing, anyone can still add Mesiri by pasting the address (steps above; Settings → AI apps shows them).
+Publishing puts Mesiri in each app's own list, one click to add. Checked against the apps' docs on 29 Nov 2026:
+
+| | Claude: Connectors Directory | ChatGPT: plugins (Apps) | Gemini CLI: extensions gallery |
+|---|---|---|---|
+| Where | claude.ai/directory/manage → Submit new → MCP connector (a paid plan; on Team/Enterprise an Owner) | platform.openai.com/plugins → upload, "With MCP" → submit → Publish after approval | No submission: a public GitHub repo with `gemini-extension.json` at its root, topic `gemini-cli-extension`, a tagged release; indexed daily |
+| Needs from us | Privacy policy URL, support contact, documentation URL, icon, use cases, data-handling answers; a test account if Anthropic asks for Verified review | OpenAI organization identity verification; privacy policy, terms and support URLs; domain check (`MESIRI_OPENAI_APPS_CHALLENGE` → `/.well-known/openai-apps-challenge`, served); 5 positive + 3 negative test cases and a demo recording; a reviewer account without 2-step sign-in | A public repo (this one is private): copy `tools/gemini-extension/gemini-extension.json` to its root |
+| Already done in code | Every tool has a `title` and `readOnlyHint` / `destructiveHint`; OAuth 2.1 with dynamic registration; https | OAuth with dynamic registration (`dcr`); annotations match behaviour (reads read only, writes not) | The manifest |
+
+**Missing before any listing:** a public **privacy policy** and **terms** page (Mesiri has none today), a support
+email, and a **test company with a reviewer login** (WhatsApp-code login needs a phone: the reviewer needs a password
+login). These are company tasks, not code.
+
+Unconfirmed: ChatGPT's exact OAuth return address (its domains are allowed whole); whether the consumer Gemini app
+takes custom MCP servers; Gemini Enterprise's return address (`MESIRI_AI_CONNECTOR_REDIRECT_HOSTS`). Gemini CLI was
+replaced by Antigravity CLI for free and Google One users on 18 Jun 2026 (per geminicli.com); paid users keep it.
 
 ## Not verified / known gaps
 
-- **Not yet run against a live ChatGPT, Claude or Gemini**: only against the spec and in-process tests. The exact
-  callback URLs each host uses are the ones known to us (Claude `https://claude.ai/api/mcp/auth_callback`, ChatGPT
-  `https://chatgpt.com/connector_platform_oauth_redirect`); a different one is refused at registration and needs
-  adding to the list.
+- **Not yet run against a live ChatGPT, Claude or Gemini**: only against the spec and in-process tests (and a real
+  Postgres: sign-in, a read, a save, the Activity log row, another company's project refused).
 - **Gemini app (consumer)**: not confirmed it takes custom MCP connectors. Gemini CLI does (remote HTTP + OAuth).
   Gemini Enterprise's redirect host is not known yet (`MESIRI_AI_CONNECTOR_REDIRECT_HOSTS`).
 - **Registration is open** (as the hosts require) and not rate limited; the redirect-host list is what stops a
   stranger's site from receiving a code. A security review before switching on for customers is recommended.
 - No CORS on `/mcp` (Claude and ChatGPT call from their servers; a browser-based MCP inspector will not work).
-- Calls are logged (`ai_connector.call client= user= org= tool= status=`), not in the company's Activity log (reads
-  are not logged there; writes, in AIC-02, will be by the API's own recorder).
+- Every call is in the server log (`ai_connector.call client= user= org= tool= status=`); changes are also in the
+  company's Activity log as "AI app" (reads are not, as on the web).
 - The host's model is not ours: wording and language are its own. The data it reads is the API's, unchanged.
 
-## Next: writes (AIC-02)
+## Next
 
-Updates through the same tools (`POST` / `PATCH` routes of `ALLOWED`), the host's own approve dialog in place of the
-Save card, `destructiveHint` on writes, `confirm_line` kept, idempotency keys, and the guards v3's `agent.py` applies
-around a write (material check, numbers said, no duplicate vendor) moved where both can use them. Needs a decision on
-how much of v3's office rules run for a host's model.
+- AIC-03: v3's write checks (material named, number said, near vendor) moved into the API, so WhatsApp, the web and
+  AI apps all get them, once the first weeks' AI-app changes show which are needed.
+- Photos from an AI app (a bill, an attendance sheet): MCP has no file upload the hosts share yet.
