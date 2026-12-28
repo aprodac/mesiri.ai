@@ -288,7 +288,7 @@ function WhatCameIn({ report }: { report: BoqImportReport }) {
             <> What is left, <span className={margin < 0 ? 'font-semibold text-destructive' : 'font-semibold'}>{formatRupees(String(margin))}</span>, is your margin ({Math.round((margin / contract) * 100)}%).</>
           )}
           {margin !== null && unpriced > 0 && (
-            <> {unpriced} {unpriced === 1 ? 'line has' : 'lines have'} no cost of your own yet, so on the lines that do, your margin so far is <span className={margin < 0 ? 'font-semibold text-destructive' : 'font-semibold'}>{formatRupees(String(margin))}</span>{pricedContract ? ` (${Math.round((margin / pricedContract) * 100)}%)` : ''}. Not final until every line has a cost.</>
+            <> {unpriced} {unpriced === 1 ? 'line has' : 'lines have'} no cost of your own yet. Margin on the rest: <span className={margin < 0 ? 'font-semibold text-destructive' : 'font-semibold'}>{formatRupees(String(margin))}</span>{pricedContract ? ` (${Math.round((margin / pricedContract) * 100)}%)` : ''}.</>
           )}
         </p>
       )}

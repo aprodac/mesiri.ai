@@ -121,10 +121,14 @@ async def test_a_delivery_a_use_and_an_attendance_agree_with_their_records(demo)
         # --- every project: one entry of each kind on each site reads without failing ------------------------
         # (The first cut read only the newest records, all on the second project; the first project sends its
         # report by itself and keeps the time as text, which broke every ripple there.)
+        # The demo sends every project's report by itself: one is switched off here, so both kinds are read.
+        await conn.execute(text(
+            "UPDATE projects SET auto_generate_dpr = false WHERE id = (SELECT id FROM projects WHERE organization_id = :o "
+            "ORDER BY created_at DESC LIMIT 1)"), {"o": org})
         sites = (await conn.execute(text(
             "SELECT s.id, s.name, p.auto_generate_dpr FROM sites s JOIN projects p ON p.id = s.project_id "
             "WHERE p.organization_id = :o"), {"o": org})).all()
-        assert {bool(x.auto_generate_dpr) for x in sites} == {True, False}, "the demo has both kinds of project"
+        assert {bool(x.auto_generate_dpr) for x in sites} == {True, False}, "both kinds of project are read"
         for site in sites:
             for kind, table, read in (("material_receipt", "material_receipts", effects.read_receipt),
                                       ("material_usage", "material_usage", effects.read_usage),

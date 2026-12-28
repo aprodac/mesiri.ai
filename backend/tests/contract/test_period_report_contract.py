@@ -252,7 +252,7 @@ async def test_pdf_and_excel_are_the_same_report(client, ctx, test_engine):
     pdf = await client.get(f"/reports/period/pdf?{_q(ctx)}", headers=h)
     assert pdf.status_code == 200, pdf.text
     assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
-    assert "mesiri-villa-kakkanad-report-" in pdf.headers["content-disposition"]
+    assert "report-Villa-Kakkanad-" in pdf.headers["content-disposition"]
     xlsx = await client.get(f"/reports/period/xlsx?{_q(ctx)}", headers=h)
     assert xlsx.status_code == 200, xlsx.text
     book = load_workbook(io.BytesIO(xlsx.content))
@@ -321,7 +321,7 @@ async def test_a_send_freezes_a_copy_per_person_as_they_may_see_it(client, ctx, 
         assert r["rule_key"] == f"period_report:{out['send_id']}" and r["status"] == "pending"
         assert r["payload"]["template"]["name"] == "mesiri_period_report"
         assert len(r["payload"]["template"]["body_params"]) == 3
-        assert r["payload"]["document_filename"].startswith("Villa-Kakkanad-")
+        assert r["payload"]["document_filename"].startswith("Weekly-report-Villa-Kakkanad-")
         assert "Note from Ilan Usman: Rain on Thursday" in r["payload"]["message"]
         assert (await client.storage.get_object(r["pdf_object_key"])).data.startswith(b"%PDF")
     assert "money" in by["Ilan Usman"]["report"]["sections"]

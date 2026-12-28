@@ -56,7 +56,7 @@ export default function BankRecPage() {
         <Skeleton className="h-64 rounded-xl" />
       ) : banks.length === 0 ? (
         <p className="rounded-xl border border-dashed bg-card px-4 py-6 text-sm text-muted-foreground">
-          No bank account yet. Add one in Finance › Money, then import its statement here.
+          No bank account yet. Add one in Finance › Money first.
         </p>
       ) : (
         <Reconcile key={accountId} accountId={accountId} />

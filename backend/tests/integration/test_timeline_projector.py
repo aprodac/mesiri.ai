@@ -49,6 +49,7 @@ async def clean_db(test_engine: AsyncEngine):
         await conn.execute(sa.text("DELETE FROM expense_categories"))
         await conn.execute(sa.text("DELETE FROM sites"))
         await conn.execute(sa.text("DELETE FROM projects"))
+        await conn.execute(sa.text("DELETE FROM notifications"))
         await conn.execute(sa.text("DELETE FROM users"))
         await conn.execute(sa.text("DELETE FROM organizations"))
     yield

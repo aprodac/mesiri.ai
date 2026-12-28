@@ -647,7 +647,7 @@ export function Briefing({ day, date, moments, summary, story, forYou, waiting, 
           <p className="m-0 mt-1 text-sm text-muted-foreground">
             {people.length === 0
               ? 'A quiet day: nobody worked.'
-              : `Here is what the team did. Open anyone to read their day, and why each thing matters.`}
+              : 'What the team did. Open anyone to read their day.'}
           </p>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4 sm:px-6">
@@ -684,7 +684,7 @@ export function Briefing({ day, date, moments, summary, story, forYou, waiting, 
               </button>
               {showWaiting && (
                 <>
-                  <p className="m-0 mt-1.5 text-xs text-muted-foreground">Each one needs something done first (a delivery needs its order). It happens once that is done.</p>
+                  <p className="m-0 mt-1.5 text-xs text-muted-foreground">Each needs something first: a delivery needs its order.</p>
                   <ul className="m-0 mt-1.5 flex list-none flex-col gap-1 p-0 text-xs">
                     {waiting.map((w, i) => (
                       <li key={i}><span className="font-medium">{w.who}:</span> {w.what}</li>
@@ -960,7 +960,7 @@ export function OpeningScene({ kind, name, role, day, date, onDone }: {
             <span className="font-mono text-[12px] tracking-[0.14em] text-white/60 uppercase">{kind === 'new' ? 'Your sample company' : 'Back on site'}</span>
             <RisingTitle text={name} show={open} delay={200} className="text-[clamp(44px,9vw,120px)]" />
             {kind === 'new' && open && (
-              <Ink text="Two projects on site, and Green Villa's last two months, to the handover." writing delay={1100} className="text-[clamp(16px,2vw,22px)] text-white/75" />
+              <Ink text="Two projects on site, and Green Villa's last two months to handover." writing delay={1100} className="text-[clamp(16px,2vw,22px)] text-white/75" />
             )}
           </>
         )}

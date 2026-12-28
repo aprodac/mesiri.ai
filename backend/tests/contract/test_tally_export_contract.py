@@ -32,6 +32,12 @@ async def test_engine():
 @pytest.fixture
 async def client(test_engine: AsyncEngine, monkeypatch):
     monkeypatch.setattr("mesiri.domains.shared.modules._database_for", lambda request: None)
+
+    # The export of a company without Accounts (from its records). With Accounts: test_tally_from_books_contract.py.
+    async def without_accounts(request, organization_id):
+        return ["finance"]
+
+    monkeypatch.setattr("mesiri.domains.shared.modules.read_enabled_modules", without_accounts)
     app = create_app()
 
     async def override_get_db_conn():
@@ -83,6 +89,7 @@ async def test_the_months_expenses_and_payments_become_balanced_tally_vouchers(c
                org=org, e=bill, a=account, u=admin_id)
     h = {"Authorization": f"Bearer {admin}"}
     summary = (await client.get("/finance/tally/summary", headers=h)).json()
+    assert summary["source"] == "records"
     assert (summary["journals"], summary["payments"], summary["gst_split"]) == (1, 1, 1)
     r = await client.get("/finance/tally/export", headers=h)
     assert r.status_code == 200 and r.headers["content-disposition"].startswith('attachment; filename="mesiri-tally-')

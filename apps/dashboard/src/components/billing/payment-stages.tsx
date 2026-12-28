@@ -78,7 +78,7 @@ export function PaymentStagesCard({ projectId }: { projectId: string }) {
             />
           </h2>
           <p className="text-xs text-muted-foreground">
-            {lump ? 'Lump sum: each new RA bill asks for the stages reached and not billed yet.' : 'The payment schedule. Bills still come from the measured BOQ work.'}
+            {lump ? 'Lump sum: each RA bill asks for stages reached and not billed.' : 'The payment schedule. Bills still come from the measured BOQ work.'}
           </p>
         </div>
         {s && s.stages.length > 0 && (
@@ -105,7 +105,7 @@ export function PaymentStagesCard({ projectId }: { projectId: string }) {
               onChange={(body) => change.mutate({ id: st.id, body })} onRemove={() => remove.mutate(st.id)} />
           ))}
           {s.stages.length === 0 && (
-            <li className="px-4 py-3 text-sm text-muted-foreground">No stages yet. Add them from the agreement's payment schedule, e.g. Footing, Lintel, Roof slab, Handover.</li>
+            <li className="px-4 py-3 text-sm text-muted-foreground">No stages yet. Add them from the agreement: Footing, Lintel, Roof slab…</li>
           )}
         </ul>
       )}

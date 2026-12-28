@@ -182,7 +182,8 @@ async def works(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID) ->
         "+ (SELECT count(*) FROM progress_attachments pa JOIN progress_updates u ON pa.parent_type = "
         "  'PROGRESS_UPDATE' AND pa.parent_id = u.id WHERE u.activity_id = a.id AND u.deleted_at IS NULL) AS photos "
         "FROM activities a JOIN location_nodes n ON n.id = a.location_id "
-        "WHERE a.organization_id = :org AND a.project_id = :p AND a.deleted_at IS NULL"),
+        "WHERE a.organization_id = :org AND a.project_id = :p AND a.deleted_at IS NULL "
+        "ORDER BY a.activity_date, a.created_at, a.id"),  # kinds of one day in the order they were sent, every time
         {"org": org, "p": project_id})).mappings().all()
     return [Work(location_id=r["location_id"], work_type=r["work_type"], finished=bool(r["finished"]),
                  day=r["activity_date"], photos=int(r["photos"] or 0)) for r in rows]

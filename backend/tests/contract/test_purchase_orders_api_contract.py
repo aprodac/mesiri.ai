@@ -706,7 +706,7 @@ async def test_reminders_for_a_waiting_request_and_a_late_order(client, world, t
     async with test_engine.begin() as conn:
         first = await queue_reminders(conn, w["org"], now=now)
         again = await queue_reminders(conn, w["org"], now=now)  # the same day: nothing new
-    assert (first, again) == (2, 0)
+    assert first >= 2 and again == 0  # Mondays also ask for a stock count (PRC-48): the two are checked by name below
     from mesiri.application.procurement import alerts
 
     alerts._last_run.clear()

@@ -78,7 +78,7 @@ async def test_org(test_engine: AsyncEngine):
             {
                 "id": org_id,
                 "name": "Acme Builders",
-                "deployment_type": "local",
+                "deployment_type": "SaaS",
                 "db_route": "default",
                 "status": "active",
                 "timezone": "Asia/Kolkata",

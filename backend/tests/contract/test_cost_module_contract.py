@@ -442,13 +442,13 @@ async def test_no_card_when_the_company_has_cost_control_off(client, ctx, test_e
 async def test_budget_says_what_is_committed_and_the_forecast_and_the_portfolio_agrees(client, ctx, test_engine):
     h, p = _h(ctx["admin"]), ctx["project"]
     plaster, _ = await _boq_lines(client, ctx)
-    # Labour: 640 sq ft earned 8,960 for 8,800 of masons (CC-05). The labour budget is plastering 2,52,000 +
-    # brickwork 1,00,000: forecast 8,800 + 3,43,040 x 8,800 / 8,960 = 3,45,714.29, 6,285.71 under.
-    await _attendance(test_engine, ctx, [("mason", 8, "1100", None)], days_ago=1)
-    await _work(test_engine, ctx, plaster["id"], "sqft", "640", 1)
+    # Labour: 3,200 sq ft earned 44,800 for 44,000 of masons (CC-05), over the 10% a forecast needs (UX-94). The labour
+    # budget is plastering 2,52,000 + brickwork 1,00,000: 44,000 + 3,07,200 x 44,000 / 44,800 = 3,45,714.29, 6,285.71 under.
+    await _attendance(test_engine, ctx, [("mason", 40, "1100", None)], days_ago=1)
+    await _work(test_engine, ctx, plaster["id"], "sqft", "3200", 1)
     day = (await client.get(f"/cost/projects/{p}/labour", headers=h)).json()["groups"][0]["date"]
     await client.put(f"/cost/projects/{p}/labour", headers=h, json={
-        "site_id": str(ctx["site"]), "date": day, "trade": "mason", "lines": [{"line_id": plaster["id"], "man_days": "8"}]})
+        "site_id": str(ctx["site"]), "date": day, "trade": "mason", "lines": [{"line_id": plaster["id"], "man_days": "40"}]})
     # Materials: an open order for 100 bags at 410, 40 delivered -> 24,600 still to come.
     vendor, material, order = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     await _run(test_engine, "INSERT INTO vendors (id, organization_id, name, created_by) VALUES (:id, :org, 'Malabar', :u)",
@@ -495,6 +495,9 @@ async def test_materials_used_are_set_against_what_the_work_needed(client, ctx, 
     r = await client.put(f"/projects/{p}/boq/lines/{plaster['id']}/norms", headers=h, json={
         "norms": [{"material_id": str(cement), "quantity_per_unit": "0.0045", "wastage_pct": "5"}]})
     assert r.status_code == 200, r.text
+    # UX-97: work and use count from the day the norms were put in, here two days ago.
+    await _run(test_engine, "UPDATE boq_material_norms SET created_at = now() - interval '2 days' WHERE organization_id = :org",
+               org=ctx["org"])
     await _work(test_engine, ctx, plaster["id"], "sqft", "640", 1)
     bags = str((await _run(test_engine, "SELECT id FROM units_of_measure WHERE code = 'bags'")).scalar())
     day = str((await _run(test_engine, "SELECT current_date - 1")).scalar())

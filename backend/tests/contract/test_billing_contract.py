@@ -6,6 +6,7 @@ Requires a live Postgres reachable via Settings().postgres.dsn() -- run with
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from decimal import Decimal
 
@@ -351,7 +352,8 @@ async def test_money_received_settles_bills_oldest_first_and_an_advance_never(cl
     m20, plaster = await _boq(client, ctx)
     await _measured(client, ctx, test_engine, m20["id"], "120", "cum")
     await _measured(client, ctx, test_engine, plaster["id"], "800", "sqm")
-    one = (await client.post(f"/projects/{ctx['project']}/ra-bills", json={"bill_date": "2026-09-01"}, headers=h)).json()
+    billed = str(datetime.date.today() - datetime.timedelta(days=75))  # owed since: the 61 to 90 days bucket
+    one = (await client.post(f"/projects/{ctx['project']}/ra-bills", json={"bill_date": billed}, headers=h)).json()
     assert (await client.post("/billing/receipts", headers=h, json={
         "ra_bill_id": one["id"], "amount": "100", "account_id": await _account(test_engine, ctx["org"])})).status_code == 409
     await client.post(f"/billing/ra-bills/{one['id']}/submit", headers=h)  # net 11,27,160
