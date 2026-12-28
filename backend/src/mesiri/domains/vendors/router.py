@@ -1008,9 +1008,35 @@ VENDOR_LINKS = (
     ("material_returns", "vendor_id", "returns"),  # PRC-46: material sent back and its debit note
     ("vendor_ratings", "vendor_id", "ratings"),  # PRC-50 (0544 added it; missed here until PRC-52's run)
     ("vendor_documents", "vendor_id", "papers"),  # PRC-52: GST, PAN, cheque, agreement, ISO / BIS
+    ("workforce_workers", "vendor_id", "workers"),  # LW: a labour contractor's team on the register
+    ("labour_advances", "vendor_id", "advances"),  # LW: missed until UX-109, a merge left them with no payee
+    ("wage_sheet_rows", "vendor_id", "wage rows"),  # LW: with their payee_key (_move_wage_rows)
 )
 #: How a table's rows are this company's (default: its own organization_id).
 _OWNED = {"labour_attendance_lines": "report_id IN (SELECT id FROM labour_attendance_reports WHERE organization_id = :org)"}
+
+
+async def _move_wage_rows(conn: AsyncConnection, org: uuid.UUID, src: dict, dst: dict) -> None:
+    """Wage rows name their payee twice: ``vendor_id`` and ``payee_key`` ("vendor:<id>", which advances are matched
+    on). Both must move, and a week holds one row per payee. When one week has both: a draft row nobody touched is
+    dropped (the draft is worked out again from attendance when opened); anything else is refused, so an approved or
+    paid week is never added up behind the payer's back."""
+    params = {"org": org, "src": f"vendor:{src['id']}", "dst": f"vendor:{dst['id']}"}
+    both = ("SELECT r.id FROM wage_sheet_rows r JOIN wage_sheet_rows o ON o.sheet_id = r.sheet_id AND o.payee_key = :dst "
+            "WHERE r.organization_id = :org AND r.payee_key = :src")
+    await conn.execute(text(
+        f"DELETE FROM wage_sheet_rows x USING wage_sheets w WHERE x.id IN ({both}) AND w.id = x.sheet_id "  # noqa: S608
+        "AND w.status = 'draft' AND x.paid = 0 AND NOT x.recovery_set AND x.deductions = '[]'::jsonb"), params)
+    clash = (await conn.execute(text(
+        "SELECT w.period_from, w.period_to FROM wage_sheets w JOIN wage_sheet_rows x ON x.sheet_id = w.id "
+        f"WHERE x.id IN ({both}) ORDER BY w.period_from LIMIT 1"), params)).first()  # noqa: S608
+    if clash:
+        raise HTTPException(status_code=409, detail=(
+            f"{src['name']} and {dst['name']} are both on the wages of {clash.period_from:%d %b} to "
+            f"{clash.period_to:%d %b}. If that week is not paid, reopen it and clear {src['name']}'s deductions, then "
+            f"merge. If it is paid, switch {src['name']} off instead."))
+    await conn.execute(text("UPDATE wage_sheet_rows SET payee_key = :dst WHERE organization_id = :org "
+                            "AND payee_key = :src"), params)
 
 
 async def _links(conn: AsyncConnection, org: uuid.UUID, vendor_id: uuid.UUID) -> dict:
@@ -1062,6 +1088,7 @@ async def merge_vendor(
     src = await _vendor(conn, org, vendor_id)
     dst = await _vendor(conn, org, body.into_vendor_id)
     moved = await _links(conn, org, vendor_id)
+    await _move_wage_rows(conn, org, src, dst)
     for table, col, _ in VENDOR_LINKS:
         await conn.execute(text(
             f"UPDATE {table} SET {col} = :dst WHERE {_OWNED.get(table, 'organization_id = :org')} AND {col} = :src"),  # noqa: S608

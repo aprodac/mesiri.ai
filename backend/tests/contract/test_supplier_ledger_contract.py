@@ -9,6 +9,7 @@ Taking back an expense paid in parts returns every part. Delete is refused with 
 
 from __future__ import annotations
 
+import datetime
 import uuid
 
 import pytest
@@ -245,6 +246,58 @@ async def test_delete_refused_with_history_merge_moves_everything(client, world)
 
     fresh = await _vendor(client, h, "Typo Shop")
     assert (await client.delete(f"/finance/vendors/{fresh}", headers=h)).status_code == 200
+
+
+async def _wages(engine, w, vendors: list[str], *, status: str, week: datetime.date) -> uuid.UUID:
+    """One pay week with a row for each labour contractor."""
+    async with engine.begin() as conn:
+        org = (await conn.execute(sa.text("SELECT organization_id FROM projects WHERE id = :p"), {"p": w["villa"]})).scalar()
+        sheet = (await conn.execute(sa.text(
+            "INSERT INTO wage_sheets (organization_id, project_id, period_from, period_to, status) "
+            "VALUES (:o, :p, :f, :t, :s) RETURNING id"),
+            {"o": org, "p": w["villa"], "f": week, "t": week + datetime.timedelta(days=6), "s": status})).scalar()
+        for v in vendors:
+            await conn.execute(sa.text(
+                "INSERT INTO wage_sheet_rows (organization_id, sheet_id, payee_key, vendor_id, payee_name, gross, net) "
+                "VALUES (:o, :sh, :k, :v, 'Team', 5000, 5000)"), {"o": org, "sh": sheet, "k": f"vendor:{v}", "v": v})
+    return sheet
+
+
+async def test_merge_moves_labour_links(client, world, test_engine):
+    """UX-109: an advance, wage row and worker of a merged labour contractor ended up with no contractor, so the
+    advance was never taken back. The wage row's payee_key moves too: advances are matched on it."""
+    h = world["admin"]["h"]
+    a = await _vendor(client, h, "Joy Tiling", kind="labour")
+    b = await _vendor(client, h, "Joy Tiling Works", kind="labour")
+    week = datetime.date(2026, 9, 6)
+    await _wages(test_engine, world, [a], status="approved", week=week)
+    draft = await _wages(test_engine, world, [a, b], status="draft", week=week + datetime.timedelta(days=7))
+    async with test_engine.begin() as conn:
+        org = (await conn.execute(sa.text("SELECT organization_id FROM vendors WHERE id = :v"), {"v": a})).scalar()
+        await conn.execute(sa.text(
+            "INSERT INTO labour_advances (organization_id, project_id, vendor_id, payee_name, amount, given_on) "
+            "VALUES (:o, :p, :v, 'Joy Tiling', 3000, :d)"), {"o": org, "p": world["villa"], "v": a, "d": week})
+    refused = await client.delete(f"/finance/vendors/{a}", headers=h)
+    assert refused.status_code == 409 and "1 advances" in refused.text and "2 wage rows" in refused.text
+
+    merged = await client.post(f"/finance/vendors/{a}/merge", headers=h, json={"into_vendor_id": b})
+    assert merged.status_code == 200, merged.text
+    async with test_engine.begin() as conn:
+        rows = (await conn.execute(sa.text("SELECT sheet_id, vendor_id, payee_key FROM wage_sheet_rows"))).all()
+        advance = (await conn.execute(sa.text("SELECT vendor_id FROM labour_advances"))).scalars().all()
+    assert [str(x) for x in advance] == [b]
+    assert len(rows) == 2 and {(str(v), k) for _, v, k in rows} == {(b, f"vendor:{b}")}
+    assert sum(r.sheet_id == draft for r in rows) == 1       # the untouched draft row went, the sheet recomputes
+
+
+async def test_merge_is_refused_when_both_are_on_one_approved_week(client, world, test_engine):
+    h = world["admin"]["h"]
+    a = await _vendor(client, h, "Joy Tiling", kind="labour")
+    b = await _vendor(client, h, "Joy Tiling Works", kind="labour")
+    await _wages(test_engine, world, [a, b], status="approved", week=datetime.date(2026, 9, 6))
+    refused = await client.post(f"/finance/vendors/{a}/merge", headers=h, json={"into_vendor_id": b})
+    assert refused.status_code == 409 and "06 Sep to 12 Sep" in refused.text
+    assert (await client.get(f"/finance/vendors/{a}", headers=h)).status_code == 200
 
 
 async def test_delete_and_merge_know_every_table_that_points_at_a_vendor(test_engine):
