@@ -101,25 +101,16 @@ jobs:
             --rootdir=/tmp \
             --import-mode=importlib \
             -o asyncio_mode=auto
-      - name: BOQ, schedule, billing, drawing, cost control and Tally contract tests
-        # The money paths (BOQ, material norms and plan, RA bills, contracts) and the drawing reader against a real
-        # Postgres. Before the integration lane, so its older failures can't hide these. Order matters: each file
-        # cleans what it leaves behind for the next (bills before BOQ rows).
+      - name: Contract tests (every API, against a real Postgres)
+        # The whole folder, so a new file joins the day it lands and none goes out of date unseen (INF-36). Before the
+        # integration lane, so its older failures can't hide these. tests/contract/conftest.py empties the database
+        # before each file and at the end.
         env:
           PYTHONPATH: ${{ env.TEST_PYTHONPATH }}
         run: |
           cd /tmp
           "$GITHUB_WORKSPACE/.venv/bin/python" -P -m pytest \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_boq_api_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_schedule_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_billing_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_drawings_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_places_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_documents_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_cost_module_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_tally_export_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_accounts_contract.py" \
-            "$GITHUB_WORKSPACE/backend/tests/contract/test_materials_api_contract.py" \
+            "$GITHUB_WORKSPACE/backend/tests/contract" \
             -m integration \
             --rootdir=/tmp \
             --import-mode=importlib \

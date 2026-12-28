@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from contract.company_day import company_today
 from mesiri.bootstrap.settings import Settings
 from mesiri.domains.identity.auth_service import create_access_token
 from mesiri.http.app import create_app
@@ -352,7 +353,7 @@ async def test_money_received_settles_bills_oldest_first_and_an_advance_never(cl
     m20, plaster = await _boq(client, ctx)
     await _measured(client, ctx, test_engine, m20["id"], "120", "cum")
     await _measured(client, ctx, test_engine, plaster["id"], "800", "sqm")
-    billed = str(datetime.date.today() - datetime.timedelta(days=75))  # owed since: the 61 to 90 days bucket
+    billed = str(company_today() - datetime.timedelta(days=75))  # owed since: the 61 to 90 days bucket
     one = (await client.post(f"/projects/{ctx['project']}/ra-bills", json={"bill_date": billed}, headers=h)).json()
     assert (await client.post("/billing/receipts", headers=h, json={
         "ra_bill_id": one["id"], "amount": "100", "account_id": await _account(test_engine, ctx["org"])})).status_code == 409

@@ -55,3 +55,9 @@ def _start_each_file_without_company_data(request: pytest.FixtureRequest):
             _started.add(path)
             _wipe_now()
     yield
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Leave no company data for the next run on this database (CI runs the integration tests after these)."""
+    if _started:
+        _wipe_now()
