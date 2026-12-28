@@ -519,6 +519,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ("mesiri.domains.procurement.returns_router", "Returns"),
         ("mesiri.domains.materials.stock_count_router", "Stock count"),  # PRC-48: count, review, approve  # PRC-46: returns to suppliers, debit notes
         ("mesiri.domains.billing.router", "Client billing"),  # NXT-01/02: clients, contracts, RA bills
+        ("mesiri.domains.billing.variations", "Variations"),  # NXT-04 / CC-24: 404 in production until UX-109
         ("mesiri.domains.client_view.router", "Client view"),  # CV-01/02: client links and the public page
         ("mesiri.domains.drawings.router", "Drawing check"),  # DR-04: read a drawing PDF (nothing stored)
         ("mesiri.domains.places.router", "Places"),  # LP-01..05: floors and rooms, progress by place

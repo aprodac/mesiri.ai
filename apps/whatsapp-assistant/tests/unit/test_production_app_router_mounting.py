@@ -156,8 +156,21 @@ def test_every_router_the_backend_app_mounts_is_mounted_here_too():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[4]
-    module = re.compile(r"mesiri\.domains\.[a-z_.]*router[a-z_]*")
-    backend = set(module.findall((root / "backend/src/mesiri/http/app.py").read_text(encoding="utf-8")))
-    here = set(module.findall((root / "apps/whatsapp-assistant/src/runtime/lifecycle.py").read_text(encoding="utf-8")))
+    # Any module a router is taken from, whatever its name: ``billing.variations`` has no "router" in it, so a pattern
+    # that asked for the word let it through and Variations was 404 in production (found 28 Dec 2026).
+    imported = re.compile(r"from (mesiri\.domains\.[a-z_.]+) import (?:\w+, )*router\b")
+    listed = re.compile(r'\(\s*"(mesiri\.domains\.[a-z_.]+)"')
+    app_source = (root / "backend/src/mesiri/http/app.py").read_text(encoding="utf-8")
+    here_source = (root / "apps/whatsapp-assistant/src/runtime/lifecycle.py").read_text(encoding="utf-8")
+    backend = set(imported.findall(app_source))
+    assert len(backend) == app_source.count("app.include_router("), "a router in http/app.py this test cannot read"
+    here = set(imported.findall(here_source)) | set(listed.findall(here_source))
     missing = backend - here - _REPLACED_IN_PRODUCTION
     assert not missing, f"Mounted in backend/http/app.py but not in runtime/lifecycle.py (404 in production): {sorted(missing)}"
+
+
+def test_variations_routes_are_mounted():
+    """UX-109: the Variations page (NXT-04 / CC-24) said "check your connection" to every owner."""
+    paths = _production_app_paths()
+    for expected in ("/billing/variations", "/billing/variations/{variation_id}", "/projects/{project_id}/variations"):
+        assert expected in paths, f"{expected} not mounted on the production app"
