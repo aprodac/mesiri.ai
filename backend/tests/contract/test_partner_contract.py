@@ -16,7 +16,9 @@ import pytest
 from contract.test_rates_api_contract import _exec, client, world  # noqa: F401
 from contract.test_subcontracts_contract import _wo
 from contract.test_supplier_ledger_contract import _account, test_engine  # noqa: F401
+from mesiri.domains.identity.router import get_db_conn as login_db_conn
 from mesiri.domains.partner.router import partner_token
+from mesiri.infrastructure.postgres.dependency import get_db_conn
 
 pytestmark = pytest.mark.integration
 
@@ -92,6 +94,9 @@ async def test_sweep_a_contact_token_is_refused_by_every_staff_route(client, wor
     w = world
     wo, contact, ph = await _setup(client, w)
     app = client._transport.app  # noqa: SLF001
+    # The dev app's /auth/login opens a connection of its own, on the default password: give it the test's, as every
+    # other route has (it only passed where the database kept that default).
+    app.dependency_overrides[login_db_conn] = app.dependency_overrides[get_db_conn]
     leaked, checked = [], 0
     for route_path, ops in app.openapi()["paths"].items():
         if route_path.startswith("/partner"):
