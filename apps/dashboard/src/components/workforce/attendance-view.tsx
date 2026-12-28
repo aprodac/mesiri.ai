@@ -13,7 +13,7 @@ import { Callout, DprSection, StatStrip } from '@/components/dpr-page'
 import { dayBand } from '@/lib/cues'
 import { fetchLabourStatementApi } from '@/lib/api'
 import { downloadTextFile, toCsv } from '@/lib/export'
-import { downloadStatement, fetchAllAttendance, fetchAttendanceLines, rangeName, STATEMENTS } from '@/lib/labour'
+import { downloadStatement, fetchAllAttendance, attendanceRows, rangeName, STATEMENTS } from '@/lib/labour'
 import { periodRange, type Period } from '@/lib/period'
 import { PeriodSelect } from '@/components/filter-select'
 import { useSiteNames } from '@/lib/site-names'
@@ -59,12 +59,7 @@ export function AttendanceView({ projectId, siteId, leading }: { projectId: stri
   })
 
   const items = React.useMemo(() => reports.data?.items ?? [], [reports.data])
-  const lines = useQuery({
-    queryKey: ['labour', 'attendance-lines', items.map((r) => r.id).join(',')],
-    queryFn: () => fetchAttendanceLines(items),
-    enabled: items.length > 0,
-  })
-  const allRows = React.useMemo(() => lines.data?.rows ?? [], [lines.data])
+  const allRows = React.useMemo(() => attendanceRows(items, reports.data?.lines ?? {}), [items, reports.data])
   const ledgerRows = allRows.filter(
     (r) => (siteFilter === 'all' || r.report.site_id === siteFilter) && (tradeFilter === 'all' || (r.line.trade ?? '') === tradeFilter),
   )
@@ -193,7 +188,7 @@ export function AttendanceView({ projectId, siteId, leading }: { projectId: stri
           <DprSection
             icon={HardHat}
             title="Attendance ledger"
-            meta={lines.data ? plural(ledgerRows.length, 'line') : 'Loading…'}
+            meta={reports.data ? plural(ledgerRows.length, 'line') : 'Loading…'}
             className="hidden sm:flex"
             action={
               <div className="flex items-center gap-2">
@@ -230,21 +225,14 @@ export function AttendanceView({ projectId, siteId, leading }: { projectId: stri
               </div>
             }
           >
-            {lines.isLoading ? (
+            {reports.isLoading ? (
               <div className="flex flex-col gap-1.5">
                 {Array.from({ length: 8 }).map((_, i) => (
                   <Skeleton key={i} className="h-8 rounded-md" />
                 ))}
               </div>
-            ) : lines.isError ? (
-              <Callout tone="draft" icon={TriangleAlert} action={<Button variant="outline" size="sm" className="bg-background" onClick={() => lines.refetch()}>Try again</Button>}>
-                The attendance lines could not be loaded.
-              </Callout>
             ) : (
               <>
-                {lines.data?.truncated && (
-                  <p className="text-sm text-muted-foreground">Newest 400 reports listed</p>
-                )}
                 <div className="overflow-x-auto rounded-lg border">
                   <table className="w-full min-w-[760px] text-sm">
                     <thead className="bg-muted/60 text-xs text-muted-foreground">

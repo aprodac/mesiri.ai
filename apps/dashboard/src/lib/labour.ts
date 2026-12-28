@@ -1,5 +1,4 @@
 import {
-  fetchAttendanceReportDetailApi,
   fetchAttendanceReportsApi,
   type LabourAttendanceLineItem,
   fetchLabourStatementApi,
@@ -12,21 +11,25 @@ import { downloadTextFile, toCsv } from './export'
 // Labour page helpers (WEB-22).
 
 /** Every attendance report in the scope and dates (the endpoint pages at
- * 100), newest first; `truncated` when there were more than `cap`. */
+ * 100), newest first, with each report's lines by its id (UX-109: one request
+ * per 100 reports, not one per report); `truncated` when there were more than
+ * `cap`. */
 export async function fetchAllAttendance(
   params: { project_id?: string; site_id?: string; date_from?: string; date_to?: string },
   cap = 1000,
-): Promise<{ items: LabourAttendanceSummaryItem[]; truncated: boolean }> {
+): Promise<{ items: LabourAttendanceSummaryItem[]; lines: Record<string, LabourAttendanceLineItem[]>; truncated: boolean }> {
   const items: LabourAttendanceSummaryItem[] = []
+  const lines: Record<string, LabourAttendanceLineItem[]> = {}
   let total = 0
   do {
-    const page = await fetchAttendanceReportsApi({ ...params, limit: 100, offset: items.length })
+    const page = await fetchAttendanceReportsApi({ ...params, with_lines: true, limit: 100, offset: items.length })
     items.push(...page.items)
+    Object.assign(lines, page.lines)
     total = page.total
     if (page.items.length === 0) break
   } while (items.length < total && items.length < cap)
   items.sort((a, b) => b.occurred_date.localeCompare(a.occurred_date))
-  return { items, truncated: items.length < total }
+  return { items, lines, truncated: items.length < total }
 }
 
 /** The four statements the old Labour Reports page offered, now an export. */
@@ -82,26 +85,10 @@ export interface AttendanceLedgerRow {
   line: LabourAttendanceLineItem
 }
 
-/**
- * Every line (trade or named worker) of `reports`, newest first. The list
- * endpoint returns only totals, so each report's detail is read -- six at a
- * time, the newest `cap` reports (`truncated` when there were more).
- */
-export async function fetchAttendanceLines(
+/** Every line (trade or named worker) of `reports`, in their order. */
+export function attendanceRows(
   reports: LabourAttendanceSummaryItem[],
-  cap = 400,
-): Promise<{ rows: AttendanceLedgerRow[]; truncated: boolean }> {
-  const wanted = reports.slice(0, cap)
-  const byReport = new Map<string, LabourAttendanceLineItem[]>()
-  let next = 0
-  const worker = async () => {
-    while (next < wanted.length) {
-      const r = wanted[next++]
-      const detail = await fetchAttendanceReportDetailApi(r.id)
-      byReport.set(r.id, detail.lines ?? [])
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(6, wanted.length) }, worker))
-  const rows = wanted.flatMap((report) => (byReport.get(report.id) ?? []).map((line) => ({ report, line })))
-  return { rows, truncated: reports.length > cap }
+  lines: Record<string, LabourAttendanceLineItem[]>,
+): AttendanceLedgerRow[] {
+  return reports.flatMap((report) => (lines[report.id] ?? []).map((line) => ({ report, line })))
 }

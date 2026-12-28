@@ -1487,9 +1487,10 @@ export async function fetchAttendanceReportsApi(params?: {
   site_id?: string
   date_from?: string
   date_to?: string
+  with_lines?: boolean
   limit?: number
   offset?: number
-}): Promise<{ items: LabourAttendanceSummaryItem[]; total: number }> {
+}): Promise<{ items: LabourAttendanceSummaryItem[]; total: number; lines?: Record<string, LabourAttendanceLineItem[]> | null }> {
   const res = await api.get('/labour/attendance', { params })
   return res.data
 }

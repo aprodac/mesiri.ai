@@ -459,20 +459,25 @@ class PostgresWorkforceReadRepository:
             )
         ).mappings().all()
 
-        items: list[dict[str, Any]] = []
-        for report in report_rows:
-            line_rows = (
+        by_report: dict[uuid.UUID, list[dict[str, Any]]] = {r["id"]: [] for r in report_rows}
+        if by_report:
+            for line in (
                 await self._conn.execute(
                     sa.select(_labour_attendance_lines).where(
-                        _labour_attendance_lines.c.report_id == report["id"]
+                        _labour_attendance_lines.c.report_id.in_(list(by_report))
                     )
                 )
-            ).mappings().all()
-            lines = [dict(line) for line in line_rows]
+            ).mappings():
+                by_report[line["report_id"]].append(dict(line))
+
+        items: list[dict[str, Any]] = []
+        for report in report_rows:
+            lines = by_report[report["id"]]
             headcount, cost = _line_totals(lines)
             items.append(
                 {
                     **dict(report),
+                    "lines": lines,
                     "line_count": len(lines),
                     "total_headcount": headcount,
                     "total_cost": cost,

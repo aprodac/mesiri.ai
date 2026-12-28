@@ -90,3 +90,24 @@ async def test_guard_a_person_limited_to_one_site_sees_only_its_total(conn) -> N
     await _report(conn, made, other, [("helper", 9)], minutes=1)
     got = await _list(conn, _auth(made, sites=[other]))
     assert [(str(d["site_id"]), d["workers"]) for d in got["day_totals"]] == [(str(other), 9)]
+
+
+async def test_with_lines_gives_each_reports_lines_and_hides_another_sites(conn) -> None:  # noqa: F811
+    """UX-109: the Labour page asked for every report on its own (up to 86 requests). ``with_lines`` gives them with the
+    list, and only for the reports the person may open: a line carries a name and a wage."""
+    made = await create_company(conn, NewCompany(
+        name="Lines Builders", owner_name="Ravi Kumar", owner_phone="+919876500289", project_name="Live Check",
+        site_names=("Main Block", "Annex")))
+    sites = (await conn.execute(text("SELECT id FROM sites WHERE project_id = :p ORDER BY name"),
+                                {"p": made.project_id})).scalars().all()
+    a = await _report(conn, made, sites[0], [("mason", 4), ("helper", 6)], minutes=0)
+    b = await _report(conn, made, sites[1], [("carpenter", 2)], minutes=5)
+
+    async def lines(auth, **kw):
+        out = await list_attendance(project_id=None, site_id=None, date_from=DAY, date_to=DAY, limit=50, offset=0,
+                                    auth_context=auth, conn=conn, **kw)
+        return out["lines"] and {k: sorted((x["trade"], x["headcount"]) for x in v) for k, v in out["lines"].items()}
+
+    assert await lines(_auth(made)) is None                                                    # only when asked for
+    assert await lines(_auth(made), with_lines=True) == {a: [("helper", 6), ("mason", 4)], b: [("carpenter", 2)]}
+    assert await lines(_auth(made, sites=[sites[0]]), with_lines=True) == {a: [("helper", 6), ("mason", 4)]}

@@ -280,6 +280,8 @@ class LabourAttendanceReportsListResponse(BaseModel):
     total: int
     #: WA-287: per site and day, what counts. Answer "how many workers" from this, never by adding the reports up.
     day_totals: list[LabourAttendanceDayTotal] = []
+    #: UX-109: only with ``with_lines``: report id -> its lines, so a page of reports is one request, not one each.
+    lines: dict[uuid.UUID, list[LabourAttendanceLineResponse]] | None = None
 
 
 class LabourAttendanceReportResponse(LabourAttendanceReportSummaryResponse):
@@ -800,6 +802,7 @@ async def list_attendance(
     site_id: uuid.UUID | None = None,
     date_from: datetime.date | None = None,
     date_to: datetime.date | None = None,
+    with_lines: bool = False,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     auth_context: AuthorizationContext = Depends(get_auth_context),
@@ -832,7 +835,11 @@ async def list_attendance(
             "workers": 0, "trades": []})
         day["workers"] += int(row["workers"])
         day["trades"].append({"trade": row["trade"], "workers": int(row["workers"])})
-    return {"items": items, "total": total, "day_totals": list(days.values())}
+    lines = None
+    if with_lines:
+        # Names and wages: only for the reports GET /attendance/{report_id} would open for this person.
+        lines = {i["id"]: i["lines"] for i in items if not _site_filter_denied(auth_context, i["project_id"], i["site_id"])}
+    return {"items": items, "total": total, "day_totals": list(days.values()), "lines": lines}
 
 
 @router.get("/attendance/attachments", response_model=list[LabourAttendanceGalleryItem])

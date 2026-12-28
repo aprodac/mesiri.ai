@@ -569,7 +569,7 @@ def _active(r: dict[str, Any]) -> bool:
 
 
 _STATUS_WORD = {"bad": "Needs you", "warn": "Watch", "good": "On track", "none": "No plan"}
-_COST_WORD = {"red": "Over budget", "amber": "Watch cost", "green": "On budget", "grey": "No budget"}
+_COST_WORD = {"red": "Over budget", "amber": "Watch cost", "green": "On budget", "grey": "Too early"}
 
 
 def _project_card(pdf, r: dict[str, Any], money: bool) -> None:
@@ -608,7 +608,7 @@ def _project_card(pdf, r: dict[str, Any], money: bool) -> None:
     if money:
         figures.append(("Clients owe", _inr(r.get("owed"))))
     else:
-        figures.append(("Cost", _COST_WORD.get(r.get("labour_colour") or "grey", "No budget")))
+        figures.append(("Cost", _COST_WORD.get(r.get("labour_colour"), "No budget")))
     col = (_W - 10) / len(figures)
     for i, (label, value) in enumerate(figures):
         fx = x + 5 + i * col
