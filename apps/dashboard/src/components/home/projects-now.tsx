@@ -22,8 +22,10 @@ const BUDGET: Record<VarianceColour, { label: string; className: string }> = {
   green: { label: 'On budget', className: 'bg-success-soft text-success' },
   amber: { label: 'Watch cost', className: 'bg-draft-soft text-draft' },
   red: { label: 'Over budget', className: 'bg-destructive/10 text-destructive' },
-  grey: { label: 'No budget yet', className: 'bg-muted text-muted-foreground' },
+  grey: { label: 'Too early', className: 'bg-muted text-muted-foreground' },
 }
+/** Grey is "cannot be judged": too little work measured, or nothing to judge against (UX-109). */
+const NO_BUDGET = { ...BUDGET.grey, label: 'No budget yet' }
 
 const n = (v: string | number | null | undefined) => Number(v ?? 0) || 0
 
@@ -67,7 +69,7 @@ export function ProjectsNow() {
             const issues = sites.reduce((t, s) => t + s.open_issues, 0)
             const c = cost.get(p.project_id)
             const done = c?.percent_done != null ? Math.round(n(c.percent_done)) : null
-            const budget = c ? BUDGET[c.colour] : null
+            const budget = c ? (c.colour === 'grey' && !n(c.budget) ? NO_BUDGET : BUDGET[c.colour]) : null
             const late = (schedules[i]?.data?.activities ?? []).filter((a) => a.state === 'late')
             const all = sites.length > 0 && reported >= sites.length
             return (

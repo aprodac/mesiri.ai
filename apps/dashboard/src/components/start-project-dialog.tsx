@@ -1,38 +1,28 @@
-import * as React from 'react'
-import { useLocation } from 'react-router-dom'
 import { Building2, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAuth } from '@/lib/AuthContext'
-import { useAllowedScopes, useScope } from '@/lib/ScopeContext'
+import { useScope } from '@/lib/ScopeContext'
 import { SCOPE_TONE, useScopeTree } from '@/lib/scope-look'
-import { readStartProject, saveStartProject } from '@/lib/scope-recent'
+import { answerStartProject, useStartProjectQuestion } from '@/lib/start-project'
 
 // SCP-05: asked once, of a project manager who has more than one project and was never asked: which project do they
 // mostly work on? Every later login starts there. The owner and finance start on all projects and a site engineer on
 // their site, so they are never asked. Not shown over a link that already names a project, nor on the welcome page.
 export function StartProjectDialog() {
   const { me } = useAuth()
-  const allowed = useAllowedScopes()
-  const { scope, arrivedFrom, setProjectScope } = useScope()
-  const { pathname } = useLocation()
-  const { tree, loading } = useScopeTree()
-  const [answered, setAnswered] = React.useState(false)
-
-  const userId = me?.user_id
-  const asks = allowed.includes('project') && !allowed.includes('portfolio')
-  const open =
-    !answered && asks && !loading && tree.length > 1 && !arrivedFrom && pathname !== '/welcome' && readStartProject(userId) === null
+  const { scope, setProjectScope } = useScope()
+  const { tree } = useScopeTree()
+  const { ask } = useStartProjectQuestion()
 
   const answer = (projectId: string | 'skip') => {
-    saveStartProject(userId, projectId)
-    setAnswered(true)
+    answerStartProject(me?.user_id, projectId)
     const t = tree.find((x) => x.project.id === projectId)
     if (t && (scope.mode === 'portfolio' || scope.projectId !== t.project.id)) setProjectScope(t.project)
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && answer('skip')}>
+    <Dialog open={ask} onOpenChange={(o) => !o && answer('skip')}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Which project do you mostly work on?</DialogTitle>

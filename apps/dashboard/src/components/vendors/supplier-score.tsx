@@ -14,12 +14,12 @@ function tone(score: number): string {
   return 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
 }
 
-/** "★ 4.2" (or "new" with too little history), the breakdown on hover. Nothing for roles that do not see rates. */
+/** "★ 4.2" (or "no score yet" with too little history: "new" read as a new supplier, UX-109), the breakdown on hover. Nothing for roles that do not see rates. */
 export function ScoreChip({ p, className }: { p: SupplierPerformance | undefined; className?: string }) {
   if (!p) return null
   const title = scoreBreakdown(p)
   if (p.score === null) {
-    return <span title={title} className={cn('inline-flex shrink-0 items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground', className)}>new</span>
+    return <span title={title} className={cn('inline-flex shrink-0 items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground', className)}>no score yet</span>
   }
   return (
     <span title={title} data-testid="score-chip" className={cn('inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums', tone(Number(p.score)), className)}>

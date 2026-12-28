@@ -665,8 +665,9 @@ const COST_WORD: Record<string, { word: string; tone: Tone }> = {
   red: { word: 'Over', tone: 'bad' },
   amber: { word: 'Watch', tone: 'warn' },
   green: { word: 'On budget', tone: 'good' },
-  grey: { word: 'No budget', tone: 'none' },
+  grey: { word: 'Too early', tone: 'none' },
 }
+const NO_COST = { word: 'No budget', tone: 'none' } as const
 
 /** RPT-01: every running project on one page, the one that needs you most first. Each row opens its own report. */
 function BriefView({ b, linkFor }: { b: Brief; linkFor: (projectId: string) => string }) {
@@ -698,7 +699,7 @@ function BriefView({ b, linkFor }: { b: Brief; linkFor: (projectId: string) => s
             </thead>
             <tbody className="divide-y">
               {b.projects.map((p) => {
-                const cost = COST_WORD[p.labour_colour ?? 'grey'] ?? COST_WORD.grey
+                const cost = (p.labour_colour && COST_WORD[p.labour_colour]) || NO_COST
                 const expected = p.expected_to_date === null ? null : Number(p.expected_to_date)
                 return (
                   <tr key={p.project_id} className="hover:bg-muted/40">

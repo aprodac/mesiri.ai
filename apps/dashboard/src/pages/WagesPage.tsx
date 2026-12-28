@@ -77,6 +77,12 @@ export default function WagesPage() {
   const approve = useMutation({ mutationFn: (id: string) => approveWageSheet(id), onSuccess: (s) => { put(s); toast.success('Approved', 'The week can be paid now.') }, onError: fail('Could not approve') })
   const reopen = useMutation({ mutationFn: (id: string) => reopenWageSheet(id), onSuccess: (s) => { put(s); toast.success('Back to draft') }, onError: fail('Could not reopen') })
 
+  // Approving stops the sheet following attendance, so a week with days still to come asks first (UX-109).
+  const approveWeek = (w: WageSheet) => {
+    if (w.period_to > today() && !window.confirm(`This week runs to ${w.period_to.slice(8)}/${w.period_to.slice(5, 7)}. Approve it now? Later days will not be added.`)) return
+    approve.mutate(w.id)
+  }
+
   const s = sheet.data
   const row = s?.rows.find((r) => r.id === openRow) ?? null
   const draft = s?.status === 'draft'
@@ -111,7 +117,7 @@ export default function WagesPage() {
             <Button variant="ghost" size="icon" className="size-9" aria-label="Next week" onClick={() => setDate(shiftDate(s?.period_to ?? day, 1))}><ChevronRight className="size-4" /></Button>
           </div>
           {s && !readOnly && draft && s.rows.length > 0 && (
-            <Button className="gap-1.5 font-semibold" data-guide="wages.approve" disabled={approve.isPending} onClick={() => approve.mutate(s.id)}><CheckCircle2 className="size-4" /> Approve</Button>
+            <Button className="gap-1.5 font-semibold" data-guide="wages.approve" disabled={approve.isPending} onClick={() => approveWeek(s)}><CheckCircle2 className="size-4" /> Approve</Button>
           )}
           {s && !readOnly && !draft && n(s.totals.due) > 0 && (
             <Button className="gap-1.5 font-semibold" data-guide="wages.pay" onClick={() => setPaying({})}><HandCoins className="size-4" /> Pay {inr(s.totals.due)}</Button>

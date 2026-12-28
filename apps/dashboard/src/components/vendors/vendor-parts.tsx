@@ -4,6 +4,7 @@ import { rupees } from '@/lib/expenses'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/AuthContext'
 import { usePapersAttention } from '@/lib/vendor-documents'
+import { useScope } from '@/lib/ScopeContext'
 import { BUCKETS, num, usePayables, vendorUrl, type Buckets } from '@/lib/vendors'
 
 // CC-09: small pieces of the supplier pages, and the link every other page uses to open a supplier's account.
@@ -70,7 +71,8 @@ export function SupplierHint({ name, className }: { name: string; className?: st
 
 /** Today: supplier money that needs a look (overdue bills, deliveries long without a bill), for who sees spending. */
 export function SuppliersWaiting() {
-  const payables = usePayables()
+  const { scope } = useScope()
+  const payables = usePayables(scope.mode === 'portfolio' ? undefined : scope.projectId)
   const t = payables.data?.totals
   if (!t) return null
   const overdue = num(t.overdue)

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { prefersReducedMotion } from '@/lib/timeline'
 import { cn } from '@/lib/utils'
 import { useGuideSeen, useStartMode } from '@/lib/start-mode'
+import { useStartProjectQuestion } from '@/lib/start-project'
 import { APP_TOUR, PAGE_TOURS, stepsFor, tourForPage, type Tour, type TourStep } from '@/lib/tours'
 import type { GuideWords } from '@/lib/start-mode'
 import { SPOT_EVENT, openHelp, type Spot } from '@/lib/tour-events'
@@ -105,6 +106,7 @@ export function useRect(target: string | undefined, index: number): DOMRect | nu
 
 export function GuidedTour() {
   const guide = useStartMode()
+  const { pending: asking } = useStartProjectQuestion()  // UX-109: never over the project question either
   const markSeen = useGuideSeen()
   const { pathname, search } = useLocation()
   const [running, setRunning] = React.useState<Running | null>(null)
@@ -141,22 +143,22 @@ export function GuidedTour() {
     setRunning(null)
     // SS-69: inside the sample company the guided project does the showing; a page's own tour opening by itself
     // there would land on top of it (its people have seen no tour). Help's "Show me around" still plays it.
-    if (!guide.ready || guide.ask || guide.rules.tours === 'none' || inSandbox()) return
+    if (!guide.ready || guide.ask || asking || guide.rules.tours === 'none' || inSandbox()) return
     const timer = window.setTimeout(() => startRef.current(false), 900)
     return () => window.clearTimeout(timer)
-  }, [pathname, guide.ready, guide.ask, guide.rules.tours])
+  }, [pathname, guide.ready, guide.ask, asking, guide.rules.tours])
 
   // A page whose tour waits for its content (a project to be picked, the data to load): start it when that shows.
   // The address can change without a new page (picking a project adds ?project=), so this watches the screen.
   React.useEffect(() => {
-    if (running || !guide.ready || guide.ask || guide.rules.tours !== 'all' || inSandbox()) return
+    if (running || !guide.ready || guide.ask || asking || guide.rules.tours !== 'all' || inSandbox()) return
     const page = tourForPage(pathname, search)
     if (!page?.tour.startWhen || !unseen(page.tour)) return
     const timer = window.setInterval(() => {
       if (pageReady(page.tour)) startRef.current(false)
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [running, pathname, search, guide.ready, guide.ask, guide.rules.tours, unseen])
+  }, [running, pathname, search, guide.ready, guide.ask, asking, guide.rules.tours, unseen])
 
   // A walkthrough starting (Learn, the guided project) closes any tour that is open: one bubble at a time.
   React.useEffect(() => {

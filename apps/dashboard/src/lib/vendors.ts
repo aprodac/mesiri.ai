@@ -312,9 +312,10 @@ export async function linkName(body: { name: string; vendor_id?: string; create?
 }
 
 /** The company's payables, read once and shared by every place that names a supplier (roles that see spending). */
-export function usePayables() {
+/** With a project: that project's supplier money only (the same query as the Suppliers page). */
+export function usePayables(projectId?: string) {
   const { me } = useAuth()
   const allowed = (MONEY_ROLES as readonly string[]).includes((me?.role || '').toUpperCase())
-  return useQuery({ queryKey: ['finance', 'payables', ''], queryFn: () => fetchPayables({ include_settled: true }), enabled: allowed, staleTime: 60_000, retry: false })
+  return useQuery({ queryKey: ['finance', 'payables', projectId ?? ''], queryFn: () => fetchPayables({ project_id: projectId, include_settled: true }), enabled: allowed, staleTime: 60_000, retry: false })
 }
 
