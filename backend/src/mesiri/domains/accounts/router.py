@@ -658,7 +658,7 @@ async def cash_flow(project_id: uuid.UUID | None = None, weeks: int = Query(defa
     org = auth.organization_id
     today = await project_day.company_today(conn, org)
     raw = await cashflow.gather(conn, org, scope, today, client_days=client_days, supplier_days=supplier_days,
-                                weeks=weeks)
+                                weeks=weeks, company=project_id is None)
     items = cashflow.place(raw, today, weeks)
     items.sort(key=lambda i: (i["date"], i["kind"]))
     opening, accounts = (None, []) if project_id else await cashflow.opening_cash(conn, org)
@@ -666,6 +666,28 @@ async def cash_flow(project_id: uuid.UUID | None = None, weeks: int = Query(defa
                  "opening": opening, "accounts": accounts, "items": items,
                  "default_on": list(cashflow.DEFAULT_ON), "in_kinds": list(cashflow.IN_KINDS),
                  **cashflow.totals(items, today, weeks, opening)})
+
+
+@router.get("/cash-flow/ahead")
+async def cash_ahead(days: int = Query(default=30, ge=7, le=90),
+                     client_days: int = Query(default=30, ge=0, le=180, description="Days a client takes to pay a bill"),
+                     supplier_days: int = Query(default=30, ge=0, le=180,
+                                                description="Credit days for a supplier with none set"),
+                     auth: AuthorizationContext = Depends(get_auth_context), conn: AsyncConnection = Depends(get_db_conn)):
+    """UXA-10: will the company's cash last the next days (30)? Cash and bank today, what should come in and go out by
+    kind (GST and TDS included), what is left, the lowest day, and from when and by how much it runs short. The same
+    payments as ``/cash-flow``, day by day: ``cashflow.ahead``."""
+    from mesiri.application.dpr import project_day
+    from mesiri.domains.accounts import cashflow
+
+    _require(auth)
+    org = auth.organization_id
+    scope = None if auth.project_scope.grants_all_org_projects else set(auth.project_scope.project_ids)
+    today = await project_day.company_today(conn, org)
+    items = await cashflow.gather(conn, org, scope, today, client_days=client_days, supplier_days=supplier_days,
+                                  weeks=days // 7 + 2)
+    opening, _ = await cashflow.opening_cash(conn, org)
+    return _out(cashflow.ahead(items, today, days, opening))
 
 
 @router.get("/projects")

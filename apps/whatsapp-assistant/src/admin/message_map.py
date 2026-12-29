@@ -49,6 +49,7 @@ SECTIONS: dict[str, tuple[str, str]] = {
     "expenses": ("money", "Expenses and payments"),
     "finance": ("money", "Expenses and payments"),
     "billing": ("money", "Expenses and payments"),
+    "accounts": ("money", "Expenses and payments"),
     "cost": ("cost", "Cost and budget"),
     "equipment": ("machines", "Machines"),
     "subcontracts": ("subcontracts", "Subcontractors"),

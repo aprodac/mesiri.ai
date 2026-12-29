@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { LucideIcon } from 'lucide-react'
 import {
-  AlarmClock, BookAlert, CalendarCheck, CalendarX, ChevronDown, ChevronRight, CircleCheck, FileText, HandCoins, PackageSearch, ReceiptText, Truck, TrendingDown, Wallet,
+  AlarmClock, BookAlert, CalendarCheck, CalendarX, ChevronDown, ChevronRight, CircleCheck, FileText, HandCoins, PackageSearch, ReceiptText, Truck, TrendingDown, TriangleAlert, Wallet,
 } from 'lucide-react'
 import { useAuth } from '@/lib/AuthContext'
 import { useScope } from '@/lib/ScopeContext'
@@ -13,6 +13,7 @@ import { fetchHome, fetchMonths, mayReadBooks, short } from '@/lib/accounts'
 import { KIND_LOOK, KIND_ORDER, daysWaited, fetchWaiting, waitingUrl, type WaitingKind } from '@/lib/approvals'
 import { fetchToBill, mayBill } from '@/lib/billing'
 import { maySeeBoq } from '@/lib/boq'
+import { useCashAhead } from '@/lib/cash-flow'
 import { fetchPortfolio } from '@/lib/cost'
 import { fetchMaterialPlan } from '@/lib/material-plan'
 import { fetchOrders } from '@/lib/orders'
@@ -105,6 +106,7 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
     receivables: (owner || finance) && mayReadBooks(role) && on('finance'),
     payables: (owner || finance) && money,
     home: finance && mayReadBooks(role) && on('finance') && on('accounts'),
+    cash: (owner || finance) && mayReadBooks(role) && on('finance') && on('accounts') && !projectId, // the bank is the company's
     portfolio: (owner || pm) && maySeeBoq(role) && on('cost'),
     plans: (owner || pm) && maySeeBoq(role) && on('materials'),
     schedule: owner || pm,
@@ -118,6 +120,7 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
   const receivables = useQuery({ queryKey: ['home', 'receivables'], queryFn: fetchReceivables, enabled: wants.receivables, ...opts })
   const payables = useQuery({ queryKey: ['home', 'payables', projectId], queryFn: () => fetchPayables({ project_id: projectId }), enabled: wants.payables, ...opts })
   const home = useQuery({ queryKey: ['home', 'accounts', projectId], queryFn: () => fetchHome(projectId), enabled: wants.home, ...opts })
+  const cash = useCashAhead(wants.cash)
   const months = useQuery({ queryKey: ['home', 'months'], queryFn: fetchMonths, enabled: wants.home, ...opts })
   const portfolio = useQuery({ queryKey: ['home', 'portfolio'], queryFn: fetchPortfolio, enabled: wants.portfolio, ...opts })
   const requests = useQuery({ queryKey: ['home', 'requests', projectId, siteId], queryFn: () => fetchRequests({ project_id: projectId, site_id: siteId }), enabled: wants.requests, ...opts })
@@ -156,6 +159,9 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
       to: rows.length === 1 ? waitingUrl(rows[0]) : `/site/approvals?kind=${kind}`,
     })
   }
+  // UXA-10: the cash runs short in the next 30 days (only when it does).
+  const runsShort = wants.cash ? cash.data?.short : null
+  if (runsShort) items.push({ key: 'cash-short', tone: 'bad', icon: TriangleAlert, verb: 'Cash runs short', what: `from ${dayLabel(runsShort.from)}, worst on ${dayLabel(runsShort.worst_on)}`, amount: short(runsShort.amount), to: '/accounts/cash-flow' })
   // Money to raise: work done on no bill yet.
   for (const p of toBill.data?.projects ?? []) {
     if (!mine(p.project_id)) continue
@@ -221,7 +227,7 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
   if (engineer && lateRequests > 0) items.push({ key: 'requests-late', tone: 'attention', icon: AlarmClock, verb: `${plural(lateRequests, 'request')} past the date needed`, what: 'ask the office', to: '/materials/requests' })
 
   items.sort((a, b) => RANK[a.tone] - RANK[b.tone])
-  const loading = [waiting, toBill, receivables, payables, home, portfolio, projects, orders].some((q) => q.isLoading)
+  const loading = [waiting, toBill, receivables, payables, home, cash, portfolio, projects, orders].some((q) => q.isLoading)
   const shown = all ? items : items.slice(0, SHOWN)
   const urgent = items.filter((i) => i.tone === 'bad').length
 

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { LucideIcon } from 'lucide-react'
 import {
-  ArrowDownLeft, ArrowUpRight, Banknote, CalendarClock, ChevronDown, ChevronRight, Hammer, HardHat, Landmark,
+  ArrowDownLeft, ArrowUpRight, Banknote, CalendarClock, ChevronDown, ChevronRight, Hammer, HardHat, Landmark, Percent,
   ReceiptText, ShoppingCart, TrendingDown, TriangleAlert, Truck, Wallet,
 } from 'lucide-react'
 import { DprHeader, PageError, Segmented } from '@/components/dpr-page'
@@ -34,6 +34,7 @@ const KIND_ICON: Record<FlowKind, LucideIcon> = {
   orders: ShoppingCart,
   wages_due: HardHat,
   wages_ahead: CalendarClock,
+  tax: Percent,
 }
 
 const HORIZONS = [
@@ -112,8 +113,9 @@ export default function CashFlowPage() {
   const totalIn = sums.weeks.reduce((t, w) => t + w.in, 0)
   const totalOut = sums.weeks.reduce((t, w) => t + w.out, 0)
   const withBalance = cf.opening !== null
-  const lowest = withBalance ? sums.weeks.reduce((lo, w) => (w.balance! < lo.balance! ? w : lo), sums.weeks[0]) : null
-  const short = withBalance ? sums.weeks.find((w) => (w.balance ?? 0) < 0) : undefined
+  // By the day, not the week's end: wages on Tuesday are short even when the client pays on Friday.
+  const lowest = withBalance ? sums.weeks.reduce((lo, w) => (w.low && w.low.balance < lo.balance ? w.low : lo), { balance: Number(cf.opening), date: cf.as_of }) : null
+  const short = withBalance ? sums.weeks.find((w) => w.low && w.low.balance < 0) : undefined
   const overdueIn = cf.items.filter((i) => i.overdue && on.has(i.kind) && IN_KINDS.includes(i.kind)).reduce((t, i) => t + Number(i.amount), 0)
   const overdueOut = cf.items.filter((i) => i.overdue && on.has(i.kind) && OUT_KINDS.includes(i.kind)).reduce((t, i) => t + Number(i.amount), 0)
   const kindTotal = (k: FlowKind) => cf.items.filter((i) => i.kind === k && i.week !== null).reduce((t, i) => t + Number(i.amount), 0)
@@ -136,14 +138,14 @@ export default function CashFlowPage() {
           { label: 'Coming in', icon: ArrowDownLeft, value: money(totalIn), tone: 'good', hint: overdueIn ? `${money(overdueIn)} overdue` : `in ${cf.horizon} weeks` },
           { label: 'Going out', icon: ArrowUpRight, value: money(totalOut), tone: totalOut > totalIn ? 'attention' : 'default', hint: overdueOut ? `${money(overdueOut)} overdue` : `in ${cf.horizon} weeks` },
           ...(lowest
-            ? [{ label: 'Lowest point', icon: TrendingDown, value: money(lowest.balance!), tone: (lowest.balance! < 0 ? 'bad' : lowest.balance! < Number(cf.opening) * 0.25 ? 'attention' : 'good') as 'bad' | 'attention' | 'good', hint: `week of ${day(lowest.start)}` }]
+            ? [{ label: 'Lowest point', icon: TrendingDown, value: money(lowest.balance), tone: (lowest.balance < 0 ? 'bad' : lowest.balance < Number(cf.opening) * 0.25 ? 'attention' : 'good') as 'bad' | 'attention' | 'good', hint: `on ${day(lowest.date)}` }]
             : []),
         ]}
       />
 
       {short ? (
         <ActionChip icon={TriangleAlert} tone="bad" to={link({ wk: short.start })} action="See that week">
-          Cash runs short in the week of <span className="font-semibold">{day(short.start)}</span>: <span className="font-semibold tabular-nums">{money(-(short.balance ?? 0))}</span> short
+          Cash runs short in the week of <span className="font-semibold">{day(short.start)}</span>: <span className="font-semibold tabular-nums">{money(-(short.low?.balance ?? 0))}</span> short
         </ActionChip>
       ) : overdueIn > 0 ? (
         <ActionChip icon={ReceiptText} to="/accounts/receivables" action="Chase it">
@@ -336,7 +338,7 @@ function FlowChart({ weeks, opening, openWeek, onPick }: { weeks: WeekSum[]; ope
 
 function WeekRow({ week: w, label, open, onToggle, withBalance, opening, later }: { week: WeekSum; label: string; open: boolean; onToggle: () => void; withBalance: boolean; opening: number; later?: boolean }) {
   const Chevron = open ? ChevronDown : ChevronRight
-  const tone = w.balance === null ? null : w.balance < 0 ? 'bad' : w.balance < opening * 0.25 ? 'attention' : null
+  const tone = w.balance === null ? null : (w.low?.balance ?? w.balance) < 0 ? 'bad' : w.balance < opening * 0.25 ? 'attention' : null
   const byKind = React.useMemo(() => {
     const m = new Map<FlowKind, FlowItem[]>()
     for (const it of [...w.items].sort((a, b) => Number(b.amount) - Number(a.amount))) m.set(it.kind, [...(m.get(it.kind) ?? []), it])

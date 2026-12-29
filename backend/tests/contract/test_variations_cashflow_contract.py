@@ -190,5 +190,33 @@ async def test_cash_flow_from_bills_work_and_cash_with_a_project_without_the_ban
     one = (await client.get(f"/accounts/cash-flow?project_id={p}", headers=h)).json()
     assert one["opening"] is None and one["accounts"] == []
 
+    # UXA-10: GST on the RA bill is a payment of the company's own, on the 20th of the next month; not a project's.
+    gst = next(i for i in cf["items"] if i["kind"] == "tax")
+    nxt = (billed_on.replace(day=28) + datetime.timedelta(days=4)).replace(day=20)
+    register = (await client.get(f"/accounts/gst?date_from={billed_on}&date_to={today}", headers=h)).json()
+    if nxt >= today:
+        assert (gst["date"], gst["amount"]) == (nxt.isoformat(), register["payable"]) and gst["title"].startswith("GST for")
+    assert not any(i["kind"] == "tax" for i in one["items"])
+
+    # TDS held from a subcontractor is owed to the government: its account is never part of the cash.
+    from mesiri.domains.subcontracts import store
+
+    async with test_engine.begin() as conn:
+        who = (await conn.execute(sa.text("SELECT id FROM users WHERE organization_id = :o LIMIT 1"), {"o": ctx["org"]})).scalar_one()
+        tds = await store.tds_account(conn, ctx["org"], who)
+        await conn.execute(sa.text("UPDATE money_accounts SET opening_balance = 7000 WHERE id = :a"), {"a": tds})
+    ahead = await client.get("/accounts/cash-flow/ahead", headers=h)
+    assert ahead.status_code == 200, ahead.text
+    a = ahead.json()
+    assert a["opening"] == "500000.00" and a["days"] == 30
+    assert (await client.get("/accounts/cash-flow", headers=h)).json()["opening"] == "500000.00"
+    # The same payments as the page, to the 30th day.
+    until = a["until"]
+    mine = [i for i in cf["items"] if i["date"] <= until and i["kind"] in cf["default_on"]]
+    assert Decimal(a["in"]) == sum((Decimal(i["amount"]) for i in mine if i["kind"] in cf["in_kinds"]), Decimal(0))
+    assert Decimal(a["out"]) == sum((Decimal(i["amount"]) for i in mine if i["kind"] not in cf["in_kinds"]), Decimal(0))
+    assert Decimal(a["points"][-1]["balance"]) == Decimal(a["closing"])
+
     pm = _h(await _user(test_engine, ctx["org"], "project_manager"))
     assert (await client.get("/accounts/cash-flow", headers=pm)).status_code == 403
+    assert (await client.get("/accounts/cash-flow/ahead", headers=pm)).status_code == 403

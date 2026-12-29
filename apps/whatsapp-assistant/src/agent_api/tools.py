@@ -422,6 +422,11 @@ ALLOWED: tuple[Allowed, ...] = (
             "What each client owes, most first: outstanding, by age (buckets 0_30, 31_60, 61_90, 90_plus), open_bills "
             "(ref, bill_date, due, received, left, days), unapplied (money received not on a bill yet), "
             "advance_received, last_received_on."),
+    Allowed("cash_ahead", "GET", "/accounts/cash-flow/ahead",
+            "Will the company's cash last the coming days (days, 30 by default)? Cash and bank today (opening), what "
+            "should come in and go out by kind (kinds: tax is GST and TDS), closing, the lowest "
+            "day, and short: from which day and by how much (null when it lasts). late_in: overdue money owed to them, counted "
+            "as coming today; short_if_late_unpaid: short if it does not come."),
     Allowed("record_client_receipt", "POST", "/billing/receipts",
             "Prepare recording money a client paid into one of the company's accounts (account_id from "
             "money_accounts): kind bill with ra_bill_id (from ra_bills) when they named a bill; advance for a "

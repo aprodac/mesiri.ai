@@ -65,3 +65,45 @@ def test_wage_estimate_is_the_last_four_weeks_a_week() -> None:
     sheets = [{"period_to": D(2026, 11, 15), "net": "100000"}, {"period_to": D(2026, 11, 8), "net": "80000"},
               {"period_to": D(2026, 10, 1), "net": "999999"}]  # older than four weeks: left out
     assert cashflow.wage_estimate(sheets, TODAY) == Decimal("45000.00")
+
+
+# --- UXA-10: the next 30 days, day by day --------------------------------------------------------------------------
+
+
+def test_ahead_names_the_day_it_runs_short_even_when_the_week_ends_well() -> None:
+    items = [_item("wages_due", D(2026, 11, 24), "150000"),     # Tuesday
+             _item("client_bills", D(2026, 11, 27), "300000"),  # Friday, the same week
+             _item("orders", D(2027, 1, 5), "900000")]          # after 30 days: not counted
+    a = cashflow.ahead(items, TODAY, 30, Decimal("100000"))
+    assert a["until"] == D(2026, 12, 18)
+    assert a["short"] == {"from": D(2026, 11, 24), "amount": Decimal("50000"), "worst_on": D(2026, 11, 24)}
+    assert (a["in"], a["out"], a["closing"]) == (Decimal("300000"), Decimal("150000"), Decimal("250000"))
+    assert [(p["date"].day, p["balance"]) for p in a["points"]] == [
+        (18, Decimal("100000")), (24, Decimal("-50000")), (27, Decimal("250000")), (18, Decimal("250000"))]
+
+
+def test_ahead_says_when_it_lasts_only_if_late_clients_pay() -> None:
+    items = [_item("client_bills", D(2026, 10, 1), "200000"),   # overdue: counted today
+             _item("supplier_bills", D(2026, 11, 30), "150000"), _item("to_bill", D(2026, 12, 1), "999")]
+    a = cashflow.ahead(items, TODAY, 30, Decimal("0"))
+    assert a["short"] is None and a["late_in"] == Decimal("200000") and a["in"] == Decimal("200000")
+    assert a["short_if_late_unpaid"]["amount"] == Decimal("150000")
+
+
+def test_ahead_with_nothing_recorded_is_a_flat_line() -> None:
+    a = cashflow.ahead([], TODAY, 30, Decimal("5"))
+    assert a["short"] is None and a["kinds"] == [] and [p["balance"] for p in a["points"]] == [Decimal("5")] * 2
+
+
+def _gst(month: str, output: str, claimed: str) -> dict:
+    return {"month": month, "output": Decimal(output), "input": Decimal(claimed)}
+
+
+def test_gst_is_due_on_the_20th_with_credit_carried_and_payments_taken_off() -> None:
+    months = [_gst("2026-09", "0", "300"), _gst("2026-10", "1000", "200"), _gst("2026-11", "500", "100")]
+    due = cashflow.gst_due(months, Decimal(0), TODAY)
+    assert [(g["date"], g["amount"], g["so_far"]) for g in due] == [
+        (D(2026, 11, 20), Decimal("500"), False), (D(2026, 12, 20), Decimal("400"), True)]
+    assert [g["amount"] for g in cashflow.gst_due(months, Decimal("500"), TODAY)] == [Decimal("400")]
+    # Past its day: taken as paid (Mesiri does not see the payment), so only the running month is left.
+    assert [g["month"] for g in cashflow.gst_due(months, Decimal(0), D(2026, 11, 21))] == [D(2026, 11, 1)]

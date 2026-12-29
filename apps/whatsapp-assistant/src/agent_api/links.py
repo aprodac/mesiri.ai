@@ -63,6 +63,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "material_plan": ("/planning/materials?project={project_id}", "what to order and by when, from the BOQ and schedule"),
     "hire_check": ("/equipment/hire", "hire bills checked against the hours recorded"),
     "receivables": ("/accounts/receivables", "what each client owes, by age, and money received"),
+    "cash_ahead": ("/accounts/cash-flow", "money expected in and out, week by week, and the cash it leaves"),
     # CC-11: cost control.
     "cost_today": ("/cost/green-red?project={project_id}", "green / amber / red per BOQ line: labour against the work it earned"),
     "budget_vs_actual": ("/cost/budget?project={project_id}", "budget against actual, and labour to put on BOQ lines"),

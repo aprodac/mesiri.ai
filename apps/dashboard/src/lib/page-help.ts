@@ -580,8 +580,8 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   '/accounts/cash-flow': {
     parts: [
       { name: 'Coming in', means: 'RA bills sent and not paid, on the day the client usually pays', tone: 'good', find: 'cashflow.stats' },
-      { name: 'Going out', means: 'Supplier and subcontractor bills after their credit days, orders, wages', tone: 'bad', find: 'cashflow.stats' },
-      { name: 'Lowest point', means: 'The least cash left at a week\'s end; red when it runs out' },
+      { name: 'Going out', means: 'Supplier and subcontractor bills after their credit days, orders, wages, GST and TDS', tone: 'bad', find: 'cashflow.stats' },
+      { name: 'Lowest point', means: 'The least cash on any day; red when it runs out' },
       { name: 'Clients pay in', means: 'Days after a bill the client pays; change it to see a slower client', find: 'cashflow.assume' },
       { name: '≈', means: 'A guessed date: no credit days set, no expected day on the order, or an estimate' },
       { name: 'One project picked', means: 'Its money in and out only: the bank is the company\'s' },

@@ -20,11 +20,20 @@ keep, with the module's own working (`backend/src/mesiri/domains/accounts/cashfl
 | Orders to come (out) | what is left on open purchase orders at their rates (`procurement/orders.describe`) | expected date (a week out when none) + credit days |
 | Wages owed (out) | wage sheets with something left to pay | the week after the sheet ends |
 | Wages ahead (out, estimate) | the last four weeks' wage sheets, a week | each coming week with no sheet yet |
+| GST and TDS (out, the company's) | the GST and TDS registers (`accounts/tax.py`) | GST the 20th of the next month (credit carried on); TDS its deposit day |
 
 Money already paid to a supplier on account pays their earliest bills first, so it is not counted twice. Anything due
 before today is counted this week and marked overdue. The weeks start on Monday; the first one is "this week".
-Opening cash is every cash box and bank account today (`money_accounts` balances). With one project picked, there is
+Opening cash is every cash box and bank account today (`money_accounts` balances), never the TDS payable account
+(it is a debt; counting it made "cash today" too low until 29 Dec 2026). With one project picked, there is
 no opening cash: a bank account is the company's, so the page shows the project's own money in and out.
+
+**The next 30 days (UXA-10, 29 Dec 2026):** `GET /accounts/cash-flow/ahead` (`cashflow.ahead`) runs the same payments
+day by day: in, out, what is left, the lowest day, and from which day and by how much the cash runs short. Clients'
+overdue bills count as coming today, as on the page, so the answer also says when it lasts only if they pay
+(`short_if_late_unpaid`). Shown as a card on Accounts home (all projects), as a line in Home's "Needs you" only when it
+runs short, and on WhatsApp (`cash_ahead`, SOP rule 21). The page itself now finds the short week by the day too.
+**Limit:** a GST payment is seen only as a voucher on the GST ledgers; a month past the 20th is taken as paid.
 
 **Who:** owner, admin, finance (`may_manage_money`), behind the Accounts module switch, the same as Cash & bank. This was
 the open decision D-MP3; the request to build it settled it.
@@ -36,7 +45,7 @@ once, no reload); the weeks as rows that open into every payment with a link to 
 days, supplier days, the kinds and the opened week are all in the address. Export of every payment counted.
 
 **Not yet:** spend that is planned on the BOQ but not ordered (MP-06's "plan × rates"); payment terms stored on the
-contract (today a page setting); the past period's cash flow statement for the CA (ACC-18); a WhatsApp answer.
+contract (today a page setting); the past period's cash flow statement for the CA (ACC-18).
 
 ## Variations: `/billing/variations`
 

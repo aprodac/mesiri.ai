@@ -1023,6 +1023,7 @@ export const PAGE_TOURS: Record<string, Tour> = {
     startWhen: ['acc.stats'],
     steps: [
       { target: 'acc.stats', title: 'At a glance', text: 'Cash and bank today, plus what clients owe you, less what you owe: what you would hold if everyone paid today. Tap a figure for its page.', mood: 'look' },
+      { target: 'acc.ahead', title: 'Will the cash last?', text: 'The next 30 days: what comes in, what goes out, and the day it runs short.', mood: 'think' },
       { target: 'books.tabs', title: 'Every book', text: 'Profit & loss, balance sheet, cash and bank, projects, GST, TDS, and the books an accountant checks, one tap each.' },
       { target: 'acc.year', title: 'Month by month', text: 'The year so far: income, costs and profit each month, against last month.' },
       { target: 'acc.cash', title: 'Cash and bank', text: 'Each bank account and cash box today. Tap one for its entries.' },

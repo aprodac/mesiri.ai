@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { BooksClosed } from '@/components/accounts/books'
+import { CashAheadCard } from '@/components/accounts/cash-ahead'
 import { Change } from '@/components/accounts/change-chip'
 import { SplitBars, pctText } from '@/components/accounts/visuals'
 import { DprHeader, PageError } from '@/components/dpr-page'
@@ -317,6 +318,8 @@ export default function AccountsHomePage() {
             <Op s="=" />
             <Figure to="/accounts/balance-sheet" label="If everyone paid today" value={(ifPaid < -tiny ? '−' : '') + rupees(ifPaid)} tone="plain" icon={Scale} sub={ifPaid < 0 ? 'you would still be short' : 'left in hand'} />
           </div>
+
+          {companyReader && <CashAheadCard />}
 
           {(d.attention ?? []).length > 0 && (
             <section className="flex flex-col gap-2 rounded-xl border border-draft/30 bg-draft-soft/40 p-4">
