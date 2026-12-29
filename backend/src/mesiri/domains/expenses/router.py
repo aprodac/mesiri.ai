@@ -47,6 +47,7 @@ from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared import clock
 from mesiri.domains.shared.media import assert_downloadable_url
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 from mesiri.infrastructure.postgres.repositories.expense_execution import (
@@ -954,6 +955,7 @@ async def list_expense_payments(
 
 
 @router.post("/{expense_id}/payments", status_code=201)
+@once("pay_expense")
 async def pay_expense(
     expense_id: uuid.UUID,
     body: PayExpenseRequest,

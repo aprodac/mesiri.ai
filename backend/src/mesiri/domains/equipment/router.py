@@ -44,6 +44,7 @@ from mesiri.domains.materials.router import (
 )
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 
 router = APIRouter(prefix="/equipment", tags=["equipment"], dependencies=[Depends(require_module("equipment"))])
@@ -370,6 +371,7 @@ async def list_machines(
 
 
 @router.post("", status_code=201)
+@once("add_machine")
 async def create_machine(body: MachineCreate, auth_context: AuthorizationContext = Depends(get_auth_context),
                          conn: AsyncConnection = Depends(get_db_conn)):
     """Add a machine or vehicle. At a site: anyone who can write there ("a hired JCB came today from Kerala
@@ -886,6 +888,7 @@ async def _bill_with_check(conn: AsyncConnection, auth: AuthorizationContext, bi
 
 
 @router.post("/hire-bills", status_code=201)
+@once("record_hire_bill")
 async def create_bill(body: BillIn, auth_context: AuthorizationContext = Depends(get_auth_context),
                       conn: AsyncConnection = Depends(get_db_conn)):
     """A hire company's bill for one machine and period, checked at once against the hours recorded."""

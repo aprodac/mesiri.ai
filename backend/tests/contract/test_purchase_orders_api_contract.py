@@ -8,6 +8,7 @@ counting, and a delivery refused on another site's order line.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 import uuid
@@ -895,3 +896,35 @@ async def test_an_item_left_off_the_order_is_still_to_buy(client, world):
     await client.post(f"/procurement/requests/{hand['id']}/decide", json={"action": "ordered"}, headers=w["admin"]["h"])
     line = (await client.get(f"/procurement/requests/{hand['id']}", headers=w["admin"]["h"])).json()["lines"][0]
     assert (line["on_order"], line["to_buy"]) == ("50", "0")
+
+
+async def test_a_delivery_sent_twice_is_received_once(client, world):
+    """MOB-12: the same Idempotency-Key again (no signal, a reply that never came) answers with the first receipt."""
+    w = world
+    po = (await client.post("/procurement/orders", json=_order(w, w["cement"], "200", rate="400"),
+                            headers=w["admin"]["h"])).json()
+    url, line = f"/procurement/orders/{po['id']}/receive", po["lines"][0]["id"]
+    keyed = {**w["arun"]["h"], "Idempotency-Key": "phone-1"}
+
+    def came(quantity: str) -> dict:
+        return {"occurred_date": str(company_today()), "lines": [{"line_id": line, "quantity": quantity}]}
+
+    # Refused: nothing is kept, so the corrected one may use the same key.
+    refused = await client.post(url, headers=keyed, json=came("250"))
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "more_than_ordered"
+    first, second = await asyncio.gather(client.post(url, headers=keyed, json=came("150")),
+                                         client.post(url, headers=keyed, json=came("150")))
+    assert sorted([first.status_code, second.status_code]) == [200, 201], (first.text, second.text)
+    assert first.json() == second.json() and len(first.json()["deliveries"]) == 1
+    assert await _stock(client, w) == "150"
+
+    # Another person's key is their own, even with the same words: not Arun's answer.
+    other = await client.post(url, headers={**w["admin"]["h"], "Idempotency-Key": "phone-1"}, json=came("20"))
+    assert other.status_code == 201 and await _stock(client, w) == "170"
+    # The key is for one thing: used for another kind of entry it is refused, and nothing is saved.
+    wrong = await client.post("/procurement/requests", json=_ask(w, w["tmt"], "5", unit="kg"), headers=keyed)
+    assert wrong.status_code == 422
+    # Without a key nothing changes: two sends are two deliveries.
+    for _ in range(2):
+        assert (await client.post(url, headers=w["arun"]["h"], json=came("5"))).status_code == 201
+    assert await _stock(client, w) == "180"

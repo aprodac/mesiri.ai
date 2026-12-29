@@ -42,6 +42,7 @@ from mesiri.domains.materials.router import (
 from mesiri.domains.materials.valuation import average_rates, money
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 
 router = APIRouter(prefix="/materials/stock-counts", tags=["materials"],
@@ -173,6 +174,7 @@ async def list_counts(status: Literal["open", "approved", "cancelled", "all"] = 
 
 
 @router.post("", status_code=201)
+@once("start_stock_count")
 async def start_count(body: CountStart, auth_context: AuthorizationContext = Depends(get_auth_context),
                       conn: AsyncConnection = Depends(get_db_conn)):
     """Start counting a site: the book quantity of each item is frozen now. One open count per site."""

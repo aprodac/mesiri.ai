@@ -32,6 +32,7 @@ from mesiri.authorization.context import AuthorizationContext
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.media import photo_is_ours, signed_media_url
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.domains.tasks import logic, store
 from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
@@ -318,6 +319,7 @@ async def options(project_id: uuid.UUID, auth: AuthorizationContext = Depends(ge
 
 
 @router.post("", status_code=201)
+@once("create_task")
 async def create_task(body: TaskIn, auth: AuthorizationContext = Depends(get_auth_context),
                       conn: AsyncConnection = Depends(get_db_conn),
                       object_storage: ObjectStoragePort = Depends(get_object_storage)):

@@ -33,6 +33,7 @@ from mesiri.domains.procurement import requests as store
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared import clock
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 from mesiri.infrastructure.postgres.repositories.materials import PostgresMaterialReadRepository
 
@@ -222,6 +223,7 @@ async def get_request(
 
 
 @router.post("", status_code=201)
+@once("ask_for_material")
 async def create_request(
     body: RequestCreate,
     auth_context: AuthorizationContext = Depends(get_auth_context),
