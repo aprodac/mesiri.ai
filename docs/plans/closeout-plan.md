@@ -26,12 +26,23 @@ page put them together and nothing gathered the client's papers.
 - The quality record prints every check and cube as recorded, a low result too.
 - A file storage cannot read is named in `Not included.txt`. At most 300 MB, written to disk one file at a time.
 
+## Site photos by room (added 29 Dec, Ilan: "Add room photos")
+
+- `5 Site photos/<floor>/<room>/<day> <work>.jpg`; work sent without a room is in "Other site work"; a site folder on
+  top when the photos come from more than one site.
+- Which photos: `client_view.view.approved_photos`, the one rule for a photo that may leave the company (work entries
+  of days whose site report is approved or sent). No second rule here.
+- The newest 20 of a room. Papers go in first; photos stop at 300 MB. What is left out is counted on the page
+  (over 20) and in `Not included.txt` (both).
+- **Gap found:** production has no photo on any work entry and no work entry at a room (293 entries, 29 Dec). The v3
+  assistant attaches a photo only to an expense; the photo-to-work step (`runtime/site_photos.py`) is on the classic
+  path only, and the dashboard has no upload. Until a site photo can be put on work, the photo folders stay empty.
+
 ## Limits
 
 - "Billed" is before GST and "received" is what came in, so the two do not subtract to what is owed; "Still owes" is the
   receivables page's own figure.
 - An advance to a supplier that names no project is not counted on any project.
-- Progress photos per room (LP-05) are not in the pack.
 - "Drawings" are the current revisions; Mesiri does not know which are as-built.
 - The page is part of Cost control, so a company without that module does not see it.
 

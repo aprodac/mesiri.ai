@@ -89,7 +89,9 @@ async def ctx(engine):
         who[role] = {"Authorization": f"Bearer {create_access_token(data={'sub': str(uid), 'org': str(org), 'role': role})}"}
     yield {"org": org, "project": project, "other": other, "site": site, "by": ids["owner"], **who}
     async with engine.begin() as conn:
-        for table in ("project_documents", "tasks", "cube_tests", "quality_checks", "expense_payments", "expenses",
+        await conn.execute(sa.text("DELETE FROM progress_attachments WHERE uploaded_by_user_id IN "
+                                   "(SELECT id FROM users WHERE organization_id = :org)"), {"org": org})
+        for table in ("project_documents", "daily_reports", "activities", "location_nodes", "tasks", "cube_tests", "quality_checks", "expense_payments", "expenses",
                       "vendors", "expense_categories", "ra_bills", "organizations"):
             col = "id" if table == "organizations" else "organization_id"
             await conn.execute(sa.text(f"DELETE FROM {table} WHERE {col} = :org"), {"org": org})
@@ -202,3 +204,41 @@ async def test_the_pack_holds_the_clients_papers_and_never_a_restricted_one(clie
         "4 Warranties and handover papers/Pump warranty.pdf", "Not included.txt", "Quality record.pdf"]
     assert "Lost report" in pack.read("Not included.txt").decode()
     assert pack.read("Quality record.pdf").startswith(b"%PDF")
+
+
+async def test_the_pack_has_a_folder_of_photos_for_each_room(client, engine, ctx, storage):
+    """Only photos of days whose site report was approved, the rule the client view keeps."""
+    floor, room = uuid.uuid4(), uuid.uuid4()
+    for place, parent, name, path in ((floor, None, "Ground Floor", f"{floor}"), (room, floor, "Kitchen", f"{floor}/{room}")):
+        await _run(engine, "INSERT INTO location_nodes (id, organization_id, project_id, parent_id, level_label, name, "
+                   "path) VALUES (:id, :org, :p, :up, 'Place', :n, :path)", id=place, org=ctx["org"],
+                   p=ctx["project"], up=parent, n=name, path=path)
+
+    async def photo(key, days_ago, place):
+        act = uuid.uuid4()
+        storage.files[key] = key.encode()
+        await _run(engine, "INSERT INTO activities (id, organization_id, project_id, site_id, activity_date, work_type, "
+                   "location_id, reported_by_user_id, status) VALUES (:id, :org, :p, :s, current_date - CAST(:d AS int), "
+                   "'plastering', :l, :by, 'IN_PROGRESS')", id=act, org=ctx["org"], p=ctx["project"], s=ctx["site"],
+                   d=days_ago, l=place, by=ctx["by"])
+        await _run(engine, "INSERT INTO progress_attachments (id, parent_type, parent_id, media_object_key, "
+                   "attachment_type, uploaded_by_user_id, created_at) VALUES (:id, 'ACTIVITY', :a, :k, 'site_photo', "
+                   ":by, now() - make_interval(days => :d))", id=uuid.uuid4(), a=act, k=key, by=ctx["by"], d=days_ago)
+
+    for days_ago, status in ((2, "APPROVED"), (4, "DRAFT")):
+        await _run(engine, "INSERT INTO daily_reports (id, organization_id, project_id, site_id, level, status, "
+                   "report_date) SELECT :id, :org, :p, :s, 'SITE', CAST(:st AS daily_report_status), "
+                   "((now() - make_interval(days => :d)) AT TIME ZONE 'Asia/Kolkata')::date", id=uuid.uuid4(),
+                   org=ctx["org"], p=ctx["project"], s=ctx["site"], st=status, d=days_ago)
+    await photo("media/room.jpg", 2, room)
+    await photo("media/anywhere.jpg", 2, None)
+    await photo("media/not-approved.jpg", 4, room)
+
+    url = f"/projects/{ctx['project']}/handover-pack"
+    o = (await client.get(url, headers=ctx["owner"])).json()
+    assert (o["photos"], o["rooms"], o["more_photos"]) == (2, 1, 0)
+    pack = zipfile.ZipFile(io.BytesIO((await client.get(url + "/zip", headers=ctx["owner"])).content))
+    photos = {n.rsplit("/", 1)[0]: pack.read(n) for n in pack.namelist() if n.startswith("5 ")}
+    assert photos == {"5 Site photos/Ground Floor/Kitchen": b"media/room.jpg",
+                      "5 Site photos/Other site work": b"media/anywhere.jpg"}
+    assert "Not included.txt" not in pack.namelist()

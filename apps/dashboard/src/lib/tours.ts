@@ -1071,7 +1071,7 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'project.pick', title: 'Pick a project', text: 'This page works on one project at a time. Pick it here, or in the bar at the top.' },
       { target: 'closeout.left', title: 'What is still open', text: 'The site first, then the money. Tap one to settle it on its own page; it leaves this list by itself.', mood: 'look' },
       { target: 'closeout.money', title: 'How it ended', text: 'The budget against what was spent, and what the client was billed and has paid.', mood: 'think' },
-      { target: 'closeout.pack', title: 'For the client', text: 'One download: drawings, approvals, test reports, warranties and the quality record. No costs in it.', mood: 'happy' },
+      { target: 'closeout.pack', title: 'For the client', text: 'One download: drawings, approvals, test reports, warranties, room photos and the quality record. No costs in it.', mood: 'happy' },
       { target: 'app.whatsapp', title: 'Ask on WhatsApp', text: '"What is left before we close Green Villa?"', mood: 'happy' },
     ],
   },
