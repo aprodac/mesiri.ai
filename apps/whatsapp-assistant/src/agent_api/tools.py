@@ -294,8 +294,13 @@ ALLOWED: tuple[Allowed, ...] = (
         "record_work", "POST", "/progress/activities",
         "Prepare work done at a site on a day: what was done, and quantities in the unit they said. place: the "
         "floor / room in their words when they said one ('first floor Room-2', 'FF R2', 'onnam nila kitchen'); "
-        "finished true only when they said that work is finished there ('plastering done in R2')." + _WRITE,
-        hide=("source",), fixed=(("source", "whatsapp_text"),),
+        "finished true only when they said that work is finished there ('plastering done in R2'). A photo of the work is attached by itself." + _WRITE,
+        hide=("source", "media_object_keys"), fixed=(("source", "whatsapp_text"),),
+    ),
+    Allowed(
+        "add_work_photo", "POST", "/progress/activities/{activity_id}/photos",
+        "Prepare adding this message's site photo to work already saved (its activity_id from the records saved in this "
+        "chat, or work_progress); the photo is attached by itself." + _WRITE, hide=("media_object_keys",),
     ),
     Allowed("list_issues", "GET", "/progress/issues", "Site issues (problems, delays), open or closed."),
     Allowed("report_issue", "POST", "/progress/issues", "Prepare a site issue (a problem or delay at a site)." + _WRITE,

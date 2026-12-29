@@ -34,9 +34,9 @@ page put them together and nothing gathered the client's papers.
   of days whose site report is approved or sent). No second rule here.
 - The newest 20 of a room. Papers go in first; photos stop at 300 MB. What is left out is counted on the page
   (over 20) and in `Not included.txt` (both).
-- **Gap found:** production has no photo on any work entry and no work entry at a room (293 entries, 29 Dec). The v3
-  assistant attaches a photo only to an expense; the photo-to-work step (`runtime/site_photos.py`) is on the classic
-  path only, and the dashboard has no upload. Until a site photo can be put on work, the photo folders stay empty.
+- **Gap found and closed (WA-317, 29 Dec):** production had no photo on any work entry and no work entry at a room (293
+  entries). The v3 assistant attached a photo only to an expense. A site photo sent on WhatsApp now goes on its work,
+  so the folders fill as site teams send photos; earlier work stays without. The dashboard still has no upload.
 
 ## Limits
 

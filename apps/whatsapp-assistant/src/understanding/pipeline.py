@@ -21,6 +21,19 @@ from mesiri_contracts.common.storage import ObjectStoragePort
 from understanding.office_text import office_kind, office_text
 
 
+class MediaText(str):
+    """What a photo shows, in words, and ``kind``: what the vision step took the picture for ("site_photo",
+    "receipt", ...). WA-317: only a photo of the site goes on a piece of work."""
+
+    kind: str | None = None
+
+    @classmethod
+    def of(cls, words: str, kind: str | None) -> MediaText:
+        out = cls(words)
+        out.kind = kind
+        return out
+
+
 def _vision_source(vision: Any) -> str | None:
     """The vision read as text, or None when nothing could be read.
 
@@ -106,7 +119,9 @@ class UnderstandingPipeline:
             # [307]: a Word or Excel file is text already: the code reads it, no vision call (it can't take them).
             text = office_text(data)
             return f"{kind}:\n{text}" if text else None
-        return _vision_source(await self._analyze(message, hint)) or None
+        vision = await self._analyze(message, hint)
+        words = _vision_source(vision)
+        return MediaText.of(words, vision.document_classification) if words else None
 
     async def _analyze(self, message: NormalizedMessage, hint: str | None) -> Any:
         image = await self._read_media(message)
