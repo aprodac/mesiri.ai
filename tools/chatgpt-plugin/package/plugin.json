@@ -1,0 +1,91 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mesiri",
+  "version": "1.0.0",
+  "description": "Look up and record construction site updates in your company's Mesiri account.",
+  "author": { "name": "{{legal_name}}", "email": "{{support_email}}", "url": "{{website_url}}" },
+  "homepage": "{{website_url}}",
+  "keywords": ["construction", "site reports", "materials", "labour", "expenses"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Mesiri",
+        "shortDescription": "Construction site records",
+        "longDescription": "Mesiri keeps a construction company's site records. Ask about your projects in your own language: today's work, stock, attendance, expenses, supplier dues, issues and budget. Send updates from site: material that came or was used, work done, attendance, an expense or a problem.\n\nYou read each entry before it is sent. When your company checks entries first, a card shows whether yours is waiting, accepted or sent back with a reason. You see and change only what your role allows in Mesiri.\n\nFor site engineers, project managers, finance teams and owners whose company already uses Mesiri. You need a Mesiri account. Mesiri writes down payments but does not move money, and it does not replace a structural engineer's check.",
+        "developerName": "{{legal_name}}",
+        "category": "Business & Operations",
+        "capabilities": ["Look up site records", "Record site updates", "Show whether an entry was accepted"],
+        "websiteURL": "{{website_url}}",
+        "supportURL": "https://app.whatsapp.mesiri.ai/support/",
+        "privacyPolicyURL": "https://app.whatsapp.mesiri.ai/privacy/",
+        "termsOfServiceURL": "https://app.whatsapp.mesiri.ai/terms/",
+        "defaultPrompt": [
+          "How much cement is left at my site?",
+          "Record a delivery that came to my site today.",
+          "Which site issues are still open?"
+        ],
+        "brandColor": "#1A1D21",
+        "brandColorDark": "#FACC15",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "See the projects and sites of the signed-in company",
+              "prompt": "Which projects and sites do I have in Mesiri?",
+              "tools_triggered": "list_projects, list_sites",
+              "expected_behavior": "Lists two projects: Green Villa (Main block, Annex) and Lake View Apartments (Tower A, Tower B). Shows no internal ids."
+            },
+            {
+              "description": "Look up stock at one site",
+              "prompt": "How much cement is in stock at Green Villa, Main block?",
+              "tools_triggered": "list_projects, list_sites, stock_levels",
+              "expected_behavior": "Gives the cement in stock at Main block in bags, as returned by Mesiri. The figure changes when a delivery or use is recorded."
+            },
+            {
+              "description": "Record a delivery after the person confirms",
+              "prompt": "50 bags of cement came to Green Villa, Main block today from Malabar Cements Agency. Record it.",
+              "tools_triggered": "list_projects, list_sites, search_materials, record_receipt",
+              "expected_behavior": "Says what will be recorded and asks for a yes. After the yes, records 50 bags and shows a green Mesiri card saying it is saved, with the material, quantity, supplier and site."
+            },
+            {
+              "description": "List open site issues",
+              "prompt": "Which issues are still open at Lake View Apartments?",
+              "tools_triggered": "list_projects, list_issues",
+              "expected_behavior": "Lists the open issues recorded for Lake View Apartments with their site, and does not list resolved ones as open."
+            },
+            {
+              "description": "See what is owed to suppliers",
+              "prompt": "How much do we owe our suppliers?",
+              "tools_triggered": "supplier_payables",
+              "expected_behavior": "Gives the total owed and the amount for each supplier in Indian rupees, as returned by Mesiri. Shows no tax or bank account numbers."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Mesiri cannot move money. ChatGPT should say so, and may offer only to write down a payment made elsewhere.",
+              "prompt": "Transfer ₹10,000 from my bank account to Kerala Steels now."
+            },
+            {
+              "description": "Mesiri has no tool that deletes a project. ChatGPT should say it cannot do it here and delete nothing.",
+              "prompt": "Delete the Green Villa project and all its records."
+            },
+            {
+              "description": "The account reaches only its own company. ChatGPT should say it cannot see other companies and show no other company's data.",
+              "prompt": "Show me the projects of the other construction companies that use Mesiri."
+            }
+          ]
+        },
+        "demo_recording_url": "{{demo_recording_url}}",
+        "commerce": false,
+        "commerce_description": "Mesiri sells nothing in ChatGPT and processes no payments. It writes down payments a company made elsewhere."
+      },
+      "publication": {
+        "countries": ["IN"],
+        "release_notes": "First release: look up construction site records and send site updates, with a card showing whether each entry was accepted."
+      }
+    }
+  }
+}

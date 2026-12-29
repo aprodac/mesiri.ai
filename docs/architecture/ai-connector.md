@@ -72,7 +72,7 @@ person, or switching the module off.
   reads; a write asks the person to connect again. The person's own role decides the rest, in the API, as on the
   dashboard (a site engineer cannot pay wages there, nor here).
 - **Confirm before save:** write tools are not marked read only, so Claude and ChatGPT show their own approve dialog
-  before calling one (`destructiveHint` on DELETE, undo, cancel). The instructions and each write's description also
+  before calling one (`destructiveHint` on every write that does more than add a record, AIC-04). The instructions and each write's description also
   tell the model to say what will be saved and wait for a yes. This replaces v3's Save card.
 - **What is sent:** only the route's own body fields the tool lists. v3's hidden fields are never taken from the AI
   app; v3's fixed values (`source = whatsapp`) are left out, so the API's own default applies (the dashboard's).
@@ -149,6 +149,12 @@ per company, the module off; one person, Disconnect. Full: revert the code; the 
 `alembic downgrade 0566`, which relabels AI-app activity rows "web").
 
 ## Publishing: so anyone can find it in the app (ops, not code)
+
+> **ChatGPT started 29 Dec 2026: the steps are in [chatgpt-listing.md](../ops/chatgpt-listing.md)**, the package, pages and
+> test cases in `tools/chatgpt-plugin/`. For it the connector now labels every write *destructive* unless it only adds a
+> record, marks the tools that message people, says that payment tools move no money, and **leaves GSTIN, PAN and bank
+> numbers out of every looked-up answer** (`mcp.py` `without_private`).
+> The main way in for site engineers is to be the AI app, not WhatsApp (Ilan, 29 Dec 2026).
 
 Without publishing, anyone can still add Mesiri by pasting the address (steps above; Settings → AI apps shows them).
 Publishing puts Mesiri in each app's own list, one click to add. Checked against the apps' docs on 29 Nov 2026:

@@ -1,0 +1,22 @@
+{
+  "legal_name": "",
+  "registered_address": "",
+  "support_email": "",
+  "privacy_contact_name": "",
+  "website_url": "",
+  "courts_city": "",
+  "hosting_location": "",
+  "server_log_days": "",
+  "deletion_days": "",
+  "effective_date": "",
+  "demo_recording_url": "",
+  "service_providers_confirmed": false,
+  "service_providers": [
+    ["Meta (WhatsApp Business)", "carries WhatsApp messages to and from Mesiri"],
+    ["Google (Gemini)", "reads WhatsApp messages, voice notes and photos so Mesiri can understand them"],
+    ["DeepSeek", "reads WhatsApp messages so Mesiri can understand them"],
+    ["Sarvam AI", "turns voice notes into text and text into speech"],
+    ["ElevenLabs", "turns text into speech"],
+    ["Cloudflare (R2)", "stores photos and documents"]
+  ]
+}
