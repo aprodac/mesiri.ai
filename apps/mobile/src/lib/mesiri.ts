@@ -1,4 +1,5 @@
 import { get, patch, post, request, saveToken } from './api'
+import type { AttendanceLine, AttendanceReport } from './attendance'
 export { newKey } from './keys'
 
 // The routes the app uses, all the dashboard's own (shapes mirror apps/dashboard/src/lib).
@@ -278,3 +279,56 @@ export interface Dictated {
 /** Just the words of a short recording, for one field: no message to Mesiri, nothing prepared or saved. */
 export const dictate = (audio: Blob, contentType: string) =>
   request<Dictated>('POST', '/assistant/dictate', { body: audio, contentType, timeoutMs: 60_000 })
+
+// ── Attendance (MOB-16): the Labour page's own routes ─────────────────────
+
+/** Every report of a site between two days, with its lines (what each said, as sent). */
+export async function fetchAttendance(projectId: string, siteId: string, from: string, to: string): Promise<AttendanceReport[]> {
+  const page = await get<{ items: Omit<AttendanceReport, 'lines'>[]; lines: Record<string, AttendanceLine[]> | null }>('/labour/attendance', {
+    project_id: projectId,
+    site_id: siteId,
+    date_from: from,
+    date_to: to,
+    with_lines: true,
+    limit: 100,
+  })
+  return page.items.map(({ id, occurred_date, created_at }) => ({ id, occurred_date, created_at, lines: page.lines?.[id] ?? [] }))
+}
+
+/** A person on the company's register: only what the form needs is kept on the phone (no phone number). */
+export interface Worker {
+  id: string
+  name: string
+  trade: string | null
+  contractor: string | null
+  site_id: string | null
+  /** Their day's wage, for the wage sheet; null when paid by the month or not set. */
+  daily_wage: string | null
+}
+
+interface RegisterWorker {
+  id: string
+  name: string
+  trade: string | null
+  contractor: string | null
+  site_id: string | null
+  default_daily_wage: string | null
+  wage_basis?: string
+}
+
+export async function fetchWorkers(): Promise<Worker[]> {
+  const all: RegisterWorker[] = []
+  for (let more = true; more && all.length < 2000; ) {
+    const page = await get<{ items: RegisterWorker[]; total: number }>('/labour/workers', { status: 'active', limit: 200, offset: all.length })
+    all.push(...page.items)
+    more = page.items.length > 0 && all.length < page.total
+  }
+  return all.map((w) => ({
+    id: w.id,
+    name: w.name,
+    trade: w.trade,
+    contractor: w.contractor,
+    site_id: w.site_id,
+    daily_wage: (w.wage_basis ?? 'day') === 'day' ? w.default_daily_wage : null,
+  }))
+}

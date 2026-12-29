@@ -21,6 +21,7 @@ import { spokenNumber } from '../../src/lib/numbers'
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
 import { BackHeader, Button, Chip, Label, MesiriPanel, Screen, StateMark } from '../../src/components/ui'
+import { SpeakBar } from '../../src/components/SpeakBar'
 import { colors, family, font, radius, space, TOUCH } from '../../src/theme'
 
 // MOB-05: a form for one kind of entry, posting to the route the dashboard's own form uses. "Speak to fill" sends
@@ -295,23 +296,7 @@ export default function EntryForm() {
       <BackHeader cat={kind === 'problem' ? 'problem' : 'material'} title={title} subtitle={place ? `${place.project.name} · ${place.site.name}` : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={voice.phase === 'recording' ? t.tapToStop : t.speakToFill}
-            disabled={voice.phase === 'sending'}
-            onPress={() => void voice.toggle()}
-            style={({ pressed }) => [styles.speak, voice.phase === 'recording' && styles.speakOn, pressed && { opacity: 0.8 }]}
-          >
-            <View style={styles.speakIcon}>
-              {voice.phase === 'recording' ? <View style={styles.stop} /> : <Mic size={18} color={colors.ink} />}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[font.button, { color: '#fff' }]}>
-                {voice.phase === 'recording' ? `${t.listening} · 0:${String(voice.seconds).padStart(2, '0')}` : voice.phase === 'sending' ? t.thinking : t.speakToFill}
-              </Text>
-              <Text style={[font.tiny, { color: colors.nightMuted }]}>{voice.phase === 'recording' ? t.tapToStop : t.speakToFillHint}</Text>
-            </View>
-          </Pressable>
+          <SpeakBar voice={voice} />
 
           {said ? (
             <View style={styles.heard}>
@@ -483,9 +468,6 @@ function Field({ label, tag, children }: { label: string; tag?: React.ReactNode;
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space.lg, paddingBottom: 32, gap: space.xl },
-  speak: { minHeight: 64, borderRadius: radius.xl, backgroundColor: colors.blueprint, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 14, paddingVertical: 10 },
-  speakOn: { borderWidth: 3, borderColor: colors.brand },
-  speakIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.ink },
   heard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: space.md, gap: 4 },
   mesiri: { backgroundColor: colors.card, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.line },

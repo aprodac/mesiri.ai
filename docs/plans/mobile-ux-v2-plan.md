@@ -169,7 +169,7 @@ about marked "?" and tinted; Mesiri's question in its panel; Save all as the one
 |---|---|---|
 | MOB-14 | **The third colour and the parts**: blue tokens and rules, tinted panels, line icons per part, toast with Undo, skeletons, empty and error states everywhere | No |
 | MOB-15 | **Today, rearranged**: greeting with weather, Needs you, the day's parts with photos and machines, Close the day entry | Reads only |
-| MOB-16 | **Quick add sheet** (U1) and the **Attendance screen** with steppers and Same as yesterday (U2, U7) | No (existing routes) |
+| MOB-16 (done 29 Dec) | **Quick add sheet** (U1) and the **Attendance screen** with steppers and Same as yesterday (U2, U7) | No (existing routes) |
 | MOB-17 | **Camera**: photos and bills through the assistant (an image door like the voice one), photo strip on Today | **Yes**: `POST /assistant/messages/photo` (additive) |
 | MOB-18 | **Work tab**: this week's plan, Work done form on the activity, my tasks, problems list with resolve | Reads + existing writes |
 | MOB-19 | **Close the day** (U4): what is missing, preview of the report, send | Reads (report preview) |
