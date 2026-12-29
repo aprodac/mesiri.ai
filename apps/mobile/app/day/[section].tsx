@@ -3,13 +3,14 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { tradeName } from '../../src/lib/attendance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardPen, Keyboard, Mic } from 'lucide-react-native'
+import { Camera, ClipboardPen, Images, Keyboard, Mic } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { fetchSiteDay, setConditions, type Weather } from '../../src/lib/mesiri'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
 import { amount, reportOf, SECTION_CATEGORY, sectionTitle, SECTIONS, words, type Section } from '../../src/lib/day'
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
+import { PhotoStrip, useDayPhotos } from '../../src/components/PhotoStrip'
 import { BackHeader, Button, Card, CategoryTile, Chip, Label, Loading, Notice, Screen, SectionHead, StateMark } from '../../src/components/ui'
 import { colors, family, font, space } from '../../src/theme'
 
@@ -51,6 +52,8 @@ export default function DaySection() {
   const date = todayFor(me)
   const siteId = current?.site.id
   const day = useQuery({ queryKey: ['site-day', siteId, date], queryFn: kept(`site-day:${siteId}:${date}`, () => fetchSiteDay(siteId as string, date)), enabled: !!siteId })
+
+  const photos = useDayPhotos(section === 'photos' ? current?.project.id : undefined, siteId, date)
 
   const conditions = useMutation({
     mutationFn: (body: { weather?: Weather; site_working?: 'full' | 'half' | 'none' }) => setConditions(siteId as string, date, body),
@@ -128,7 +131,16 @@ export default function DaySection() {
           )
         ) : null}
 
+        {photos.data?.length ? <PhotoStrip photos={photos.data} size={148} /> : null}
+
         <SectionHead label={t.tellMore} />
+        {section === 'photos' ? (
+          <>
+            <Button kind="accent" label={t.takePhoto} icon={<Camera size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'camera' } })} />
+            <Button kind="secondary" label={t.fromPhone} icon={<Images size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'library' } })} />
+            <Text style={font.small}>{t.photoHelp}</Text>
+          </>
+        ) : null}
         {FORMS[section] ? (
           <Button
             kind="accent"
@@ -138,7 +150,7 @@ export default function DaySection() {
           />
         ) : null}
         <Button
-          kind={FORMS[section] ? 'secondary' : 'accent'}
+          kind={FORMS[section] || section === 'photos' ? 'secondary' : 'accent'}
           label={t.speakToMesiri}
           icon={<Mic size={20} color={colors.ink} strokeWidth={2} />}
           onPress={() => router.push('/speak')}

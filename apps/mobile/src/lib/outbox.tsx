@@ -4,7 +4,7 @@ import NetInfo from '@react-native-community/netinfo'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, base64Of, fileBody } from './api'
-import { newKey, saveRecord, sendTap, sendText, sendVoice, type AssistantResponse } from './mesiri'
+import { newKey, saveRecord, sendPhoto, sendTap, sendText, sendVoice, type AssistantResponse } from './mesiri'
 import { getValue, setValue } from './storage'
 import { useSession } from './session'
 import { useOnline } from './online'
@@ -13,11 +13,11 @@ import { stampSent } from './tracker'
 // MOB-07: nothing said or filled in on site is lost for want of signal. Every voice note, typed message and form
 // save goes through this outbox: kept on the phone (the recording copied out of the recorder's cache), sent at once
 // when there is signal, else when it comes back (signal returns, the app is opened, every 30 s while waiting).
-// Never twice: a voice note or message carries its own id (the assistant's door answers the same id once,
+// Never twice: a voice note, photo (MOB-17) or message carries its own id (the assistant's door answers the same id once,
 // X-Mesiri-Message-Id) and a form save its idempotency key (the API answers the same key with the first record).
 // A queued note's answer, which comes later, waits on Today until it is opened.
 
-export type OutboxKind = 'voice' | 'text' | 'record'
+export type OutboxKind = 'voice' | 'photo' | 'text' | 'record'
 export type OutboxStatus = 'waiting' | 'sending' | 'answered' | 'failed'
 
 export interface OutboxItem {
@@ -86,6 +86,7 @@ interface Outbox {
   /** False after a send found no way through (bars but no data happen on site); true after any send got through. */
   reachable: boolean
   sendVoice: (uri: string, contentType: string, seconds: number, place: string) => Promise<Sent>
+  sendPhoto: (uri: string, caption: string, place: string) => Promise<Sent>
   sendText: (text: string, place: string) => Promise<Sent>
   saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null }) => Promise<Sent>
   retry: (id: string) => void
@@ -133,6 +134,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = React.useCallback(() => {
     void client.invalidateQueries({ queryKey: ['site-day'] })
+    void client.invalidateQueries({ queryKey: ['photos'] })
     void client.invalidateQueries({ queryKey: ['stock'] })
     void client.invalidateQueries({ queryKey: ['requests'] })
     void client.invalidateQueries({ queryKey: ['attendance'] })
@@ -146,6 +148,8 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         let answer: AssistantResponse | null = null
         if (item.kind === 'voice') {
           answer = await sendVoice(await fileBody(item.fileUri as string), item.contentType ?? 'audio/mp4', item.id)
+        } else if (item.kind === 'photo') {
+          answer = await sendPhoto(await fileBody(item.fileUri as string), item.text ?? '', item.id)
         } else if (item.kind === 'text') {
           answer = await sendText(item.text as string, item.id)
         } else {
@@ -232,7 +236,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       commit([...itemsRef.current, item])
       const sent = connected.current ? await attempt(item, true) : ({ status: 'queued' } as const)
       // MOB-26: on duty, from where it was sent; nothing is read or kept while the mode is off.
-      if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'voice' ? 'Voice note' : 'Message')
+      if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'voice' ? 'Voice note' : item.kind === 'photo' ? 'Photo' : 'Message')
       return sent
     },
     [attempt, commit],
@@ -261,6 +265,10 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       sendVoice: async (uri, contentType, seconds, place) => {
         const item = base('voice', place, `0:${String(Math.round(seconds)).padStart(2, '0')}`)
         return submit({ ...item, fileUri: await keepFile(uri, item.id), contentType })
+      },
+      sendPhoto: async (uri, caption, place) => {
+        const item = base('photo', place, caption)
+        return submit({ ...item, fileUri: await keepFile(uri, item.id, 'jpg'), text: caption })
       },
       sendText: (text, place) => submit({ ...base('text', place, text), text }),
       saveRecord: async (r) => {

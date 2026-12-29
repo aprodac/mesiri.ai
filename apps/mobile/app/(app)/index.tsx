@@ -14,6 +14,7 @@ import { ApiError } from '../../src/lib/api'
 import { ArrowUpRight, Plus } from 'lucide-react-native'
 import { Button, CategoryTile, DayRow, Label, Loading, Notice, ScaleBar, Screen, SectionHead, SiteButton, Status, TimeChip, TitleBlock } from '../../src/components/ui'
 import { DutyCard } from '../../src/components/DutyCard'
+import { PhotoStrip, useDayPhotos } from '../../src/components/PhotoStrip'
 import { OutboxPanel } from '../../src/components/OutboxPanel'
 import { category, colors, family, font, radius, space, type Category } from '../../src/theme'
 
@@ -32,6 +33,8 @@ export default function Today() {
     enabled: !!siteId,
     refetchInterval: 60_000,
   })
+
+  const photos = useDayPhotos(current?.project.id, siteId, date)
 
   // MOB-07: what the forms need, loaded while there is signal (and kept), so a form opened on site without it works.
   const signedIn = !!me
@@ -209,6 +212,10 @@ export default function Today() {
                 </View>
               </View>
             ) : null}
+            <View style={{ gap: space.sm }}>
+              <SectionHead label={t.photos} count={photos.data?.length || undefined} />
+              <PhotoStrip add photos={photos.data ?? []} />
+            </View>
           </>
         ) : null}
       </ScrollView>

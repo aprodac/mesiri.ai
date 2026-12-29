@@ -691,3 +691,60 @@ async def test_a_dictated_recording_is_checked_like_a_voice_note(monkeypatch) ->
             await web.dictate(_voice_request(container, audio), _token())
         assert refused.value.status_code == status
     assert pipeline.messages == []
+
+
+# --- A photo from the app (MOB-17) -----------------------------------------
+
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 200
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 50
+
+
+@pytest.mark.parametrize(("photo", "mime", "extension"), [(JPEG, "image/jpeg", "jpg"), (PNG, "image/png", "png")])
+async def test_a_photo_is_stored_and_sent_as_one_with_its_caption(monkeypatch, photo, mime, extension) -> None:
+    _numbers(monkeypatch)
+    handler, storage = _Handler(), _Storage()
+    container = SimpleNamespace(simulate_handler=handler, redis_client=None, object_storage=storage, material_db=None)
+
+    response = await web.send_photo(
+        _voice_request(container, photo, {"X-Mesiri-Client": "app"}), caption=" bill from Kerala Steels ", user=_token())
+
+    [message] = handler.messages
+    assert message.modality is InputModality.IMAGE
+    assert message.text == "bill from Kerala Steels"
+    assert message.metadata["source"] == "app"
+    key = f"media/{message.message_id}/app-photo.{extension}"
+    assert storage.objects == {key: (photo, mime)}
+    assert (message.media.object_key, message.media.mime_type) == (key, mime)
+    assert response.transcript is None
+    assert [r.type for r in response.replies] == ["text", "buttons"]
+
+
+@pytest.mark.parametrize(
+    ("photo", "caption", "status"),
+    [
+        (b"", "", 400),
+        (b"%PDF-1.7", "", 415),
+        (JPEG + b"\x00" * web.MAX_PHOTO_BYTES, "", 413),
+        (JPEG, "x" * (web.MAX_CAPTION + 1), 413),
+    ],
+)
+async def test_what_is_not_a_usable_photo_is_refused_before_anything_runs(monkeypatch, photo, caption, status) -> None:
+    _numbers(monkeypatch)
+    handler, storage = _Handler(), _Storage()
+    container = SimpleNamespace(simulate_handler=handler, redis_client=None, object_storage=storage, material_db=None)
+    with pytest.raises(HTTPException) as refused:
+        await web.send_photo(_voice_request(container, photo), caption=caption, user=_token())
+    assert refused.value.status_code == status
+    assert handler.messages == [] and storage.objects == {}
+
+
+async def test_the_same_photo_sent_again_by_the_phones_queue_is_read_once(monkeypatch) -> None:
+    _numbers(monkeypatch)
+    handler, storage = _Handler(), _Storage()
+    container = SimpleNamespace(
+        simulate_handler=handler, redis_client=_Redis(), object_storage=storage, material_db=None)
+    headers = {"X-Mesiri-Message-Id": "photo-0001-abcd"}
+    first = await web.send_photo(_voice_request(container, JPEG, headers), caption="", user=_token())
+    again = await web.send_photo(_voice_request(container, JPEG, headers), caption="", user=_token())
+    assert len(handler.messages) == 1 and len(storage.objects) == 1
+    assert again.message_id == first.message_id

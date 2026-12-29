@@ -77,6 +77,9 @@ VOICE_MIME = "audio/ogg"
 M4A_MIME = "audio/mp4"
 MAX_VOICE_SECONDS = 62
 MAX_VOICE_BYTES = 5 * 1024 * 1024
+#: MOB-17: a photo from the app (which shrinks it first, well under this); nginx takes 8 MB.
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+MAX_CAPTION = 500
 
 
 class WebMessageRequest(BaseModel):
@@ -179,6 +182,28 @@ async def store_voice(container: object, message_id: str, voice: bytes) -> Media
     )
 
 
+def checked_photo(photo: bytes) -> tuple[bytes, str, str]:
+    """MOB-17: the photo with its (mime type, file extension) read from its own bytes, or the refusal a person can
+    act on."""
+    if not photo:
+        raise HTTPException(status_code=400, detail="No photo came through. Take it again.")
+    if len(photo) > MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=413, detail="That photo is too big. Take it again.")
+    if photo.startswith(b"\xff\xd8\xff"):
+        return photo, "image/jpeg", "jpg"
+    if photo.startswith(b"\x89PNG\r\n\x1a\n"):
+        return photo, "image/png", "png"
+    raise HTTPException(status_code=415, detail="That isn't a photo Mesiri can read. Take it again.")
+
+
+async def store_photo(container: object, message_id: str, photo: tuple[bytes, str, str]) -> MediaReference:
+    """Kept where WhatsApp's photos go, and pointed at."""
+    data, mime, extension = photo
+    key = f"media/{message_id}/app-photo.{extension}"
+    await container.object_storage.put_object(key, data, content_type=mime)  # type: ignore[attr-defined]
+    return MediaReference(object_key=key, mime_type=mime, size_bytes=len(data))
+
+
 def voice_kind(audio: bytes) -> tuple[str, str] | None:
     """The recording's (mime type, file extension) when it is one the speech step reads, else None."""
     if audio.startswith(b"OggS"):
@@ -247,12 +272,14 @@ async def handle(
     text: str = "",
     tap: str | None = None,
     voice: bytes | None = None,
+    photo: tuple[bytes, str, str] | None = None,
     source: str = SOURCE,
     who: tuple[uuid.UUID, uuid.UUID] | None = None,
 ) -> WebMessageResponse:
     """Run one message as `wa_id` and return Mesiri's replies. A voice note
     is stored where WhatsApp's are and sent as one (the agent transcribes it
-    as it would a WhatsApp voice note); its words come back as `transcript`."""
+    as it would a WhatsApp voice note); its words come back as `transcript`. A
+    photo (MOB-17) goes the same way, `text` its caption."""
     capture = ReplyCapture()
     message_id = new_id("web")
     refusal = await identity_refusal(container, wa_id)
@@ -268,6 +295,9 @@ async def handle(
     if voice is not None:
         media = await store_voice(container, message_id, voice)
         modality = InputModality.VOICE
+    elif photo is not None:
+        media = await store_photo(container, message_id, photo)
+        modality = InputModality.IMAGE
     message = NormalizedMessage(
         message_id=message_id,
         sender=SenderInfo(wa_id=wa_id, phone_number=wa_id),
@@ -449,6 +479,26 @@ async def send_voice(
         user,
         message_id_of(request),
         lambda: handle(container, wa_id, voice=audio, source=client_source(request), who=_who(user)),
+    )
+
+
+@router.post("/messages/photo", response_model=WebMessageResponse)
+async def send_photo(
+    request: Request, caption: str = "", user: dict = Depends(get_current_user)
+) -> WebMessageResponse:
+    """MOB-17: a photo from the app: the body is the picture itself (JPEG or PNG), ``caption`` what the person says
+    it is, if anything. The assistant reads it as it reads a WhatsApp photo: a bill becomes an entry to save, a site
+    photo goes on the work it shows. Nothing is saved until they tap Save."""
+    photo = checked_photo(await request.body())
+    words = caption.strip()
+    if len(words) > MAX_CAPTION:
+        raise HTTPException(status_code=413, detail=f"Keep it under {MAX_CAPTION} characters.")
+    container, wa_id = await _ready_sender(request, user)
+    return await once(
+        container,
+        user,
+        message_id_of(request),
+        lambda: handle(container, wa_id, text=words, photo=photo, source=client_source(request), who=_who(user)),
     )
 
 

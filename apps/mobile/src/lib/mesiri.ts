@@ -242,6 +242,31 @@ export const sendVoice = (audio: Blob, contentType: string, messageId?: string) 
     headers: once(messageId),
   })
 
+/** MOB-17: a photo (JPEG): a bill, a delivery slip or the site, read by the assistant as on WhatsApp. */
+export const sendPhoto = (photo: Blob, caption: string, messageId?: string) =>
+  request<AssistantResponse>('POST', '/assistant/messages/photo', {
+    query: { caption },
+    body: photo,
+    contentType: 'image/jpeg',
+    timeoutMs: ASSISTANT_TIMEOUT_MS,
+    headers: once(messageId),
+  })
+
+export interface SitePhoto {
+  id: string
+  /** The day of the work it is on. */
+  work_date: string | null
+  /** The work (or problem) it is on. */
+  parent_title: string | null
+  caption: string | null
+  /** A short-lived link; null when the photo can't be reached. */
+  url: string | null
+}
+
+/** The site's photos, newest day first (the Photos page's own route). */
+export const fetchPhotos = async (projectId: string, siteId: string, date: string) =>
+  (await get<{ items: SitePhoto[] }>('/progress/gallery', { project_id: projectId, site_id: siteId, limit: 100 })).items.filter((p) => p.work_date === date && p.url)
+
 // ── Forms (MOB-05): the routes the dashboard's own forms post to ─────────
 
 export interface CatalogMaterial {

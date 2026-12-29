@@ -21,7 +21,7 @@ export function OutboxPanel() {
 
   const when = (x: OutboxItem) =>
     new Date(x.createdAt).toLocaleTimeString(lang === 'ml' ? 'ml-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })
-  const name = (x: OutboxItem) => (x.kind === 'voice' ? `${t.voiceNote} ${x.title}` : x.title)
+  const name = (x: OutboxItem) => (x.kind === 'voice' ? `${t.voiceNote} ${x.title}` : x.kind === 'photo' ? [t.photo, x.title].filter(Boolean).join(': ') : x.title)
 
   return (
     <View style={{ gap: space.sm }}>
