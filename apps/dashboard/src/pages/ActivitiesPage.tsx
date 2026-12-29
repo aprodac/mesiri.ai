@@ -40,6 +40,8 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, toLocalISODate } from '@/lib/utils'
+import { AddPhotosButton } from '@/components/work-photos'
+import { Hint } from '@/components/hint'
 import { ActionIcon } from '@/components/page/action-button'
 import { appNow } from '@/lib/clock'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -769,28 +771,36 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
                 </SheetSection>
               )}
 
-              {detailData.attachments && detailData.attachments.length > 0 && (
-                <SheetSection title={`Photos · ${detailData.attachments.length}`} className="border-t">
-                  <div className="grid grid-cols-2 gap-3">
-                    {detailData.attachments.map((att) => (
-                      <div key={att.id} className="overflow-hidden rounded-lg border">
+              <SheetSection title={detailData.attachments?.length ? `Photos · ${detailData.attachments.length}` : 'Photos'} className="border-t">
+                <div className="mb-3 flex items-center gap-2 last:mb-0">
+                  <AddPhotosButton activityId={detailData.id} onAdded={() => { refreshDetail(detailData.id).catch(() => undefined) }} />
+                  <Hint title="Who sees them" text="Clients see photos of a day once its report is approved." />
+                </div>
+                <div className="grid grid-cols-2 gap-3 empty:hidden">
+                  {(detailData.attachments ?? []).map((att) => (
+                    <div key={att.id} className="overflow-hidden rounded-lg border">
+                      {att.url ? (
+                        <a href={att.url} target="_blank" rel="noreferrer" className="block aspect-video border-b bg-muted/40">
+                          <img src={att.url} alt={att.caption || 'Site photo'} loading="lazy" className="size-full object-cover" />
+                        </a>
+                      ) : (
                         <div className="flex aspect-video items-center justify-center border-b bg-muted/40 text-muted-foreground">
                           <ImageIcon className="size-8 opacity-30" />
                         </div>
-                        <div className="flex flex-col gap-0.5 p-2.5">
-                          <p className="truncate text-sm font-medium">{att.caption || 'Site photo'}</p>
-                          {att.ai_caption && (
-                            <p className="line-clamp-2 text-xs text-muted-foreground">
-                              <Bot className="mr-0.5 inline size-3" />
-                              {att.ai_caption}
-                            </p>
-                          )}
-                        </div>
+                      )}
+                      <div className="flex flex-col gap-0.5 p-2.5">
+                        <p className="truncate text-sm font-medium">{att.caption || 'Site photo'}</p>
+                        {att.ai_caption && (
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
+                            <Bot className="mr-0.5 inline size-3" />
+                            {att.ai_caption}
+                          </p>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                </SheetSection>
-              )}
+                    </div>
+                  ))}
+                </div>
+              </SheetSection>
 
               {(correctionsLoading || corrections.length > 0) && (
                 <SheetSection title="Changes" className="border-t">

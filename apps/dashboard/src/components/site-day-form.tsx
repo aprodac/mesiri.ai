@@ -1,12 +1,15 @@
 import * as React from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardPen, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PhotoPicker } from '@/components/work-photos'
 import { api } from '@/lib/api'
 import { apiErrorMessage } from '@/lib/logo-upload'
+import { fetchPlaces } from '@/lib/places'
+import { addWorkPhotos } from '@/lib/work-photos'
 
 // UX-104 (Ilan, 22 Nov 2026: "dont necessarily make it of tell mesiri, some form also works"): a site's day on a
 // form, for anyone at a desk: who came (a trade and how many), the work done, and anything stuck. Each part goes to
@@ -57,6 +60,8 @@ export function SiteDayForm({ sites, date, onClose }: { sites: SiteChoice[]; dat
   const [work, setWork] = React.useState('')
   const [quantity, setQuantity] = React.useState('')
   const [unit, setUnit] = React.useState('')
+  const [placeId, setPlaceId] = React.useState('')
+  const [photos, setPhotos] = React.useState<File[]>([])
   const [issue, setIssue] = React.useState('')
   const [issueType, setIssueType] = React.useState('OTHER')
   const [saving, setSaving] = React.useState(false)
@@ -64,12 +69,15 @@ export function SiteDayForm({ sites, date, onClose }: { sites: SiteChoice[]; dat
   // One key per part for the life of the form, and the parts already saved (a retry sends only the rest).
   const keys = React.useRef({ attendance: key('att'), work: key('work'), issue: key('issue') })
   const [saved, setSaved] = React.useState<Set<string>>(new Set())
+  const workId = React.useRef<string | null>(null)
 
   const site = sites.find((s) => s.site_id === siteId)
+  // WEB-106: the project's rooms, when it has any: the work and its photos go to the room picked.
+  const places = useQuery({ queryKey: ['places', site?.project_id], queryFn: () => fetchPlaces(site!.project_id), enabled: !!site, retry: false }).data?.places ?? []
   const people = crew.filter((c) => c.trade.trim() && Number(c.count) > 0)
   const hasWork = work.trim().length > 0
   const hasIssue = issue.trim().length > 0
-  const ready = !!site && (people.length > 0 || hasWork || hasIssue) && (!quantity || (Number(quantity) > 0 && unit.trim()))
+  const ready = !!site && (people.length > 0 || hasWork || hasIssue) && (!quantity || (Number(quantity) > 0 && unit.trim())) && (photos.length === 0 || hasWork)
 
   const save = async () => {
     if (!site || !ready) return
@@ -86,16 +94,24 @@ export function SiteDayForm({ sites, date, onClose }: { sites: SiteChoice[]; dat
         done.add('attendance')
       }
       if (hasWork && !done.has('work')) {
-        await api.post('/progress/activities', {
+        const made = await api.post<{ id: string }>('/progress/activities', {
           ...where, activity_date: date, source: 'dashboard', work_type: work.trim(), narrative: work.trim(),
+          place_id: placeId || null,
           quantities: quantity ? [{ quantity: Number(quantity), unit: unit.trim(), work_type: work.trim() }] : [],
         }, { headers: { 'Idempotency-Key': keys.current.work } })
+        workId.current = made.data.id
         done.add('work')
       }
       if (hasIssue && !done.has('issue')) {
         await api.post('/progress/issues', { ...where, issue_type: issueType, severity: 'MEDIUM', narrative: issue.trim() },
           { headers: { 'Idempotency-Key': keys.current.issue } })
         done.add('issue')
+      }
+      // Last, on the work just saved: a photo that does not go leaves the rest saved, and Save sends only it again.
+      if (photos.length && workId.current) {
+        const { failed, error: why } = await addWorkPhotos(workId.current, photos)
+        setPhotos(failed)
+        if (failed.length) throw why
       }
       void queryClient.invalidateQueries()
       onClose()
@@ -120,7 +136,7 @@ export function SiteDayForm({ sites, date, onClose }: { sites: SiteChoice[]; dat
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="siteday-site">Site</Label>
-            <select id="siteday-site" className={FIELD} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+            <select id="siteday-site" className={FIELD} value={siteId} disabled={saved.size > 0} onChange={(e) => { setSiteId(e.target.value); setPlaceId('') }}>
               {sites.length > 1 && <option value="">Pick the site</option>}
               {sites.map((s) => (
                 <option key={s.site_id} value={s.site_id}>{s.project_name ? `${s.project_name} · ${s.site_name}` : s.site_name}</option>
@@ -151,6 +167,14 @@ export function SiteDayForm({ sites, date, onClose }: { sites: SiteChoice[]; dat
               <Input aria-label="How much" type="number" inputMode="decimal" min={0} placeholder="How much (optional)" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
               <Input aria-label="Unit" placeholder="sqm" className="w-28" value={unit} onChange={(e) => setUnit(e.target.value)} />
             </div>
+            {places.length > 0 && (
+              <select aria-label="Room" className={FIELD} value={placeId} onChange={(e) => setPlaceId(e.target.value)}>
+                <option value="">Which room (optional)</option>
+                {places.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            )}
+            <PhotoPicker files={photos} onChange={setPhotos} disabled={saving} />
+            {photos.length > 0 && !hasWork && <p className="text-xs text-muted-foreground">Say what work the photos show.</p>}
           </div>
 
           <div className="flex flex-col gap-1.5">

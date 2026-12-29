@@ -3,9 +3,11 @@ the client page and the handover pack read. Whose photo it is and who may reach 
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from collections.abc import Sequence
 
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -13,6 +15,24 @@ from mesiri.infrastructure.postgres.repositories.progress_execution import (
     PostgresProgressExecutionRepository,
 )
 from mesiri_contracts.application.commands.progress import AttachEvidenceCommand
+from mesiri_contracts.common.storage import ObjectStoragePort
+
+
+async def keep_photo(storage: ObjectStoragePort, organization_id: uuid.UUID, activity_id: uuid.UUID,
+                     data_base64: str, content_type: str) -> str:
+    """WEB-106: store a photo sent from the dashboard and give its key, named by its contents: the same picture sent
+    again has the same key, so ``add_photos`` keeps it once. A 422 the person can read when it is not a photo."""
+    from mesiri.domains.expenses.bill_file import decode_bill
+
+    try:
+        data, extension, kind = decode_bill(data_base64, content_type, what="photo")
+        if not kind.startswith("image/"):
+            raise ValueError("Add a photo, not a PDF.")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    key = f"org/{organization_id}/work/{activity_id}/photo-{hashlib.sha256(data).hexdigest()[:32]}.{extension}"
+    await storage.put_object(key, data, content_type=kind)
+    return key
 
 
 async def add_photos(conn: AsyncConnection, organization_id: uuid.UUID, activity_id: uuid.UUID, keys: Sequence[str],

@@ -339,7 +339,7 @@ export const PAGE_TOURS: Record<string, Tour> = {
     introFromPage: true,
     startWhen: ['sitelog.list', 'sitelog.empty'],
     steps: [
-      { target: 'sitelog.views', title: 'Three views', text: 'Work: each piece of work the sites reported. Photos: every photo. Everything: every entry, in the order it came.' },
+      { target: 'sitelog.views', title: 'Three views', text: 'Work: each piece of work the sites reported. Photos: every photo, and Add photos for more. Everything: every entry, in the order it came.' },
       { target: 'sitelog.stats', title: 'At a glance', text: 'Work reported, under way, finished, and stopped. Stopped work needs a look.', mood: 'look' },
       { target: 'sitelog.filters', title: 'Narrow it down', text: 'Search the work or the contractor, or pick a status and the dates.' },
       { target: 'sitelog.list', title: 'Day by day', text: 'Newest first, by day and site. Tap a line for its details and photos; tap the site for that day\'s report.' },

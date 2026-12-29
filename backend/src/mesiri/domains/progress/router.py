@@ -29,7 +29,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from mesiri.authorization.context import AuthorizationContext
@@ -42,7 +42,7 @@ from mesiri.infrastructure.postgres.repositories.progress import PostgresProgres
 from mesiri_contracts.application.results.execution_result import ExecutionStatus
 from mesiri_contracts.common.storage import ObjectStoragePort
 
-from .photos import add_photos
+from .photos import add_photos, keep_photo
 from .responses import (
     ActivitiesListResponse,
     ActivityCorrectionsListResponse,
@@ -233,9 +233,22 @@ async def record_activity(
     return response
 
 
+class WorkPhotoFile(BaseModel):
+    """A site photo sent from the web: base64, 700 KB at most (``expenses/bill_file.py``)."""
+    data_base64: str
+    content_type: str
+
+
 class WorkPhotos(BaseModel):
-    media_object_keys: list[str] = Field(min_length=1, max_length=MAX_PHOTOS_PER_SAVE,
+    media_object_keys: list[str] = Field(default_factory=list, max_length=MAX_PHOTOS_PER_SAVE,
                                          description="The storage keys WhatsApp received the photos under")
+    file: WorkPhotoFile | None = Field(default=None, description="WEB-106: one photo from the dashboard, instead of keys")
+
+    @model_validator(mode="after")
+    def _one_way(self) -> WorkPhotos:
+        if bool(self.media_object_keys) == (self.file is not None):
+            raise ValueError("Send WhatsApp photos or a file, one of the two")
+        return self
 
 
 @router.post("/activities/{activity_id}/photos", status_code=201)
@@ -244,14 +257,20 @@ async def add_work_photos(
     body: WorkPhotos,
     auth_context: AuthorizationContext = Depends(get_auth_context),
     conn: AsyncConnection = Depends(get_db_conn),
+    object_storage: ObjectStoragePort = Depends(get_object_storage),
 ):
     """WA-317: put site photos on work already saved. Only for work this person can reach, only photos their own
-    company received; a photo already on it is not added twice. ``added`` and ``total`` say how many it has now."""
+    company received; a photo already on it is not added twice. ``added`` and ``total`` say how many it has now.
+    WEB-106: or one photo from the dashboard (``file``), kept under this work's own name for its contents, so the
+    same picture sent again is still one photo."""
     await _authorized_activity_or_404(PostgresProgressReadRepository(conn), auth_context, activity_id)
     for photo in body.media_object_keys:
         await require_our_photo(conn, auth_context.organization_id, photo)
-    added, total = await add_photos(conn, auth_context.organization_id, activity_id, body.media_object_keys,
-                                    auth_context.user_id)
+    keys = body.media_object_keys
+    if body.file is not None:
+        keys = [await keep_photo(object_storage, auth_context.organization_id, activity_id, body.file.data_base64,
+                                 body.file.content_type)]
+    added, total = await add_photos(conn, auth_context.organization_id, activity_id, keys, auth_context.user_id)
     return {"id": str(activity_id), "added": added, "total": total}
 
 
@@ -378,9 +397,12 @@ async def list_activities(
 @router.get("/activities/{activity_id}", response_model=ActivityDetailResponse)
 async def get_activity(
     activity_id: uuid.UUID,
+    photo_links: bool = Query(default=False, description="Give each photo a short-lived `url`"),
     auth_context: AuthorizationContext = Depends(get_auth_context),
     conn: AsyncConnection = Depends(get_db_conn),
+    object_storage: ObjectStoragePort = Depends(get_object_storage),
 ):
+    """One piece of work with its amounts, updates and photos."""
     repo = PostgresProgressReadRepository(conn)
     item = await repo.get_activity(auth_context.organization_id, activity_id)
     if item is None:
@@ -391,6 +413,8 @@ async def get_activity(
     if denied:
         raise HTTPException(status_code=403, detail="Not authorized for this activity")
 
+    for photo in item["attachments"] if photo_links else ():
+        photo["url"] = await signed_media_url(object_storage, photo["media_object_key"])
     return item
 
 

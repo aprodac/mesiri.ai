@@ -48,6 +48,8 @@ class ActivityAttachmentResponse(BaseModel):
     role: str | None = None
     captured_at: datetime.datetime | None = None
     created_at: datetime.datetime
+    #: WEB-106: a short-lived link, only when the caller asks (``photo_links``).
+    url: str | None = None
 
 
 class ActivitySummaryResponse(BaseModel):
