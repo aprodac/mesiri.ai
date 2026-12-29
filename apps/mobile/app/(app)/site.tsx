@@ -2,10 +2,12 @@ import * as React from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react-native'
+import { ClipboardCheck, Plus } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { fetchStock, type StockRow } from '../../src/lib/mesiri'
-import { useSite } from '../../src/lib/session'
+import { todayFor, useSession, useSite } from '../../src/lib/session'
+import { ordersQuery } from '../../src/lib/site-ops'
+import { OrderRow } from '../../src/components/OrderRow'
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
 import { Button, Card, CategoryTile, Label, Loading, Notice, PageHero, Screen, SectionHead, StateMark, TimeChip } from '../../src/components/ui'
@@ -19,10 +21,12 @@ const show = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).repl
 export default function SiteStock() {
   const { t } = useWords()
   const router = useRouter()
+  const { me } = useSession()
   const { current } = useSite()
   const siteId = current?.site.id
   const projectId = current?.project.id
   const stock = useQuery({ queryKey: ['stock', siteId], queryFn: kept(`stock:${siteId}`, () => fetchStock(projectId as string, siteId as string)), enabled: !!siteId })
+  const orders = useQuery({ ...ordersQuery(projectId ?? '', siteId ?? ''), enabled: !!siteId })
 
   const rows = [...(stock.data ?? [])]
     .filter((r) => r.site_id === siteId || r.site_id === null)
@@ -40,7 +44,7 @@ export default function SiteStock() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={stock.isRefetching} onRefresh={() => stock.refetch()} />}>
+      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={stock.isRefetching} onRefresh={() => void Promise.all([stock.refetch(), orders.refetch()])} />}>
         <PageHero title={t.stock} figure={rows.length || null} figureLabel={t.materialsWord}>
           {low.length ? (
             <View style={styles.heroNote}>
@@ -51,6 +55,16 @@ export default function SiteStock() {
             </View>
           ) : null}
         </PageHero>
+        {orders.data?.length ? (
+          <View style={{ gap: space.sm }}>
+            <SectionHead label={t.orders.coming} count={orders.data.length} />
+            <Card>
+              {orders.data.map((o, i) => (
+                <OrderRow key={o.id} order={o} today={todayFor(me)} first={i === 0} />
+              ))}
+            </Card>
+          </View>
+        ) : null}
         {stock.isLoading ? <Loading label={t.loading} /> : null}
         {stock.isError ? <Notice text={stock.error instanceof ApiError ? stock.error.message : t.couldNotLoad} /> : null}
         {stock.isSuccess && rows.length === 0 ? <Notice tone="info" text={t.noStock} /> : null}
@@ -90,6 +104,7 @@ export default function SiteStock() {
           </View>
         ) : null}
         <Button kind="accent" label={t.askForMaterial} icon={<Plus size={20} color={colors.ink} strokeWidth={2.4} />} onPress={() => router.push('/speak')} />
+        {rows.length ? <Button kind="secondary" label={t.count.open} icon={<ClipboardCheck size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/count')} /> : null}
       </ScrollView>
     </Screen>
   )

@@ -14,6 +14,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The refusal's own name when it has one ("more_than_ordered"): the person can answer it. */
+    readonly code: string | null = null,
   ) {
     super(message)
   }
@@ -48,6 +50,12 @@ function detailOf(body: unknown): string | null {
     }
   }
   return null
+}
+
+function codeOf(body: unknown): string | null {
+  const detail = body && typeof body === 'object' ? (body as { detail?: unknown }).detail : null
+  const code = detail && typeof detail === 'object' ? (detail as { code?: unknown }).code : null
+  return typeof code === 'string' ? code : null
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>
@@ -106,7 +114,7 @@ export async function request<T>(
       await saveToken(null)
       onSignedOut?.()
     }
-    throw new ApiError(detailOf(parsed) ?? 'Something went wrong. Try again.', res.status)
+    throw new ApiError(detailOf(parsed) ?? 'Something went wrong. Try again.', res.status, codeOf(parsed))
   }
   return parsed as T
 }

@@ -82,3 +82,11 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 
 `react`, `react-dom` and `react-native` are pinned to what Expo 54 expects (19.1.0 / 0.81.5); the dashboard
 uses a newer React, and a mismatch renders nothing.
+
+## Today, Stock, Machines and Close the day (MOB-15, 19, 20, 21; 30 Dec 2026)
+
+- **Deliveries** (`app/order/[id].tsx`): `POST /procurement/orders/{id}/receive`, opened on what is still to come. "More than ordered" comes back as a question with its own button.
+- **Stock count** (`app/count.tsx`): the dashboard's own count; with `?id` it is the one opened from Approvals.
+- **Machines** (`app/machines.tsx`): `POST /equipment/logs`; the day's figures replace each other.
+- **Close the day** (`app/close.tsx`): reads `GET /dpr/projects/{id}/day`, sends with the same route the dashboard uses.
+- **Sent twice, saved once** (MOB-12): every form save carries its `Idempotency-Key`. A 409 is retried only while the first send is still running; any other is shown.

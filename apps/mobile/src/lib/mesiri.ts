@@ -136,6 +136,14 @@ export const setConditions = (
   conditions: { weather?: Weather | null; site_working?: 'full' | 'half' | 'none' | null; tomorrow_plan?: string | null },
 ) => patch<unknown>(`/dpr/site-days/${siteId}/conditions`, conditions, { date })
 
+/** The project's report: as it would go out now (or as it went), and whether it has. Nothing is written by reading it. */
+export interface ProjectDay {
+  project: { sent: boolean; send_requested: boolean; auto_generate_dpr: boolean; dpr_send_deadline: string | null }
+  report: { sites: { site_name: string; reported: boolean }[] } | null
+}
+
+export const fetchProjectDay = (projectId: string, date: string) => get<ProjectDay>(`/dpr/projects/${projectId}/day`, { date })
+
 export const sendDprNow = (projectId: string) => post<unknown>(`/dpr/projects/${projectId}/send`)
 
 // ── Stock and requests ────────────────────────────────────────────────────

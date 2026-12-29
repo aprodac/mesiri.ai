@@ -9,6 +9,7 @@ import { fetchSiteDay, setConditions, type Weather } from '../../src/lib/mesiri'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
 import { amount, reportOf, SECTION_CATEGORY, sectionTitle, SECTIONS, words, type Section } from '../../src/lib/day'
 import { ApiError } from '../../src/lib/api'
+import { FORMS } from '../../src/lib/forms'
 import { kept } from '../../src/lib/kept'
 import { PhotoStrip, useDayPhotos } from '../../src/components/PhotoStrip'
 import { BackHeader, Button, Card, CategoryTile, Chip, Label, Loading, Notice, Screen, SectionHead, StateMark } from '../../src/components/ui'
@@ -16,15 +17,6 @@ import { colors, family, font, space } from '../../src/theme'
 
 // One row of Today opened: what was told for it today, and the way to tell more (speak or type).
 // Weather is a direct tap, saved through the site day's own route (PATCH conditions).
-
-/** MOB-05: the rows with a form of their own (the rest are told by voice or typed to Mesiri). */
-const FORMS: Partial<Record<Section, Href>> = {
-  labour: '/attendance',
-  work: { pathname: '/form/[kind]', params: { kind: 'work' } },
-  received: { pathname: '/form/[kind]', params: { kind: 'received' } },
-  used: { pathname: '/form/[kind]', params: { kind: 'used' } },
-  issues: { pathname: '/form/[kind]', params: { kind: 'problem' } },
-}
 
 const num = (v: string | null | undefined) => Number(v ?? 0) || 0
 const show = (n: number) => (Number.isInteger(n) ? String(n) : String(+n.toFixed(2)))

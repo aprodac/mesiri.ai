@@ -1,18 +1,22 @@
 import * as React from 'react'
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
-import { fetchMaterials, fetchRequests, fetchSiteDay, fetchUnits, sendDprNow, type MaterialRequest } from '../../src/lib/mesiri'
+import { fetchMaterials, fetchRequests, fetchSiteDay, fetchUnits, type MaterialRequest } from '../../src/lib/mesiri'
 import { kept } from '../../src/lib/kept'
 import { isOffice, waitingQuery } from '../../src/lib/approvals'
 import { recentAttendance, registerWorkers } from '../../src/lib/crew'
 import { personName, todayFor, useSession, useSite } from '../../src/lib/session'
-import { dayLines, reportOf } from '../../src/lib/day'
+import { dayLines, reportOf, words } from '../../src/lib/day'
+import { myTasksQuery, openIssuesQuery } from '../../src/lib/work'
+import { machinesQuery, ordersQuery } from '../../src/lib/site-ops'
+import { useDue } from '../../src/components/WorkRows'
+import { useWhen, whatComes } from '../../src/components/OrderRow'
 import { useSignal } from '../../src/lib/outbox'
 import { ApiError } from '../../src/lib/api'
 import { ArrowUpRight, Plus } from 'lucide-react-native'
-import { Button, CategoryTile, DayRow, Label, Loading, Notice, ScaleBar, Screen, SectionHead, SiteButton, Status, TimeChip, TitleBlock } from '../../src/components/ui'
+import { Button, CategoryTile, DayRow, Label, Loading, Notice, ScaleBar, Screen, SectionHead, SiteButton, Status, TimeChip, TitleBlock, type Urgency } from '../../src/components/ui'
 import { DutyCard } from '../../src/components/DutyCard'
 import { PhotoStrip, useDayPhotos } from '../../src/components/PhotoStrip'
 import { OutboxPanel } from '../../src/components/OutboxPanel'
@@ -43,18 +47,15 @@ export default function Today() {
   useQuery({ ...registerWorkers, enabled: signedIn })
   useQuery({ ...recentAttendance(current?.project.id ?? '', siteId ?? '', date), enabled: signedIn && !!siteId })
 
-  const send = useMutation({
-    mutationFn: () => sendDprNow(current!.project.id),
-    onError: (e) => Alert.alert(t.todaysReport, e instanceof ApiError ? e.message : String(e)),
-  })
+  const site = !!siteId
+  const tasks = useQuery({ ...myTasksQuery, enabled: signedIn })
+  const orders = useQuery({ ...ordersQuery(current?.project.id ?? '', siteId ?? ''), enabled: site })
+  const issues = useQuery({ ...openIssuesQuery(current?.project.id ?? '', siteId ?? ''), enabled: site })
+  const machines = useQuery({ ...machinesQuery(current?.project.id ?? '', siteId ?? '', date), enabled: site })
+  const due = useDue(date)
+  const when = useWhen(date)
 
-  const confirmSend = () =>
-    Alert.alert(t.todaysReport, t.reportGoes, [
-      { text: t.close, style: 'cancel' },
-      { text: t.sendNow, onPress: () => send.mutate() },
-    ])
-
-  // Needs you: the office answered a request, or a problem is still open (more kinds come with MOB-15).
+  // Needs you (MOB-15): the office answered a request, a delivery or a task is due, a problem is still open.
   const requests = useQuery({
     queryKey: ['requests', siteId],
     queryFn: kept(`requests:${siteId}`, () => fetchRequests(current!.project.id, siteId as string)),
@@ -63,7 +64,10 @@ export default function Today() {
 
   const waiting = useQuery({ ...waitingQuery, enabled: isOffice(me?.role) })
 
-  const lines = day.data ? dayLines(day.data, t) : []
+  const hour = new Date().getHours()
+  const told = day.data ? dayLines(day.data, t) : []
+  // After three, what is not told yet comes first.
+  const lines = hour >= 15 ? [...told.filter((l) => l.tone === 'todo'), ...told.filter((l) => l.tone !== 'todo')] : told
   const done = lines.filter((l) => l.tone !== 'todo').length
   const drafts = day.data?.drafts ?? 0
   const dateLabel = new Date(`${date}T12:00:00`).toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', {
@@ -73,7 +77,7 @@ export default function Today() {
   })
   const weather = day.data ? reportOf(day.data).conditions.weather : null
 
-  type Need = { key: string; cat: Category; urgency: 'answered' | 'open' | 'overdue'; chip: string; what: string; ref: string; act: string; go: () => void }
+  type Need = { key: string; cat: Category; urgency: Urgency; chip: string; what: string; ref: string; act: string; go: () => void }
   const needs: Need[] = []
   const answered = (requests.data?.items ?? []).filter((r: MaterialRequest) => r.status === 'ordered' || r.status === 'sent' || r.status === 'rejected').slice(0, 2)
   for (const r of answered) {
@@ -102,20 +106,33 @@ export default function Today() {
       go: () => router.push('/approvals'),
     })
   }
-  const openIssues = day.data?.day?.open_issues ?? 0
-  if (openIssues) {
-    const first = day.data?.items.find((i) => i.section === 'issues')
+  for (const o of (orders.data ?? []).filter((x) => x.expected_date && x.expected_date <= date && x.may_receive).slice(0, 2)) {
+    const chip = when(o)
+    needs.push({ key: o.id, cat: 'material', urgency: chip.urgency, chip: chip.label, what: whatComes(o), ref: `${o.ref} · ${o.vendor_name}`, act: t.orders.receive, go: () => router.push({ pathname: '/order/[id]', params: { id: o.id } }) })
+  }
+  for (const x of (tasks.data?.items ?? []).filter((x) => x.overdue || x.due_date === date).slice(0, 2)) {
+    const chip = due(x)
+    needs.push({ key: x.id, cat: x.kind === 'snag' ? 'problem' : 'work', urgency: chip.urgency, chip: chip.label, what: x.title, ref: [x.ref, x.site_name ?? x.project_name].filter(Boolean).join(' · '), act: t.see, go: () => router.push({ pathname: '/task/[id]', params: { id: x.id } }) })
+  }
+  const open = issues.data ?? []
+  if (open.length) {
     needs.push({
       key: 'issues',
       cat: 'problem',
       urgency: 'open',
-      chip: t.openProblems(openIssues).toUpperCase(),
-      what: first?.detail || first?.title || t.problems,
+      chip: t.openProblems(open.length).toUpperCase(),
+      what: open[0].narrative || words(open[0].issue_type),
       ref: t.problems,
       act: t.update,
-      go: () => router.push({ pathname: '/day/[section]', params: { section: 'issues' } }),
+      go: () => (open.length === 1 ? router.push({ pathname: '/problem/[id]', params: { id: open[0].id } }) : router.push('/work')),
     })
   }
+
+  const fleet = new Set((machines.data?.items ?? []).filter((x) => x.event_type === 'day_log').map((x) => x.equipment_id)).size
+  const allMachines = fleet + (machines.data?.missing.length ?? 0)
+  const toTell = lines.filter((l) => l.tone === 'todo' && l.section !== 'issues').length
+  const hello = hour < 12 ? t.hello.morning : hour < 16 ? t.hello.noon : t.hello.evening
+  const name = personName(me).split(' ')[0]
 
   return (
     <Screen>
@@ -139,7 +156,12 @@ export default function Today() {
             </Pressable>
           </View>
           <View style={styles.todayRow}>
-            <Text style={styles.today}>{t.today.toUpperCase()}</Text>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.hello} numberOfLines={1}>
+                {name ? `${hello}, ${name}` : hello}
+              </Text>
+              <Text style={styles.today}>{t.today.toUpperCase()}</Text>
+            </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={styles.count}>
                 {lines.length ? done : '–'}
@@ -149,12 +171,12 @@ export default function Today() {
             </View>
           </View>
           {lines.length ? <ScaleBar parts={lines.map((l) => ({ cat: l.cat, state: l.tone }))} /> : null}
-          <Pressable accessibilityRole="button" onPress={confirmSend} disabled={send.isPending || send.isSuccess} style={styles.sendRow}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/close')} disabled={!siteId} style={styles.sendRow}>
             <Text style={styles.sendNote} numberOfLines={1}>
-              {drafts ? t.toCheck(drafts) : t.reportGoes}
+              {drafts ? t.toCheck(drafts) : lines.length ? t.closeDay.lead(toTell) : t.reportGoes}
             </Text>
-            <Text style={styles.sendLink}>{send.isSuccess ? t.sent : t.sendNow}</Text>
-            {send.isSuccess ? null : <ArrowUpRight size={14} color={colors.brand} strokeWidth={2.4} />}
+            <Text style={styles.sendLink}>{t.closeDay.title}</Text>
+            <ArrowUpRight size={14} color={colors.brand} strokeWidth={2.4} />
           </Pressable>
         </TitleBlock>
 
@@ -200,7 +222,7 @@ export default function Today() {
                     <DayRow
                       key={line.section}
                       cat={line.cat}
-                      last={i === lines.length - 1}
+                      last={!allMachines && i === lines.length - 1}
                       title={line.title}
                       detail={line.tone === 'todo' ? t.notToldShort : line.detail}
                       figure={line.figure}
@@ -209,6 +231,18 @@ export default function Today() {
                       onPress={() => router.push({ pathname: '/day/[section]', params: { section: line.section } })}
                     />
                   ))}
+                  {allMachines ? (
+                    <DayRow
+                      cat="machine"
+                      last
+                      title={t.machines.title}
+                      detail={fleet ? t.machines.told(fleet, allMachines) : t.notToldShort}
+                      figure={fleet ? `${fleet}/${allMachines}` : null}
+                      state={fleet ? 'done' : 'todo'}
+                      tellLabel={t.tell}
+                      onPress={() => router.push('/machines')}
+                    />
+                  ) : null}
                 </View>
               </View>
             ) : null}
@@ -229,6 +263,7 @@ const styles = StyleSheet.create({
   weather: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 14, paddingVertical: 6, paddingLeft: 6, paddingRight: 10 },
   weatherTop: { fontFamily: family.display, fontSize: 15, color: '#fff' },
   todayRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  hello: { fontFamily: family.body, fontSize: 14, color: colors.blueprintSoft },
   today: { fontFamily: family.display, fontSize: 44, lineHeight: 44, letterSpacing: 0.5, color: '#fff' },
   count: { fontFamily: family.display, fontSize: 28, lineHeight: 30, color: colors.brand },
   sendRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },

@@ -42,6 +42,7 @@ export interface OutboxItem {
   path?: string
   body?: Record<string, unknown>
   removeId?: string | null
+  photoField?: string
   answer?: AssistantResponse
 }
 
@@ -54,7 +55,10 @@ const WEB = Platform.OS === 'web'
 /** Worth trying again later: no connection, the server busy or down, signed out, or still being worked on. */
 function later(e: unknown): boolean {
   if (!(e instanceof ApiError)) return true
-  return e.status === 0 || e.status >= 500 || e.status === 401 || e.status === 409 || e.status === 429 || e.status === 408
+  // A 409 is worth another try only while the first send of the same thing is still running; any other one is a
+  // refusal the person has to see ("the order is closed", "more than ordered").
+  if (e.status === 409) return /being (saved|worked on|processed)/i.test(e.message)
+  return e.status === 0 || e.status >= 500 || e.status === 401 || e.status === 429 || e.status === 408
 }
 
 /** No connection: try again soon (the next chance is usually the signal coming back). */
@@ -88,7 +92,7 @@ interface Outbox {
   sendVoice: (uri: string, contentType: string, seconds: number, place: string) => Promise<Sent>
   sendPhoto: (uri: string, caption: string, place: string) => Promise<Sent>
   sendText: (text: string, place: string) => Promise<Sent>
-  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null }) => Promise<Sent>
+  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null; /** Its name in the body when not `photo`. */ photoField?: string }) => Promise<Sent>
   retry: (id: string) => void
   dismiss: (id: string) => void
   take: (id: string) => OutboxItem | undefined
@@ -140,6 +144,10 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
     void client.invalidateQueries({ queryKey: ['attendance'] })
     void client.invalidateQueries({ queryKey: ['schedule'] })
     void client.invalidateQueries({ queryKey: ['issues'] })
+    void client.invalidateQueries({ queryKey: ['orders'] })
+    void client.invalidateQueries({ queryKey: ['machines'] })
+    void client.invalidateQueries({ queryKey: ['stock-count'] })
+    void client.invalidateQueries({ queryKey: ['expenses'] })
   }, [client])
 
   /** One try at one item. Answered and saved records leave the list; a later answer stays for Today. */
@@ -155,7 +163,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         } else if (item.kind === 'text') {
           answer = await sendText(item.text as string, item.id)
         } else {
-          const photo = item.fileUri ? { photo: { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } } : {}
+          const photo = item.fileUri ? { [item.photoField ?? 'photo']: { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } } : {}
           await saveRecord(item.method as string, item.path as string, { ...item.body, ...photo }, item.id)
           if (item.removeId) void sendTap(item.removeId).catch(() => undefined)
         }
@@ -275,7 +283,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       sendText: (text, place) => submit({ ...base('text', place, text), text }),
       saveRecord: async (r) => {
         const fileUri = r.photoUri ? await keepFile(r.photoUri, r.key, 'jpg') : undefined
-        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, fileUri })
+        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, photoField: r.photoField, fileUri })
       },
       retry: (id) => {
         update(id, { status: 'waiting', nextAt: 0, error: undefined })
