@@ -1,8 +1,9 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Building2, ChevronRight, Languages, LogOut } from 'lucide-react-native'
+import { Building2, ChevronRight, Languages, LayoutGrid, LogOut, Stamp } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
+import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
 import { Button, Card, CategoryTile, Chip, Label, PageHero, Screen, SectionHead } from '../../src/components/ui'
 import { colors, family, font, radius, space } from '../../src/theme'
@@ -19,6 +20,7 @@ export default function More() {
   const { me, signOut } = useSession()
   const { current } = useSite()
   const router = useRouter()
+  const office = isOffice(me?.role)
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
@@ -39,6 +41,14 @@ export default function More() {
             </Pressable>
           </Card>
         </View>
+
+        <Card>
+          <Pressable accessibilityRole="button" onPress={() => router.push(office ? '/requests' : '/approvals')} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.sand }]}>
+            <SettingIcon>{office ? <LayoutGrid size={18} color={colors.blueprint} strokeWidth={1.9} /> : <Stamp size={18} color={colors.blueprint} strokeWidth={1.9} />}</SettingIcon>
+            <Text style={[styles.big, { flex: 1 }]}>{office ? t.requests : t.approvals}</Text>
+            <ChevronRight size={20} color={colors.ink} />
+          </Pressable>
+        </Card>
 
         <View style={styles.section}>
           <SectionHead label={t.language} />

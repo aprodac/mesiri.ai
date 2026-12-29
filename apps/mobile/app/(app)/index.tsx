@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
 import { fetchMaterials, fetchRequests, fetchSiteDay, fetchUnits, sendDprNow, type MaterialRequest } from '../../src/lib/mesiri'
 import { kept } from '../../src/lib/kept'
+import { isOffice, waitingQuery } from '../../src/lib/approvals'
 import { recentAttendance, registerWorkers } from '../../src/lib/crew'
 import { personName, todayFor, useSession, useSite } from '../../src/lib/session'
 import { dayLines, reportOf } from '../../src/lib/day'
@@ -56,6 +57,8 @@ export default function Today() {
     enabled: !!siteId,
   })
 
+  const waiting = useQuery({ ...waitingQuery, enabled: isOffice(me?.role) })
+
   const lines = day.data ? dayLines(day.data, t) : []
   const done = lines.filter((l) => l.tone !== 'todo').length
   const drafts = day.data?.drafts ?? 0
@@ -80,6 +83,19 @@ export default function Today() {
       ref: [r.ref, r.orders[0]?.vendor_name, r.decision_note].filter(Boolean).join(' · '),
       act: t.see,
       go: () => router.push('/requests'),
+    })
+  }
+  // MOB-24: a manager's own decisions, over all their projects.
+  if (waiting.data?.total) {
+    needs.unshift({
+      key: 'approvals',
+      cat: 'work',
+      urgency: waiting.data.urgent ? 'overdue' : 'answered',
+      chip: t.nWaiting(waiting.data.total).toUpperCase(),
+      what: waiting.data.items[0]?.title ?? t.approvals,
+      ref: t.approvals,
+      act: t.see,
+      go: () => router.push('/approvals'),
     })
   }
   const openIssues = day.data?.day?.open_issues ?? 0

@@ -13,6 +13,7 @@ import {
   TriangleAlert,
   Truck,
   Users,
+  IndianRupee,
   type LucideIcon,
 } from 'lucide-react-native'
 import { category as CAT, colors, family, font, HAIRLINE, MAIN_ACTION, radius, space, TOUCH, type Category } from '../theme'
@@ -108,10 +109,10 @@ export function SiteButton({ light, sub }: { light?: boolean; sub?: string }) {
 
 /** The hero of every tab but Today: the same rounded blueprint panel (no grid), the site, the tab's name in big
  * capitals and its one figure on the right ("4 MATERIALS"), then whatever the tab adds under it. */
-export function PageHero({ title, figure, figureLabel, children }: { title: string; figure?: string | number | null; figureLabel?: string; children?: React.ReactNode }) {
+export function PageHero({ title, figure, figureLabel, over, children }: { title: string; /** Not about one site: these words in place of the site button. */ over?: string; figure?: string | number | null; figureLabel?: string; children?: React.ReactNode }) {
   return (
     <TitleBlock style={{ marginTop: space.sm }}>
-      <SiteButton light />
+      {over === undefined ? <SiteButton light /> : <Label tone="light">{over}</Label>}
       <View style={styles.heroRow}>
         <Text style={styles.heroTitle} numberOfLines={1}>
           {title.toUpperCase()}
@@ -185,6 +186,7 @@ export const CATEGORY_ICON: Record<Category, LucideIcon> = {
   problem: TriangleAlert,
   photo: Camera,
   weather: CloudRain,
+  money: IndianRupee,
 }
 
 export function CategoryTile({ cat, size = 36, dim }: { cat: Category; size?: number; dim?: boolean }) {

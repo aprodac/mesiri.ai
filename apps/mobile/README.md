@@ -50,11 +50,19 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
   kept but not shown. A trade another of today's reports also says can't go below 1 (the server would still count it).
 - A save made with no signal is reopened from the phone and replaced, so the day is sent once.
 
+## Approvals (MOB-24, 29 Dec 2026)
+
+- Office roles (`isOffice` in `src/lib/approvals.ts`) have an **Approvals** tab; site roles have **Requests** there. The
+  other one is under More. What a person may see and decide is always the API's (`GET /approvals/waiting`).
+- `app/approval/[kind].tsx` is one page for every kind: the facts read fresh, then the decision, through the module's own
+  route. No button until the facts have loaded. Decisions are never put in the outbox: they move money and stock.
+- Client bills, labour on the BOQ and stock counts are listed, and decided on the dashboard.
+
 ## Where things are
 
 | | |
 |---|---|
-| `app/` | Screens (expo-router): `(app)/` the four tabs, `speak.tsx`, `switch-site.tsx`, `quick-add.tsx`, `day/[section].tsx`, `form/[kind].tsx`, `attendance.tsx`, `login.tsx` |
+| `app/` | Screens (expo-router): `(app)/` the four tabs, `speak.tsx`, `switch-site.tsx`, `quick-add.tsx`, `day/[section].tsx`, `form/[kind].tsx`, `attendance.tsx`, `approval/[kind].tsx`, `login.tsx` |
 | `src/lib/mesiri.ts` | The API routes the app uses, with their shapes |
 | `src/lib/session.tsx` | Who is signed in; the working site |
 | `src/lib/day.ts` | The site's day as Today's rows |

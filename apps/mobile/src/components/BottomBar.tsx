@@ -2,10 +2,13 @@ import * as React from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs'
-import { House, LayoutGrid, Menu, Mic, Package } from 'lucide-react-native'
+import { House, LayoutGrid, Menu, Mic, Package, Stamp } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
+import { useQuery } from '@tanstack/react-query'
 import { colors, MIC, radius } from '../theme'
 import { useWords } from '../lib/i18n'
+import { isOffice, waitingQuery } from '../lib/approvals'
+import { useSession } from '../lib/session'
 
 // The floating drawing-ink pill (canvas V4): round tab buttons, the one you are on sits on paper; the yellow mic in
 // the middle, the same place on every screen. A small yellow dot on a tab means something there needs you.
@@ -14,6 +17,7 @@ const ICONS: Record<string, typeof House> = {
   index: House,
   site: Package,
   requests: LayoutGrid,
+  approvals: Stamp,
   more: Menu,
 }
 
@@ -21,13 +25,17 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { t } = useWords()
-  const labels: Record<string, string> = { index: t.today, site: t.site, requests: t.requests, more: t.more }
-  const tabs = state.routes.filter((r) => r.name in ICONS)
+  const labels: Record<string, string> = { index: t.today, site: t.site, requests: t.requests, approvals: t.approvals, more: t.more }
+  // MOB-24: the office decides, the site asks: one tab, by role. The other page is under More.
+  const { me } = useSession()
+  const office = isOffice(me?.role)
+  const waiting = useQuery({ ...waitingQuery, enabled: office })
+  const tabs = state.routes.filter((r) => r.name in ICONS && r.name !== (office ? 'requests' : 'approvals'))
 
   const tab = (route: (typeof tabs)[number]) => {
     const focused = state.routes[state.index]?.key === route.key
     const Icon = ICONS[route.name]
-    const badge = (descriptors[route.key]?.options as { tabBarBadge?: unknown } | undefined)?.tabBarBadge
+    const badge = (route.name === 'approvals' && !!waiting.data?.total) || (descriptors[route.key]?.options as { tabBarBadge?: unknown } | undefined)?.tabBarBadge
     return (
       <Pressable
         key={route.key}

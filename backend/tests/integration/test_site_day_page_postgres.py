@@ -291,6 +291,12 @@ async def test_confirm_the_whole_day_in_one_go(conn) -> None:
         return counts.get(created.site_id, 0)
 
     assert await inbox_count() == 3
+    # MOB-24: and all three are on the day's list to read first; the attendance is still in no total.
+    before = await dpr_router.get_site_day(created.site_id, report_date=DAY, auth_context=auth, conn=conn)
+    assert before["drafts"] == 3
+    labour = [i for i in before["items"] if i["section"] == "labour"]
+    assert [(i["id"], i["review"]) for i in labour] == [(str(ids["labour"]), "draft")]
+    assert before["report"]["labour"]["headcount"] == before["report_with_drafts"]["labour"]["headcount"] == 0
 
     done = await dpr_router.confirm_site_day(created.site_id, report_date=DAY, auth_context=auth, conn=conn)
     assert done == {"status": "confirmed", "confirmed": 3}
