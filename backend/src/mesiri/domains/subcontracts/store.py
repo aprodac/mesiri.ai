@@ -251,7 +251,8 @@ async def team_days(conn: AsyncConnection, org: uuid.UUID, vendor_id: Any, proje
     """The subcontractor's team on site from attendance (lines that name them): man-days and the last day."""
     sql = ("SELECT COALESCE(SUM(l.headcount), 0) AS days, MAX(r.occurred_date) AS last, COUNT(DISTINCT r.occurred_date) AS n "
            "FROM labour_attendance_lines l JOIN labour_attendance_reports r ON r.id = l.report_id "
-           "WHERE r.organization_id = :org AND l.vendor_id = :v AND r.project_id = :p")
+           "WHERE r.organization_id = :org AND l.vendor_id = :v AND r.project_id = :p "
+           "AND l.attendance_status IS DISTINCT FROM 'absent'")
     p = {"org": org, "v": vendor_id, "p": project_id}
     if site_id:
         sql += " AND r.site_id = :s"

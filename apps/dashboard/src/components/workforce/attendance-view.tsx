@@ -71,7 +71,7 @@ export function AttendanceView({ projectId, siteId, leading }: { projectId: stri
   const showContractor = ledgerRows.some((r) => r.line.contractor)
   const showWage = ledgerRows.some((r) => r.line.daily_wage)
   const ledgerTotal = ledgerRows.reduce(
-    (t, { line }) => ({ workers: t.workers + (line.headcount || 0), cost: t.cost + (line.daily_wage ? line.daily_wage * (line.headcount || 1) : 0) }),
+    (t, { line }) => line.attendance_status === 'absent' ? t : ({ workers: t.workers + (line.headcount || 0), cost: t.cost + (line.daily_wage ? line.daily_wage * (line.headcount || 1) : 0) }),
     { workers: 0, cost: 0 },
   )
   const sitesInView = [...new Map(allRows.filter((r) => r.report.site_id).map((r) => [r.report.site_id!, siteNames.get(r.report.site_id!)?.name ?? 'Site'])).entries()].sort(([, a], [, b]) => a.localeCompare(b))
@@ -257,7 +257,8 @@ export function AttendanceView({ projectId, siteId, leading }: { projectId: stri
                         const newDay = i === 0 || prev.report.occurred_date !== report.occurred_date
                         const newReport = i === 0 || prev.report.id !== report.id
                         const s = report.site_id ? siteNames.get(report.site_id) : undefined
-                        const cost = line.daily_wage ? line.daily_wage * (line.headcount || 1) : 0
+                        const absent = line.attendance_status === 'absent' // MOB-23: listed, never counted
+                        const cost = line.daily_wage && !absent ? line.daily_wage * (line.headcount || 1) : 0
                         return (
                           <tr
                             key={`${report.id}-${line.id}`}
@@ -287,7 +288,7 @@ export function AttendanceView({ projectId, siteId, leading }: { projectId: stri
                               )}
                             </td>
                             {showContractor && <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">{line.contractor ?? ''}</td>}
-                            <td className="bg-success-soft/40 whitespace-nowrap px-3 py-1.5 text-right font-semibold text-success">{line.headcount}</td>
+                            <td className="bg-success-soft/40 whitespace-nowrap px-3 py-1.5 text-right font-semibold text-success">{absent ? <span className="text-xs font-medium text-muted-foreground">Absent</span> : line.headcount}</td>
                             {showWage && (
                               <>
                                 <td className="whitespace-nowrap px-3 py-1.5 text-right">

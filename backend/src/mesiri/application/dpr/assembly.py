@@ -16,6 +16,7 @@ zeroed section rather than omitting the key.
 from __future__ import annotations
 
 import datetime
+from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
@@ -28,7 +29,10 @@ def _labour_summary(labour_lines: list[dict[str, Any]]) -> dict[str, Any]:
     `daily_wage` is copied onto each attendance line at recording time (see
     migration 0371), never re-read from workforce_workers, so this cost is
     what that day actually cost, not what workers are paid today."""
+    # MOB-23: someone marked absent is neither a worker on site nor a cost. They are given apart as `absent_count`
+    # (left out when nobody is), so a day where nobody came still reads as reported.
     headcount = 0
+    absent_count = 0
     named_count = 0
     trade_counts: dict[str, int] = {}
     total_cost = Decimal("0")
@@ -37,6 +41,9 @@ def _labour_summary(labour_lines: list[dict[str, Any]]) -> dict[str, Any]:
             count = int(line.get("headcount") or 1)
         except (TypeError, ValueError):
             count = 1
+        if line.get("attendance_status") == "absent":
+            absent_count += count
+            continue
         headcount += count
         if str(line.get("worker_name") or "").strip():
             named_count += 1
@@ -51,7 +58,14 @@ def _labour_summary(labour_lines: list[dict[str, Any]]) -> dict[str, Any]:
         "named_count": named_count,
         "trades": [{"trade": t, "headcount": c} for t, c in trade_counts.items()],
         "total_cost": str(total_cost),
+        **({"absent_count": absent_count} if absent_count else {}),
     }
+
+
+def labour_reported(payload: Mapping[str, Any]) -> bool:
+    """Whether a day's payload holds attendance, also when everybody on it was absent."""
+    labour = payload.get("labour") or {}
+    return bool(labour.get("headcount") or labour.get("absent_count"))
 
 
 # BE-12: which movement reasons are a delivery or a use. Everything else
@@ -413,7 +427,10 @@ def build_review_items(
         by_report.setdefault(line["report_id"], []).append(line)
     for report_id, lines in by_report.items():
         summary = _labour_summary(lines)
-        trades = ", ".join(f"{t['trade']} {t['headcount']}" for t in summary["trades"])
+        trades = ", ".join(
+            [f"{t['trade']} {t['headcount']}" for t in summary["trades"]]
+            + ([f"{summary['absent_count']} absent"] if summary.get("absent_count") else [])
+        )
         items.append(
             {
                 "fact_type": fact_review.LABOUR_REPORT,
@@ -481,7 +498,7 @@ def has_saved_entries(payload: dict[str, Any] | None) -> bool:
         return False
     return bool(
         payload.get("activity_count")
-        or (payload.get("labour") or {}).get("headcount")
+        or labour_reported(payload)
         or payload.get("materials")
         or payload.get("issues")
         or payload.get("evidence_count")

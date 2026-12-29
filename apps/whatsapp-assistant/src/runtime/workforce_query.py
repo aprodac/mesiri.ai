@@ -417,8 +417,10 @@ class PostgresWorkforceQueryService:
                 await conn.execute(
                     sa.text(
                         "SELECT COUNT(*) AS line_count, "
-                        "       COALESCE(SUM(COALESCE(headcount, 1)), 0) AS total_headcount, "
+                        "       COALESCE(SUM(COALESCE(headcount, 1)) FILTER ("
+                        "           WHERE attendance_status IS DISTINCT FROM 'absent'), 0) AS total_headcount, "
                         "       COALESCE(SUM(CASE WHEN daily_wage IS NOT NULL "
+                        "                     AND attendance_status IS DISTINCT FROM 'absent' "
                         "                    THEN COALESCE(headcount, 1) * daily_wage "
                         "                    ELSE 0 END), 0) AS total_cost "
                         "FROM labour_attendance_lines WHERE report_id = :report_id"

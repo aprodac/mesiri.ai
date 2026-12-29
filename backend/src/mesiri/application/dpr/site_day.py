@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from mesiri.application.dpr.assembly import labour_reported
+
 DRAFT = "DRAFT"
 NEEDS_DETAILS = "NEEDS_DETAILS"
 READY = "READY"
@@ -102,7 +104,7 @@ def missing_sections(payload: dict[str, Any] | None) -> dict[str, list[str]]:
     drafts = payload.get("drafts") or {}
     if not payload.get("activity_count") and not drafts.get("activities"):
         blocking.append("work_done")
-    if not (payload.get("labour") or {}).get("headcount") and not drafts.get("labour_reports"):
+    if not labour_reported(payload) and not drafts.get("labour_reports"):
         blocking.append("labour")
     if not payload.get("evidence_count"):
         optional.append("photos")

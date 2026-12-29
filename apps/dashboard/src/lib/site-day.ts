@@ -36,6 +36,7 @@ export function hasUpdates(site: SiteDayItem): boolean {
   return (
     site.work_items > 0 ||
     site.workers > 0 ||
+    (site.absent ?? 0) > 0 ||
     (site.materials ?? 0) > 0 ||
     (site.issues_today ?? 0) > 0 ||
     (site.progress_updates ?? 0) > 0 ||

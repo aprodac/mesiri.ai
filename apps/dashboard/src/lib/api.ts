@@ -1465,6 +1465,7 @@ export interface LabourAttendanceLineItem {
   daily_wage: number | null
   contractor: string | null
   activity: string | null
+  attendance_status?: string
 }
 
 export interface LabourAttendanceAttachmentItem {
@@ -1789,6 +1790,8 @@ export interface SiteDayItem {
   missing_sections: { blocking: string[]; optional: string[] } | null
   site_working: 'full' | 'half' | 'none' | null
   workers: number
+  /** People marked absent (MOB-23): never part of `workers`. */
+  absent?: number
   work_items: number
   photos: number
   open_issues: number

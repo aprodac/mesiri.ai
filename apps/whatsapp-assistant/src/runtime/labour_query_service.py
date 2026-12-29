@@ -108,6 +108,7 @@ class LabourQueryService:
             sa.column("trade"),
             sa.column("headcount"),
             sa.column("daily_wage"),
+            sa.column("attendance_status"),
         )
 
         # A superseded or voided report is still readable but must never feed
@@ -136,6 +137,8 @@ class LabourQueryService:
             # is used -- it composes here because these Core tables are named,
             # not aliased.
             sa.text(counted_line_sql("labour_attendance_lines", "labour_attendance_reports")),
+            # MOB-23: someone marked absent did not come, so they are not a name, a worker-day or a cost.
+            lines.c.attendance_status.is_distinct_from("absent"),
         ]
         # Scoping mirrors expense_query: a null project/site on the caller's
         # context means "don't narrow", not "match rows with a null column".

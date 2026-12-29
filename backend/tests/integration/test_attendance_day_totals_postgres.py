@@ -126,3 +126,71 @@ async def test_the_list_says_when_each_report_was_sent(conn) -> None:  # noqa: F
     await _report(conn, made, site, [("mason", 6), ("helper", 8)], minutes=0)
     sent = LabourAttendanceReportsListResponse(**await _list(conn, _auth(made), site_id=site)).items
     assert max(sent, key=lambda r: r.created_at).id == noon
+
+
+async def _person(conn, rid, name, trade, status, wage=800):  # noqa: F811
+    await conn.execute(text(
+        "INSERT INTO labour_attendance_lines (id, report_id, worker_name, trade, headcount, daily_wage, attendance_status) "
+        "VALUES (gen_random_uuid(), :r, :n, :t, 1, :w, :s)"), {"r": rid, "n": name, "t": trade, "w": wage, "s": status})
+
+
+async def test_someone_marked_absent_is_on_no_count_of_the_day(conn) -> None:  # noqa: F811
+    """MOB-23: with one present and one absent, the Today page, the attendance list and the DPR said 2 workers."""
+    from mesiri.infrastructure.postgres.repositories.dpr import PostgresDprRepository
+
+    made = await create_company(conn, NewCompany(
+        name="Absent Builders", owner_name="Ravi Kumar", owner_phone="+919876500291", project_name="Live Check",
+        site_names=("Main Block", "Annex"), auto_dpr=False), now=NOW)
+    main, annex = made.sites[0].site_id, made.sites[1].site_id
+    morning = await _report(conn, made, main, [], minutes=0)
+    for name, trade, status in (("Ravi", "mason", "present"), ("Anu", "helper", "absent"), ("Biju", "mason", "half_day"),
+                                ("Suni", "mason", "present")):
+        await _person(conn, morning, name, trade, status)
+    # Told again at noon: Suni went home and was never there. The later line still replaces the morning's "present".
+    noon = await _report(conn, made, main, [], minutes=240)
+    await _person(conn, noon, "Suni", "mason", "absent")
+    nobody = await _report(conn, made, annex, [], minutes=5)
+    await _person(conn, nobody, "Joy", "mason", "absent")
+
+    auth = _auth(made)
+    totals = {str(d["site_id"]): d for d in (await _list(conn, auth))["day_totals"]}
+    assert (totals[str(main)]["workers"], totals[str(main)]["trades"]) == (2, [{"trade": "mason", "workers": 2}])
+    assert (totals[str(annex)]["workers"], totals[str(annex)]["trades"]) == (0, [])
+
+    today = await list_site_days(report_date=DAY, project_id=None, auth_context=auth, conn=conn)
+    days = {str(s["site_id"]): s for s in today["items"]}
+    assert (days[str(main)]["workers"], days[str(main)]["absent"]) == (2, 2)
+    # Nobody came, and the site still told us so.
+    assert (days[str(annex)]["workers"], days[str(annex)]["absent"]) == (0, 1)
+    assert days[str(annex)]["last_update_at"] is not None
+
+    payload, _, items = await PostgresDprRepository(conn).assemble_site_day_with_drafts(
+        organization_id=made.organization_id, project_id=made.project_id, site_id=main, report_date=DAY)
+    assert (payload["labour"]["headcount"], payload["labour"]["absent_count"]) == (2, 2)
+    assert "Anu" not in str(payload["labour"])
+
+    # The WhatsApp assistant's own readings of the same day.
+    from contextlib import asynccontextmanager
+
+    from runtime.day_facts import read_site_history
+    from runtime.labour_query_service import LabourQueryService
+    from runtime.workforce_query import PostgresWorkforceQueryService
+
+    class Db:
+        @asynccontextmanager
+        async def transaction(self):
+            yield conn
+
+    class NoWork:
+        async def work(self, **_):
+            return []
+
+    org, day = str(made.organization_id), DAY
+    said = await LabourQueryService(Db()).summarize_attendance(
+        organization_id=org, project_id=str(made.project_id), site_id=str(main), start_date=day, end_date=day)
+    assert (said["headcount"], sorted(said["named"]), said["total_cost"]) == (2, ["Biju", "Ravi"], "1600.00")
+    before = await PostgresWorkforceQueryService(Db()).find_existing_report_for_day(
+        organization_id=org, project_id=str(made.project_id), site_id=str(main), occurred_date=str(day))
+    assert (before["line_count"], before["total_headcount"], before["total_cost"]) == (1, 0, "0")
+    history = await read_site_history(Db(), NoWork(), organization_id=org, site_id=main, day=day + dt.timedelta(days=1))
+    assert history.labour_days == (2,)

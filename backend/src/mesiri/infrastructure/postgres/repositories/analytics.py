@@ -42,6 +42,7 @@ class PostgresAnalyticsRepository:
         from mesiri.infrastructure.postgres.repositories.workforce import (
             counted_line_sql,
             live_report_sql,
+            on_site_sql,
         )
 
         params: dict[str, Any] = {"org": organization_id, "date_from": date_from, "date_to": date_to}
@@ -89,7 +90,7 @@ class PostgresAnalyticsRepository:
                         GROUP BY 1
                     ), labour AS (
                         SELECT lar.occurred_date AS day,
-                               sum(COALESCE(NULLIF(lal.headcount, 0), 1)) AS workers
+                               sum({on_site_sql("lal")}) AS workers
                         FROM labour_attendance_lines lal
                         JOIN labour_attendance_reports lar ON lar.id = lal.report_id
                         WHERE {scope("lar")}

@@ -24,6 +24,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from mesiri.application.dpr import site_day
+from mesiri.application.dpr.assembly import labour_reported
 
 GAP_CHECK = "gap_check"
 CONFIRM = "confirm"
@@ -84,7 +85,7 @@ def has_content(payload: Mapping[str, Any] | None) -> bool:
     return bool(
         payload.get("activity_count")
         or payload.get("issues")
-        or (payload.get("labour") or {}).get("headcount")
+        or labour_reported(payload)
         or payload.get("materials")
         or payload.get("evidence_count")
     )

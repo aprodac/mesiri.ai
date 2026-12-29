@@ -622,6 +622,7 @@ async def read_site_history(db: Any, reader: DayFactsReader, *, organization_id:
     from mesiri.infrastructure.postgres.repositories.workforce import (
         counted_line_sql,
         live_report_sql,
+        on_site_sql,
     )
 
     try:
@@ -629,7 +630,7 @@ async def read_site_history(db: Any, reader: DayFactsReader, *, organization_id:
     except (TypeError, ValueError):
         return SiteHistory()
     sql = (
-        "SELECT lar.occurred_date AS day, sum(COALESCE(NULLIF(lal.headcount, 0), 1)) AS workers"
+        f"SELECT lar.occurred_date AS day, sum({on_site_sql('lal')}) AS workers"
         " FROM labour_attendance_lines lal JOIN labour_attendance_reports lar ON lar.id = lal.report_id"
         " WHERE lar.organization_id = :org AND lar.site_id = :site"
         "   AND lar.occurred_date < :day AND lar.occurred_date >= :since"

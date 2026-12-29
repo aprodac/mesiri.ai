@@ -59,20 +59,24 @@ def _labour(fields: dict[str, Any]) -> str | None:
     if not lines:
         return None
     per_trade: dict[str, int] = {}
-    total = 0
+    total = absent = 0
     for line in lines:
         try:
             count = int(line.get("headcount", 1))
         except (TypeError, ValueError):
             count = 1
+        if line.get("attendance_status") == "absent":  # MOB-23: recorded, but not a worker on site
+            absent += count
+            continue
         total += count
         trade = trade_label(line.get("trade")).lower() or "worker"
         per_trade[trade] = per_trade.get(trade, 0) + count
     word = "worker" if total == 1 else "workers"
     breakdown = ", ".join(f"{n} {trade}" for trade, n in per_trade.items())
-    if len(per_trade) == 1 and "worker" in per_trade:
-        return f"{total} {word}"
-    return f"{total} {word} ({breakdown})"
+    away = f", {absent} absent" if absent else ""
+    if not per_trade or (len(per_trade) == 1 and "worker" in per_trade):
+        return f"{total} {word}{away}"
+    return f"{total} {word} ({breakdown}){away}"
 
 
 def _activity(fields: dict[str, Any]) -> str | None:
