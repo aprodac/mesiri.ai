@@ -244,6 +244,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
       { name: 'Committed', means: 'Ordered, not paid yet' },
       { name: 'Over budget', means: 'Spending more than the work earned', tone: 'bad' },
       { name: 'Forecast', means: 'Spent + work left at today\'s pace' },
+      { name: 'Labour over budget', means: 'Labour past its BOQ budget, or heading there', tone: 'bad' },
     ],
     tip: SEE_MONEY,
   },

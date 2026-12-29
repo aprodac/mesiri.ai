@@ -454,7 +454,8 @@ ALLOWED: tuple[Allowed, ...] = (
     Allowed("budget_vs_actual", "GET", "/cost/projects/{project_id}/budget",
             "The project's budget against actual to date: kinds (labour, material, subcontract: budget, earned, actual "
             "spent, difference), and every BOQ line with planned_quantity, done_quantity, remaining_quantity, "
-            "percent_done, budget_cost, earned, labour_cost; labour_not_on_a_line; work_not_on_a_line."),
+            "percent_done, budget_cost, earned, labour_cost; labour_not_on_a_line; work_not_on_a_line. over_budget: what is "
+            "over its budget or heading there (key project, or a line's labour; level 3: already past it), worst first."),
     Allowed("materials_vs_boq", "GET", "/cost/projects/{project_id}/materials",
             "Per material with a norm on a BOQ line (CC-08): required_total (the whole BOQ), should_have_used (by the "
             "work done so far), received, used, on_hand, on_order, used_over_work (above zero: more used than the "

@@ -158,6 +158,7 @@ async def project_budget(
 
 async def budget_for(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, scope: dict) -> dict:
     """The budget read itself, for the route and the portfolio (CC-19): one answer for both."""
+    from mesiri.domains.costing.alerts import crossings
     from mesiri.domains.costing.forecast import (
         committed_materials,
         committed_subcontract,
@@ -226,6 +227,7 @@ async def budget_for(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUI
             ln.update(_line_labour(ln, labour["lines"].get(uuid.UUID(str(ln["id"])))))
     other = [c for c in centres["centres"] if c["key"] not in _CENTRE_OF.values() and Decimal(c["amount"])]
     whole = project_forecast(kinds, Decimal(centres["total"]) - in_store)
+    total_spent = _m(Decimal(centres["total"]) - in_store)
     return {
         # UX-93: the project's one forecast (every page reads this, none adds the kinds up itself).
         "project": {k: (_m(v) if isinstance(v, Decimal) else v) for k, v in whole.items()},
@@ -236,7 +238,9 @@ async def budget_for(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUI
         "other_spending": [{"key": c["key"], "label": c["label"], "amount": c["amount"]} for c in other],
         "not_set": centres["not_set"]["amount"],
         # UX-97: the cost of the work (what is in the stores taken off); ``stock_in_store`` is that stock.
-        "total_spent": _m(Decimal(centres["total"]) - in_store),
+        "total_spent": total_spent,
+        # CC-23: what is over its budget or heading there; the WhatsApp alert and the Overview read the same list.
+        "over_budget": crossings(whole, total_spent, lines),
         "stock_in_store": _m(in_store),
         "work_not_on_a_line": unlinked,
         "labour_on_lines": {"man_days": _q(sum((v["man_days"] for v in labour["lines"].values()), Decimal(0))),
@@ -797,6 +801,7 @@ async def portfolio(
                      "red_lines": week["summary"]["lines"]["red"]},
             "work_not_on_a_line": b["work_not_on_a_line"],
             "labour_not_on_a_line": b["labour_not_on_a_line"]["cost"],
+            "over_lines": [c for c in b["over_budget"] if c["key"] != "project"],  # CC-23
         })
     out.sort(key=lambda r: (COLOUR_ORDER[r["colour"]], Decimal(r["forecast_difference"] or 0)))
     return {"date": str(today), "projects": out}

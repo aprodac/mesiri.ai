@@ -114,17 +114,13 @@ def _past_cutoff(cutoff: str | None, zone: str, now: datetime.datetime) -> bool:
     return local_now(timezone_name=zone, now_utc=now).time() >= at
 
 
-async def queue_cost_cards(conn: AsyncConnection, organization_id: uuid.UUID, today: datetime.date,
-                           now: datetime.datetime) -> int:
+async def projects_past_cutoff(conn: AsyncConnection, organization_id: uuid.UUID, now: datetime.datetime) -> list:
+    """The projects an evening cost message is about: a BOQ, running, today's cut-off passed; none when the company
+    has Cost control off. The cost card and the over-budget alerts (CC-23) both walk these."""
     from mesiri.application.dpr.project_day import DEFAULT_ZONE
-    from mesiri.domains.costing.router import variance_for
-    from mesiri.domains.schedule.reminders import _people
-    from mesiri.infrastructure.postgres.repositories.notifications import (
-        PostgresNotificationRepository,
-    )
 
     if not await _cost_module_on(conn, organization_id):
-        return 0
+        return []
     zone = (await conn.execute(text("SELECT NULLIF(timezone, 'UTC') FROM organizations WHERE id = :org"),
                                {"org": organization_id})).scalar() or DEFAULT_ZONE
     projects = (await conn.execute(text(
@@ -133,11 +129,20 @@ async def queue_cost_cards(conn: AsyncConnection, organization_id: uuid.UUID, to
         "AND COALESCE(p.stage, '') NOT IN ('tender', 'closed') AND EXISTS (SELECT 1 FROM work_package_planned_items i "
         "JOIN work_packages w ON w.id = i.work_package_id WHERE w.project_id = p.id AND i.superseded_by_id IS NULL)"),
         {"org": organization_id})).mappings().all()
+    return [p for p in projects if _past_cutoff(p["reporting_cutoff_time"], p["reporting_timezone"] or zone, now)]
+
+
+async def queue_cost_cards(conn: AsyncConnection, organization_id: uuid.UUID, today: datetime.date,
+                           now: datetime.datetime) -> int:
+    from mesiri.domains.costing.router import variance_for
+    from mesiri.domains.schedule.reminders import _people
+    from mesiri.infrastructure.postgres.repositories.notifications import (
+        PostgresNotificationRepository,
+    )
+
     repo = PostgresNotificationRepository(conn)
     queued = 0
-    for proj in projects:
-        if not _past_cutoff(proj["reporting_cutoff_time"], proj["reporting_timezone"] or zone, now):
-            continue
+    for proj in await projects_past_cutoff(conn, organization_id, now):
         variance = await variance_for(conn, organization_id, proj["id"], today, today)
         if not variance["lines"]:
             continue

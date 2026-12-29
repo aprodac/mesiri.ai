@@ -214,6 +214,18 @@ No column is dropped, renamed or rewritten. Every new table gets tenant RLS (as 
   after the attendance is saved, a split only with their numbers). Rates, centres and categories stay on the
   dashboard.
 
+### 4f-2. As built: over-budget alerts (CC-23, 29 Dec 2026)
+
+- **Rule (`domains/costing/alerts.py` `crossings`, pure):** the project's one forecast (UX-93) 2% over its budget, 10%
+  over, or the money spent past it; a BOQ line's labour past its whole labour budget, or forecast 10% past it. Nothing
+  before a forecast exists (UX-94), nothing under ₹1,000 on a line. `budget_for` returns it as `over_budget`.
+- **WhatsApp:** queued with the other reminders, in the evening after the project's cut-off, to owner / admin / PM on the
+  project. Once per crossing: `payload.crossed` keeps what each person was told and at which level; again only when it
+  gets worse or after 30 days. A `skipped` (never delivered) alert counts as not told. Held 3 days for the 24-hour
+  window; no Meta template.
+- **Dashboard:** "Labour over budget" on Cost control › Overview (`over_lines` on `GET /cost/portfolio`); Home already
+  lists projects heading over.
+
 ### 4g. As built: committed, forecast, portfolio, Cost control home (CC-18, CC-19, CC-22, 8 Nov 2026)
 
 - **Committed** (`forecast.py`): materials = open purchase orders' quantity not delivered × the order rate (lines

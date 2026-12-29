@@ -436,6 +436,73 @@ async def test_no_card_when_the_company_has_cost_control_off(client, ctx, test_e
         assert await queue_cost_cards(conn, ctx["org"], dt.date.today(), dt.datetime.now(tz=dt.UTC)) == 0
 
 
+# -- CC-23: over-budget alerts --------------------------------------------------------------------------------------
+
+
+async def test_a_crossed_budget_is_told_once_again_when_undelivered_or_worse_and_never_to_the_site(client, ctx, test_engine):
+    import datetime as dt
+
+    from mesiri.domains.costing.alerts import RULE, queue_budget_alerts
+
+    h, p = _h(ctx["admin"]), ctx["project"]
+    section = (await client.post(f"/projects/{p}/boq/sections", json={"name": "Finishes"}, headers=h)).json()
+    line = (await client.post(f"/projects/{p}/boq/sections/{section['id']}/lines", headers=h, json={
+        "work": "Plastering", "unit": "sqft", "planned_quantity": "1000", "labour_rate": "100"})).json()
+    # Half the work (earned 50,000 of 1,00,000) for 60,000 of masons: heading 20% over.
+    await _work(test_engine, ctx, line["id"], "sqft", "500", 1)
+
+    async def labour(men: int, days_ago: int) -> None:
+        await _attendance(test_engine, ctx, [("mason", men, "1000", None)], days_ago=days_ago)
+        day = str((await _run(test_engine, "SELECT current_date - CAST(:d AS integer)", d=days_ago)).scalar())
+        r = await client.put(f"/cost/projects/{p}/labour", headers=h, json={
+            "site_id": str(ctx["site"]), "date": day, "trade": "mason", "lines": [{"line_id": line["id"], "man_days": str(men)}]})
+        assert r.status_code < 300, r.text
+
+    await labour(60, 1)
+    engineer_id, _ = await _user(test_engine, ctx["org"], "SITE_ENGINEER")
+    for user in (ctx["admin_id"], engineer_id):
+        await _run(test_engine, "UPDATE users SET whatsapp_number = :n WHERE id = :u",
+                   n=f"+91{uuid.uuid4().int % 10**10:010d}", u=user)
+    now, today = dt.datetime.now(tz=dt.UTC), dt.date.today()
+
+    async def queue(day: dt.date) -> int:
+        async with test_engine.begin() as conn:
+            return await queue_budget_alerts(conn, ctx["org"], day, now)
+
+    async def alerts() -> list:
+        return (await _run(test_engine, "SELECT id, recipient_user_id, payload FROM notifications WHERE organization_id = :o "
+                           "AND rule_key = :r ORDER BY occurred_on", o=ctx["org"], r=RULE)).mappings().all()
+
+    # Before the cut-off nothing; after it, one alert, to the admin only (the site does not see rates, D-CC4).
+    await _run(test_engine, "UPDATE projects SET reporting_cutoff_time = '00:00' WHERE id = :p", p=p)
+    assert await queue(today) == 1 and await queue(today) == 0
+    [first] = await alerts()
+    assert first["recipient_user_id"] == ctx["admin_id"]
+    assert first["payload"]["crossed"] == {"project": 2, f"line:{line['id']}": 2}
+    assert "The project is heading ₹20,000 over (20%)" in first["payload"]["message"]
+    # The next evening: already told. Never delivered: raised again. A month on and still over: said again.
+    tomorrow = today + dt.timedelta(days=1)
+    assert await queue(tomorrow) == 0
+    await _run(test_engine, "UPDATE notifications SET status = 'skipped' WHERE id = :i", i=first["id"])
+    assert await queue(tomorrow) == 1
+    assert await queue(today + dt.timedelta(days=30)) == 0
+    # Worse (the money is spent): said again at once, not after a month.
+    await labour(45, 2)
+    assert await queue(today + dt.timedelta(days=2)) == 1
+    last = (await alerts())[-1]["payload"]
+    assert last["crossed"] == {"project": 3, f"line:{line['id']}": 3}
+    assert "Plastering: ₹1,05,000 of labour, budget ₹1,00,000, 50% of the work done." in last["message"]
+    assert await queue(today + dt.timedelta(days=33)) == 1
+
+    # The Overview shows the same line.
+    row = next(r for r in (await client.get("/cost/portfolio", headers=h)).json()["projects"] if r["project_id"] == str(p))
+    assert [(x["work"], x["level"], x["spent"]) for x in row["over_lines"]] == [("Plastering", 3, "105000.00")]
+    # Cost control off: silent.
+    await _run(test_engine, "INSERT INTO organization_settings (id, organization_id, key, value) VALUES (gen_random_uuid(), :o, "
+               "'enabled_modules', CAST('[\"dpr\", \"finance\"]' AS jsonb))", o=ctx["org"])
+    assert await queue(today + dt.timedelta(days=90)) == 0
+
+
 # -- CC-18 / CC-19: committed, forecast, portfolio ------------------------------------------------------------------
 
 

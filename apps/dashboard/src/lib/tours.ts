@@ -964,6 +964,7 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'cost.empty', title: 'Start with a BOQ', text: 'Cost control sets the money spent against the BOQ. Add one first.', mood: 'think' },
       { target: 'cost.stats', title: 'At a glance', text: 'The budget, what the work done earned at BOQ rates, what was spent, what is ordered but not yet in, and how many projects are heading over.', mood: 'look' },
       { target: 'cost.health', title: 'Green, amber, red', text: 'Every project by where it will finish. Tap a colour to see only those.', mood: 'look' },
+      { target: 'cost.over', title: 'Labour over budget', text: 'Work whose labour is past its budget, or heading there. WhatsApp tells you too, once.', mood: 'think' },
       { target: 'cost.projects', title: 'Worst first', text: 'Blue is work done, green or red is money spent. Tap a project for its BOQ lines.' },
       { target: 'cost.pages', title: 'Look closer', text: 'Green / red by day, budget against actual, materials against the BOQ, and where the money went.' },
       { target: 'app.whatsapp', title: 'Ask on WhatsApp', text: '"How is Green Villa doing on cost?"', mood: 'happy' },

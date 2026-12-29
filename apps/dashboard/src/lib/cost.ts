@@ -270,6 +270,19 @@ export interface PortfolioRow {
   week: { colour: VarianceColour; difference: string | null; red_lines: number }
   work_not_on_a_line: number
   labour_not_on_a_line: string
+  /** CC-23: BOQ lines whose labour is past its budget (level 3) or heading well past it, worst first. */
+  over_lines: OverLine[]
+}
+
+export interface OverLine {
+  key: string
+  level: number
+  work: string
+  budget: string
+  spent: string
+  forecast: string | null
+  over: string
+  percent_done: string | null
 }
 
 export async function fetchPortfolio(): Promise<{ date: string; projects: PortfolioRow[] }> {

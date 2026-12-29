@@ -12,6 +12,7 @@ import { Pager } from '@/components/page/pager'
 import { NumbersTable, ShowSwitch, type NumberColumn } from '@/components/page/numbers-view'
 import { sortByColumn, useColumnSort, useShowMode } from '@/lib/numbers-view'
 import { DprHeader, DprSection, PageError } from '@/components/dpr-page'
+import { OverLines } from '@/components/cost/over-lines'
 import { FilterPill, type FilterOption } from '@/components/requests/parts'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -265,6 +266,8 @@ export default function CostHomePage() {
               )}
             </div>
           )}
+
+          <OverLines projects={rows} />
 
           <DprSection icon={TrafficCone} title="Projects" meta={any ? `${listed.length} of ${rows.length}` : rows.length}>
             {rows.length > 1 && (

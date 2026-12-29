@@ -199,6 +199,11 @@ async def queue_reminders(conn: AsyncConnection, organization_id: uuid.UUID, *, 
 
     async with conn.begin_nested():
         queued += await queue_cost_cards(conn, organization_id, today, now)
+    # CC-23: a project or a BOQ line's labour that crossed its budget, once per crossing, to the same people.
+    from mesiri.domains.costing.alerts import queue_budget_alerts
+
+    async with conn.begin_nested():
+        queued += await queue_budget_alerts(conn, organization_id, today, now)
     return queued
 
 
