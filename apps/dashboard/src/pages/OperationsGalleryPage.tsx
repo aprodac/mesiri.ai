@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { AddSitePhotosButton } from '@/components/work-photos'
 import { cn } from '@/lib/utils'
 
 // Gallery (WEB-24): every photo the sites sent, newest day first, one block
@@ -142,6 +143,7 @@ export default function OperationsGalleryPage({ embedded = false }: { embedded?:
         <span className="ml-auto text-sm text-muted-foreground">
           {search ? `${shown.length} of ${items.length}` : plural(total, 'photo')}
         </span>
+        <AddSitePhotosButton projectId={projectId} siteId={siteId} />
       </div>
 
       {query.isError ? (
@@ -157,7 +159,7 @@ export default function OperationsGalleryPage({ embedded = false }: { embedded?:
           <Images className="size-6 text-muted-foreground" />
           <p className="text-sm font-medium">{search ? 'No photos match' : 'No photos yet'}</p>
           <p className="text-sm text-muted-foreground">
-            {search ? 'Try another word.' : 'Photos the sites send on WhatsApp show here.'}
+            {search ? 'Try another word.' : 'Send them on WhatsApp, or add them here.'}
           </p>
         </div>
       ) : (

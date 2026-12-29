@@ -13,7 +13,8 @@ export interface BillFile {
 }
 
 async function shrink(file: File, longEdge: number, quality: number): Promise<Blob> {
-  const bitmap = await createImageBitmap(file)
+  // An iPhone's HEIC is one a browser may not open: say so, not "The source image could not be decoded".
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error('This browser cannot open that photo. Use a JPG or PNG.') })
   const scale = Math.min(1, longEdge / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)

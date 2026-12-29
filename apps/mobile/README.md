@@ -45,7 +45,7 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 ## Work done, photos and problems (MOB-17, part of MOB-18, 29 Dec 2026)
 
 - **Work done** (`app/work.tsx`): which work (the names this site already uses are one tap), photos, how much, where (the project's floors and rooms), finished or still going on. It posts to `/progress/activities`, as the dashboard does; no AI reads it.
-- **Photos** always belong to a piece of work. Each is made small on the phone (under 700 KB) and sent on its own to `POST /progress/activities/{id}/photos/file` after the work is saved. With no signal the work and its photos wait in the outbox; when the work is saved its photos take its place there in one step, each with its own key, so none is lost or added twice.
+- **Photos** always belong to a piece of work. Each is made small on the phone (under 700 KB) and sent on its own to `POST /progress/activities/{id}/photos` (the route the dashboard uses, WEB-106) after the work is saved. With no signal the work and its photos wait in the outbox; when the work is saved its photos take its place there in one step, so none is lost; the server names a photo by its contents, so none is added twice.
 - **Problems** lists everything still open at the site, from any day, with Solved. Solved needs signal.
 - The parts every form shares (field, field mic, inputs) are in `src/components/fields.tsx`.
 

@@ -22,6 +22,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
+
 TOP = 20
 DUE_DAYS = 30
 RULE = "stock_count_due"
@@ -78,10 +80,12 @@ def due_message(project_name: str, sites: list[dict[str, Any]]) -> str | None:
             "\"count: cement 92 bags\" once a count is started.")
 
 
-async def last_counted(conn: AsyncConnection, organization_id: uuid.UUID) -> dict[str, datetime.datetime]:
+async def last_counted(conn: AsyncConnection, organization_id: uuid.UUID) -> dict[str, datetime.date]:
+    """Each site's last approved count, as the company's own date (a count approved at 1 am is that day's, not the
+    day before's, which is what the server's clock says)."""
     rows = (await conn.execute(text(
-        "SELECT site_id, MAX(approved_at) AS last FROM stock_counts WHERE organization_id = :org AND status = 'approved' "
-        "GROUP BY site_id"), {"org": organization_id})).all()
+        f"SELECT site_id, {local_date_sql('MAX(approved_at)', ':org')} AS last FROM stock_counts "
+        "WHERE organization_id = :org AND status = 'approved' GROUP BY site_id"), {"org": organization_id})).all()
     return {str(r.site_id): r.last for r in rows}
 
 
@@ -89,9 +93,10 @@ async def due_sites(conn: AsyncConnection, organization_id: uuid.UUID, today: da
     """Sites whose stock moved in the last ``DUE_DAYS`` days, with no count approved in them and none open."""
     since = today - datetime.timedelta(days=DUE_DAYS)
     rows = (await conn.execute(text(
-        """
+        f"""
         SELECT s.id, s.name, s.project_id, p.name AS project_name,
-               (SELECT MAX(c.approved_at) FROM stock_counts c WHERE c.site_id = s.id AND c.status = 'approved') AS last
+               (SELECT {local_date_sql('MAX(c.approved_at)', ':org')}
+                  FROM stock_counts c WHERE c.site_id = s.id AND c.status = 'approved') AS last
           FROM sites s JOIN projects p ON p.id = s.project_id
          WHERE s.organization_id = :org AND COALESCE(p.status, '') <> 'archived'
            AND COALESCE(p.stage, '') NOT IN ('tender', 'closed')

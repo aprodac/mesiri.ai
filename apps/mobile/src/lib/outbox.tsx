@@ -44,6 +44,8 @@ export interface OutboxItem {
   removeId?: string | null
   /** MOB-17: photos of the work this record saves: sent one by one once it has an id (kept on the phone till then). */
   photoUris?: string[]
+  /** The name the photo has in the body: `file` for a photo of the work, else `photo`. */
+  photoAs?: 'file'
   answer?: AssistantResponse
 }
 
@@ -76,14 +78,16 @@ async function keepFile(uri: string, id: string, ext = 'm4a'): Promise<string> {
   return to
 }
 
-/** The photos of a saved work, each its own send (its own key), so a weak signal repeats only what is missing. */
+/** The photos of a saved work, each its own send, so a weak signal repeats only what is missing;
+ *  the server names a photo by its contents, so the same one is never added twice. */
 function photoItems(item: OutboxItem, workId: string): OutboxItem[] {
   return (item.photoUris ?? []).map((fileUri, i) => ({
     ...item,
     id: `${item.id}-photo-${i + 1}`,
     method: 'POST',
-    path: `/progress/activities/${workId}/photos/file`,
+    path: `/progress/activities/${workId}/photos`,
     body: {},
+    photoAs: 'file',
     title: `📷 ${i + 1}/${item.photoUris?.length} · ${item.title}`,
     fileUri,
     photoUris: undefined,
@@ -177,7 +181,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         } else if (item.kind === 'text') {
           answer = await sendText(item.text as string, item.id)
         } else {
-          const photo = item.fileUri ? { photo: { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } } : {}
+          const photo = item.fileUri ? { [item.photoAs ?? 'photo']: { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } } : {}
           const saved = await saveRecord(item.method as string, item.path as string, { ...item.body, ...photo }, item.id)
           if (item.photoUris?.length) {
             // The work is saved: its photos take its place in the list in one step, so closing the app here loses none.

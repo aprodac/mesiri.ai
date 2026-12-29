@@ -265,7 +265,7 @@ export const fetchUnits = () => get<{ items: Unit[] }>('/materials/units-of-meas
  * same entry) answer with the first instead of recording it again. */
 export const saveRecord = (method: string, path: string, body: Record<string, unknown>, key: string) =>
   // A photo on a weak signal takes longer than words: cut off at 20 s it would start again for ever.
-  request<unknown>(method, path, { json: body, headers: { 'Idempotency-Key': key }, timeoutMs: body.photo ? 120_000 : undefined })
+  request<unknown>(method, path, { json: body, headers: { 'Idempotency-Key': key }, timeoutMs: body.photo || body.file ? 120_000 : undefined })
 
 // ── Work done, its photos, and problems (MOB-17, MOB-18) ────────────────────
 
