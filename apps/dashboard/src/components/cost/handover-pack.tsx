@@ -13,7 +13,7 @@ import { apiErrorMessage } from '@/lib/logo-upload'
 import { cn } from '@/lib/utils'
 
 // DOC-07: what the client gets at handover, as one ZIP: the current drawings, approvals, test reports and warranties in
-// Documents, and the quality record. An empty folder is shown, so it is filled before the download.
+// Documents, site photos by room, and the quality record. An empty folder is shown, so it is filled before the download.
 
 const NAMES = { drawing: 'Drawings', approval: 'Approvals', test_report: 'Test reports', handover: 'Warranties and handover' } as const
 
@@ -58,6 +58,14 @@ export function HandoverPackCard({ projectId, projectName, date }: { projectId: 
               )}
             </li>
           ))}
+          <li className={row}>
+            <span className="inline-flex items-center gap-1">
+              Site photos <Hint title="Site photos" text="Photos on work from approved site reports, in a folder for each room. The newest 20 of a room go in." />
+            </span>
+            <span className={cn('text-right tabular-nums', !d.photos && 'text-muted-foreground')}>
+              {d.photos ? `${d.photos} ${d.photos === 1 ? 'photo' : 'photos'}, ${d.rooms} ${d.rooms === 1 ? 'room' : 'rooms'}${d.more_photos ? `, ${d.more_photos} left out` : ''}` : 'None yet'}
+            </span>
+          </li>
           <li className={row}>
             <span className="inline-flex items-center gap-1">
               Quality record <Hint title="Quality record" text="Every check and cube test as recorded, also a result under the grade or a check nobody has passed." />

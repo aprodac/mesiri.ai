@@ -395,7 +395,7 @@ async def _pack(conn: AsyncConnection, auth: AuthorizationContext, project_id: u
 async def handover_pack(project_id: uuid.UUID, auth: AuthorizationContext = Depends(get_auth_context),
                         conn: AsyncConnection = Depends(get_db_conn)):
     """DOC-07: what the client's handover pack holds now: current files per folder, their size, and how the quality
-    record stands. Restricted documents, contracts, BOQs and work orders are never in it."""
+    record stands, and the site photos by room (from approved site reports). Restricted documents, contracts, BOQs and work orders are never in it."""
     from mesiri.domains.documents import handover
 
     _, found = await _pack(conn, auth, project_id)

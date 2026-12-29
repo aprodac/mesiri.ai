@@ -48,6 +48,10 @@ export interface HandoverPack {
   files: number
   size_bytes: number
   too_big: boolean
+  /** From approved site reports only, at most 20 a room; `more_photos` are left out. */
+  photos: number
+  rooms: number
+  more_photos: number
   checks: number
   checks_passed: number
   cubes: number

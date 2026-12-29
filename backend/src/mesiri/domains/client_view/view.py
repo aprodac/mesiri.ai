@@ -64,13 +64,20 @@ async def approved_photos(conn: AsyncConnection, org: uuid.UUID, project_id: uui
                           limit: int = PHOTO_LIMIT) -> list[dict[str, Any]]:
     """Photos of site work from days whose site report was confirmed (approved or sent), newest first: the one rule
     for "a photo that may leave the company". The client view reads it, and so does the period report (PRC-19,
-    D-R6), with a date range. Rows carry the stored key; signing a link is the caller's."""
+    D-R6), with a date range, and the handover pack (DOC-07), by place. Rows carry the stored key; signing a link is
+    the caller's."""
     day = local_date_sql("pa.created_at", ":org")
     between = (f" AND {day} >= :f" if date_from else "") + (f" AND {day} <= :t" if date_to else "")
     rows = (await conn.execute(text(f"""
-        SELECT pa.media_object_key, pa.caption, a.work_type, a.site_id, {day} AS day
+        SELECT pa.media_object_key, pa.caption, a.work_type, a.site_id, {day} AS day,
+               s.name AS site_name,
+               -- the place's names from the floor down (its path is ids); empty when the work has no place
+               ARRAY(SELECT x.name FROM unnest(string_to_array(n.path, '/')) WITH ORDINALITY AS step(id, i)
+                       JOIN location_nodes x ON x.id::text = step.id ORDER BY step.i) AS place
           FROM progress_attachments pa
           JOIN activities a ON a.id = pa.parent_id
+          LEFT JOIN sites s ON s.id = a.site_id
+          LEFT JOIN location_nodes n ON n.id = a.location_id
          WHERE pa.parent_type = 'ACTIVITY'
            AND a.organization_id = :org AND a.project_id = :p AND a.deleted_at IS NULL
            AND (pa.mime_type ILIKE 'image/%'
