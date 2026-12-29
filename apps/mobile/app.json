@@ -21,7 +21,11 @@
         "android.permission.VIBRATE",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-front.png",
+        "backgroundColor": "#1a1d21"
+      }
     },
     "web": {},
     "plugins": [
@@ -53,6 +57,7 @@
         }
       ]
     ],
-    "backgroundColor": "#f6f3ed"
+    "backgroundColor": "#f6f3ed",
+    "icon": "./assets/icon.png"
   }
 }

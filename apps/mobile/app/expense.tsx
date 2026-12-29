@@ -21,7 +21,7 @@ export default function ExpensePage() {
   const outbox = useOutbox()
   const { me } = useSession()
   const { current } = useSite()
-  const categories = useQuery(expenseCategoriesQuery)
+  const categories = useQuery({ ...expenseCategoriesQuery, enabled: !!me })
   const [amount, setAmount] = React.useState('')
   const [what, setWhat] = React.useState('')
   const [shop, setShop] = React.useState('')

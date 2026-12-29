@@ -100,3 +100,12 @@ uses a newer React, and a mismatch renders nothing.
 ## Looks (MOB-22)
 
 Normal, Sunlight and Dark are three sets of the same colours in `src/theme.ts`. Use `solid`, `hero` or `alarm` for a fill under white words and `onBrand` for words on yellow; `ink` and `blueprint` are for words and lines and turn light in Dark.
+
+## Android build (MOB-11, not run yet)
+
+Needs an Expo account (and the Play Store account only for the second):
+
+```bash
+npx eas-cli build --profile preview --platform android      # an APK to install on a phone
+npx eas-cli build --profile production --platform android   # the store's bundle
+```
