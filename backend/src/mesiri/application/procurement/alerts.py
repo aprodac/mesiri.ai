@@ -204,6 +204,11 @@ async def queue_reminders(conn: AsyncConnection, organization_id: uuid.UUID, *, 
 
     async with conn.begin_nested():
         queued += await queue_budget_alerts(conn, organization_id, today, now)
+    # QC-01: a 7 or 28 day cube test fell due and has no result.
+    from mesiri.domains.quality.reminders import queue_cube_reminders
+
+    async with conn.begin_nested():
+        queued += await queue_cube_reminders(conn, organization_id, today)
     return queued
 
 

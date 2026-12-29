@@ -144,6 +144,27 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   '/tasks?view=overdue': { parts: [{ name: 'Days late', means: 'How long past its day', tone: 'bad' }] },
   '/tasks?view=done': { parts: [{ name: 'Done', means: 'Finished tasks, newest first', tone: 'good' }] },
 
+  '/site/quality': {
+    parts: [
+      { name: 'Not OK', means: 'Put it right, then answer it again', tone: 'bad' },
+      { name: 'Ready to pass', means: 'Every point answered; someone passes it by name', tone: 'attention' },
+      { name: 'Passed', means: 'Locked: the work can go on', tone: 'good' },
+      { name: 'Low at 7 days', means: 'Under 65% of the grade: an early warning only', tone: 'attention', find: 'quality.views' },
+      { name: 'Below grade', means: 'Under the grade at 28 days: ask your engineer', tone: 'bad', find: 'quality.views' },
+    ],
+    steps: ['Start a check before the work is covered.', 'Answer each point; add a photo where it matters.', 'Pass it.'],
+    tip: 'A cube result here is a guide for one set. Your engineer accepts the concrete by IS 456, over several sets.',
+  },
+  '/site/snags': {
+    parts: [
+      { name: 'To fix', means: 'Still open, room by room' },
+      { name: 'Late', means: 'Past its day, not fixed', tone: 'bad' },
+      { name: 'Fixed', means: 'Closed, best with a photo', tone: 'good' },
+    ],
+    steps: ['Walk the room and add each defect with a photo.', 'Give it to someone with a day.', 'Close it with a photo when fixed.'],
+    tip: 'A snag is also in the Tasks list of the person it is for.',
+  },
+
   // ── Plan ─────────────────────────────────────────────────────────────────────────────────────────────────────
   '/planning/setup': {
     steps: ['Set the stage and contract dates.', 'Upload the estimate Excel: it becomes the BOQ.', 'Make the schedule.', 'Add the site team and suppliers.'],

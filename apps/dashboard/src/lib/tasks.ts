@@ -6,9 +6,14 @@ import type { BillFile } from './bill-upload'
 
 export type TaskStatus = 'open' | 'doing' | 'blocked' | 'done' | 'cancelled'
 export type TaskPriority = 'normal' | 'high' | 'urgent'
+/** QC-01: a snag is a task of a kind: a defect to fix before handover, with its own list (/site/snags). */
+export type TaskKind = 'task' | 'snag'
 
 export interface Task {
   id: string
+  kind: TaskKind
+  /** The quality check that found this snag. */
+  quality_check_id: string | null
   ref: string
   number: number
   project_id: string
@@ -100,6 +105,7 @@ export async function fetchTasks(params: {
   assignee?: string | null
   status?: string
   due?: 'overdue' | 'today' | 'week' | null
+  kind?: TaskKind
 }): Promise<{ items: Task[]; today: string }> {
   const { data } = await api.get<{ items: Task[]; today: string }>('/tasks', {
     params: {
@@ -108,6 +114,7 @@ export async function fetchTasks(params: {
       assignee: params.assignee || undefined,
       status: params.status || undefined,
       due: params.due || undefined,
+      kind: params.kind,
     },
   })
   return data
@@ -125,6 +132,9 @@ export async function fetchTaskOptions(projectId: string): Promise<TaskOptions> 
 
 export interface NewTask {
   project_id: string
+  kind?: TaskKind
+  quality_check_id?: string | null
+  file?: BillFile | null
   title: string
   notes?: string | null
   site_id?: string | null
@@ -141,7 +151,7 @@ export interface NewTask {
 }
 
 /** What a "Make a task" button already knows (an issue, a schedule activity): filled into the new task. */
-export type TaskPrefill = Partial<Pick<NewTask, 'project_id' | 'title' | 'notes' | 'site_id' | 'work_package_id' | 'site_issue_id'>> & {
+export type TaskPrefill = Partial<Pick<NewTask, 'project_id' | 'title' | 'notes' | 'site_id' | 'work_package_id' | 'site_issue_id' | 'place_id' | 'quality_check_id'>> & {
   /** Shown above the form: what the task is made from ("From the issue: No shuttering plates"). */
   from?: string
 }
@@ -206,8 +216,8 @@ export function dueWords(task: Pick<Task, 'due_date' | 'overdue' | 'days_late' |
 }
 
 /** What happened, in a line, for the history. */
-export function eventWords(e: TaskEvent): string {
-  if (e.kind === 'created') return 'gave the task'
+export function eventWords(e: TaskEvent, kind: TaskKind = 'task'): string {
+  if (e.kind === 'created') return (kind === 'snag' ? 'found it' : 'gave the task') + (e.photo_url ? ', with a photo' : '')
   if (e.kind === 'comment') return e.photo_url && !e.text ? (e.photo_is_pdf ? 'added a PDF' : 'sent a photo') : 'commented'
   if (e.kind === 'status' && e.to_status) {
     if (e.to_status === 'open') return e.from_status === 'done' || e.from_status === 'cancelled' ? 'reopened it' : 'moved it back to open'

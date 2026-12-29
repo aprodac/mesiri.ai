@@ -375,6 +375,32 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'tasks.add', title: 'Give a task', text: 'What to do, for whom, at which site, by when.', mood: 'happy' },
     ],
   },
+  '/site/quality': {
+    key: '/tour/quality',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['quality.list', 'quality.empty'],
+    steps: [
+      { target: 'quality.views', title: 'Two parts', text: 'Checks: what to look at before the work is covered. Cube tests: how strong the concrete came out.' },
+      { target: 'quality.add', title: 'Start one', text: 'Pick a ready checklist and the room, or write your own points.', mood: 'happy' },
+      { target: 'quality.list', title: 'Where each stands', text: 'What is left, what is not OK, and who passed it.', mood: 'look' },
+      { target: 'quality.empty', title: 'Nothing here', text: 'Start with the next slab: seven points, two minutes.', mood: 'think' },
+      { target: 'quality.detail', title: 'Point by point', text: 'OK, not OK or does not apply. Each answer is saved as you tap. When all are fine, pass it.', mood: 'think' },
+    ],
+  },
+  '/site/snags': {
+    key: '/tour/snags',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['tasks.list', 'tasks.empty'],
+    steps: [
+      { target: 'tasks.views', title: 'Four views', text: 'To fix, given to you, late, and fixed.' },
+      { target: 'tasks.filters', title: 'One room at a time', text: 'Pick a room, or a person, or search.' },
+      { target: 'tasks.list', title: 'Room by room', text: 'Each defect with who fixes it and by when.', mood: 'look' },
+      { target: 'tasks.empty', title: 'Nothing to fix', text: 'Walk the rooms before handover and add what you find.', mood: 'think' },
+      { target: 'tasks.add', title: 'Add a snag', text: 'What is wrong, a photo, the room, and who fixes it.', mood: 'happy' },
+    ],
+  },
   '/materials/counts': {
     key: '/tour/stock-count',
     version: 2,

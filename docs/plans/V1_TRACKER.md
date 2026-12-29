@@ -1072,7 +1072,8 @@ Why: 33% of v3 material save calls refused (31 Oct - 7 Nov); TMT and M-sand aske
 | TSK-06 | **Sidebar counts and Today card** (my open, overdue) | S | Should | TSK-02 | done | Claude (b971de29) | |
 | TSK-07 | **Walkthrough for the team:** what to tell site (web only now; the WhatsApp sentences come with TSK-04) | S | Should | TSK-02..05 | done | Claude (0b08466e) | |
 | TSK-08 | Subtasks and recurring tasks | M | Later | TSK-01 | todo | — | |
-| TSK-09 | Checklist templates on a task (base for Quality, module 16) | M | Later | TSK-01 | todo | — | |
+| TSK-09 | Checklist templates on a task (base for Quality, module 16) | M | Later | TSK-01 | todo | — | Ready checklists came with QC-01; left here: a company's own saved lists |
+| QC-01 | **Quality checks, cube tests and snag list** (module 16) | L | Should | TSK-01 | done | Claude (session 29 Dec) | **Done 29 Dec (Ilan: "Build quality checks").** `/site/quality`: nine ready checklists or own points, OK / Not OK / N/A with note and photo, passed by name and locked; concrete cubes with 7 and 28 day results and lab reports. `/site/snags`: tasks of the kind "snag", room by room. One WhatsApp reminder when a cube test falls due. Migration 0572 (additive); under the `tasks` module switch; web only. Design and limits: [quality-plan.md](quality-plan.md) |
 
 ## CV — Client view: the client sees their project from a link ([plan](client-view-plan.md), 9 Nov 2026)
 

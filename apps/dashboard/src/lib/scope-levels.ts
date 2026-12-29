@@ -19,6 +19,8 @@ const LEVELS: [string, ScopeLevel][] = [
   ['/site-log', 'site'],
   ['/analytics', 'site'],
   ['/tasks', 'site'],
+  ['/site/quality', 'site'],
+  ['/site/snags', 'site'],
   ['/site/approvals', 'company'],
   // Site
   ['/labour', 'site'],

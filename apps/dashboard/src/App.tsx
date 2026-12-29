@@ -64,6 +64,7 @@ import CostCentresPage from '@/pages/CostCentresPage'
 import PlannedPage from '@/pages/PlannedPage'
 import PeriodReportPage from '@/pages/PeriodReportPage'
 import TasksPage from '@/pages/TasksPage'
+import QualityPage from '@/pages/QualityPage'
 import SettingsPage from '@/pages/SettingsPage'
 import WagesPage from '@/pages/WagesPage'
 import AdvancesPage from '@/pages/AdvancesPage'
@@ -253,6 +254,8 @@ export default function App() {
           <Route path="cost/centres" element={cst(<CostCentresPage />)} />
           {/* TSK-02: the Tasks module (views by ?view=). The planned page it replaced moves here. */}
           <Route path="tasks" element={tsk(<TasksPage />)} />
+          <Route path="site/snags" element={tsk(<TasksPage key="snags" kind="snag" />)} />
+          <Route path="site/quality" element={tsk(<QualityPage />)} />
           <Route path="planning/tasks" element={<Moved to="/tasks" />} />
           {/* WEB-72: planned module pages (lib/module-map.ts). Only shown while "Show planned
               modules" is on; otherwise PlannedPage sends the address to Today. */}

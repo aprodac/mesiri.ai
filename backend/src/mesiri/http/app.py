@@ -319,6 +319,13 @@ def create_app(lifecycle: AppLifecycle | None = None) -> FastAPI:
         _log.exception("tasks router not loaded: %s", exc)
 
     try:
+        from mesiri.domains.quality.router import router as quality_router
+
+        app.include_router(quality_router)
+    except Exception as exc:  # noqa: BLE001
+        _log.exception("quality router not loaded: %s", exc)
+
+    try:
         from mesiri.domains.workforce.pay_router import router as labour_pay_router
 
         app.include_router(labour_pay_router)

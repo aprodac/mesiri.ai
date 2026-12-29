@@ -172,7 +172,7 @@ async def ra_bills(conn: AsyncConnection, auth: AuthorizationContext, today: dat
 async def tasks(conn: AsyncConnection, auth: AuthorizationContext, today: datetime.date) -> list[dict]:
     from mesiri.domains.tasks.router import list_tasks
 
-    listed = await list_tasks(project_id=None, site_id=None, assignee="me", status="live", due="today", q=None,
+    listed = await list_tasks(project_id=None, site_id=None, assignee="me", status="live", due="today", kind=None, q=None,
                               limit=100, auth=auth, conn=conn)
     out = []
     for t in listed["items"]:

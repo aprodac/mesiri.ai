@@ -6,13 +6,13 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { EmptyState, PageError, PageHeader } from '@/components/page/page-kit'
 import { Avatar, FilterPill, ProjectDot, WhatsAppMark, type FilterOption } from '@/components/requests/parts'
 import { NewTaskDialog } from '@/components/tasks/new-task-dialog'
-import { LineProgress, StatusChip, TaskDetail } from '@/components/tasks/task-detail'
+import { LineProgress, SnagChip, StatusChip, TaskDetail } from '@/components/tasks/task-detail'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useAuth } from '@/lib/AuthContext'
 import { usePageTitle } from '@/lib/page-title'
 import { swatch } from '@/lib/requests'
 import { useScope } from '@/lib/ScopeContext'
-import { CREATE_ROLES, dueWords, fetchTasks, PRIORITY_LABEL, type Task } from '@/lib/tasks'
+import { CREATE_ROLES, dueWords, fetchTasks, PRIORITY_LABEL, type Task, type TaskKind } from '@/lib/tasks'
 import { useReadOnly } from '@/lib/trial'
 import { useUrlState } from '@/lib/url-state'
 import { cn } from '@/lib/utils'
@@ -33,6 +33,14 @@ const VIEWS: { value: View; label: string }[] = [
   { value: 'done', label: 'Done' },
 ]
 
+// QC-01: the snag list is this page for tasks of the kind "snag", room by room (/site/snags).
+const SNAG_VIEWS: typeof VIEWS = [
+  { value: 'all', label: 'To fix' },
+  { value: 'mine', label: 'Given to me' },
+  { value: 'overdue', label: 'Late' },
+  { value: 'done', label: 'Fixed' },
+]
+
 const QUERY: Record<View, { assignee?: string; status?: string; due?: 'overdue' }> = {
   mine: { assignee: 'me' },
   all: {},
@@ -40,7 +48,9 @@ const QUERY: Record<View, { assignee?: string; status?: string; due?: 'overdue' 
   done: { status: 'done' },
 }
 
-export default function TasksPage() {
+export default function TasksPage({ kind }: { kind?: TaskKind }) {
+  const snags = kind === 'snag'
+  const views = snags ? SNAG_VIEWS : VIEWS
   const { scope } = useScope()
   const { me } = useAuth()
   const readOnly = useReadOnly()
@@ -48,23 +58,29 @@ export default function TasksPage() {
   const projectId = scope.mode === 'project' || scope.mode === 'site' ? scope.projectId : null
   const siteId = scope.mode === 'site' ? scope.siteId : null
 
-  const [view, setView] = useUrlState<View>('view', 'mine')
+  const [view, setView] = useUrlState<View>('view', snags ? 'all' : 'mine')
   const [site, setSite] = useUrlState<string>('at', '')
   const [person, setPerson] = useUrlState<string>('who', '')
+  const [place, setPlace] = useUrlState<string>('place', '')
   const [selected, setSelected] = useUrlState<string>('id', '')
   const [search, setSearch] = React.useState('')
   const [creating, setCreating] = React.useState(false)
-  usePageTitle(VIEWS.find((v) => v.value === view)?.label ?? 'Tasks')
+  usePageTitle(snags ? 'Snag list' : VIEWS.find((v) => v.value === view)?.label ?? 'Tasks')
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['tasks', 'list', view, projectId, siteId],
-    queryFn: () => fetchTasks({ project_id: projectId, site_id: siteId, ...QUERY[view] }),
+    queryKey: ['tasks', 'list', kind ?? 'any', view, projectId, siteId],
+    queryFn: () => fetchTasks({ project_id: projectId, site_id: siteId, kind, ...QUERY[view] }),
     refetchInterval: 60_000,
   })
   const all = React.useMemo(() => data?.items ?? [], [data])
   const today = data?.today ?? appNow().toISOString().slice(0, 10)
 
-  const list = React.useMemo(() => all.filter((t) => {
+  // Two projects can both have a "Bedroom 1": the project's name goes first when more than one is shown.
+  const manyProjects = React.useMemo(() => new Set(all.map((t) => t.project_id)).size > 1, [all])
+  const heading = React.useCallback((t: Task) => (manyProjects ? `${t.project_name} › ${roomOf(t)}` : roomOf(t)), [manyProjects])
+  const list = React.useMemo(() => {
+    const fits = all.filter((t) => {
+    if (place && (t.place_id ?? NO_PLACE) !== place) return false
     if (site && t.site_id !== site) return false
     if (person && (t.assignee_user_id ?? t.assignee_vendor_id ?? '') !== person) return false
     if (search) {
@@ -72,7 +88,10 @@ export default function TasksPage() {
       if (!`${t.ref} ${t.title} ${t.assigned_to ?? ''}`.toLowerCase().includes(q)) return false
     }
     return true
-  }), [all, site, person, search])
+    })
+    // Room by room; the API's own order (late first) inside each room.
+    return snags ? [...fits].sort((a, b) => heading(a).localeCompare(heading(b), 'en', { numeric: true })) : fits
+  }, [all, site, person, place, search, snags, heading])
   // UX-37: numbered pages, kept in the address.
   const pagedList = usePagedUrl(list)
 
@@ -85,8 +104,11 @@ export default function TasksPage() {
       const id = (t.assignee_user_id ?? t.assignee_vendor_id)!
       return { value: id, label: t.assigned_to ?? 'Someone', avatar: { id, name: t.assigned_to ?? '?' }, count: all.filter((x) => (x.assignee_user_id ?? x.assignee_vendor_id) === id).length }
     })
-    return { sites, people }
-  }, [all])
+    const places: FilterOption[] = snags ? unique(all, (t) => t.place_id ?? NO_PLACE).map((t) => ({
+      value: t.place_id ?? NO_PLACE, label: t.place_id ? heading(t) : 'No room said', count: all.filter((x) => (x.place_id ?? NO_PLACE) === (t.place_id ?? NO_PLACE)).length,
+    })) : []
+    return { sites, people, places }
+  }, [all, snags, heading])
 
   const current = list.find((t) => t.id === selected) ?? (isMobile ? undefined : list[0])
   const canCreate = !!me && CREATE_ROLES.includes((me.role || '').toUpperCase()) && !readOnly
@@ -95,17 +117,17 @@ export default function TasksPage() {
   return (
     <div className="mx-auto flex w-full flex-col gap-4 pb-24 sm:px-2 md:pb-8">
       <PageHeader
-        title="Tasks"
+        title={snags ? 'Snag list' : 'Tasks'}
         actions={canCreate && (
           <Button className="hidden gap-2 font-semibold md:inline-flex" data-guide="tasks.add" onClick={() => setCreating(true)}>
-            <Plus className="size-4" strokeWidth={2.6} /> New task
+            <Plus className="size-4" strokeWidth={2.6} /> {snags ? 'New snag' : 'New task'}
           </Button>
         )}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="View" className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-muted p-1" data-guide="tasks.views">
-          {VIEWS.map((v) => {
+          {views.map((v) => {
             const on = view === v.value
             return (
               <button
@@ -124,10 +146,11 @@ export default function TasksPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2" data-guide="tasks.filters">
           {!siteId && options.sites.length > 1 && <FilterPill icon={MapPin} label="Site" allLabel="All sites" value={site} options={options.sites} onChange={setSite} />}
+          {snags && options.places.length > 1 && <FilterPill icon={MapPin} label="Room" allLabel="All rooms" value={place} options={options.places} onChange={setPlace} />}
           {view !== 'mine' && <FilterPill icon={User} label="For" allLabel="Anyone" value={person} options={options.people} onChange={setPerson} />}
           <label className="flex h-9 items-center gap-2 rounded-lg border bg-background px-2.5">
             <Search className="size-4 text-muted-foreground" />
-            <span className="sr-only">Search tasks</span>
+            <span className="sr-only">Search {snags ? 'snags' : 'tasks'}</span>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className="w-24 bg-transparent text-sm outline-none sm:w-32" />
           </label>
         </div>
@@ -139,24 +162,31 @@ export default function TasksPage() {
         </button>
       )}
 
-      {isError ? <PageError message="Tasks did not load." onRetry={() => refetch()} back={{ to: '/today', label: 'Back to Today' }} /> : (
+      {isError ? <PageError message={snags ? 'Snags did not load.' : 'Tasks did not load.'} onRetry={() => refetch()} back={{ to: '/today', label: 'Back to Today' }} /> : (
         <div className="flex flex-col items-start gap-5 lg:flex-row">
-          <>
+          <div className="w-full min-w-0 flex-1">
           <section aria-label="Tasks" className="w-full min-w-0 flex-1 overflow-hidden rounded-xl border empty:hidden" data-guide={isLoading ? undefined : list.length ? 'tasks.list' : 'tasks.empty'}>
             {isLoading && [0, 1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse border-b bg-muted/40" />)}
             {!isLoading && list.length === 0 && (
               <EmptyState
                 className="m-3 border-0"
                 icon={ListChecks}
-                title={all.length ? 'No tasks with these filters' : EMPTY[view].title}
+                title={all.length ? `No ${snags ? 'snags' : 'tasks'} with these filters` : snags ? SNAG_EMPTY[view] : EMPTY[view].title}
                 about={all.length ? 'Clear a filter to see more.' : EMPTY[view].about || undefined}
-                action={canCreate && !all.length && view !== 'done' ? <Button className="gap-2" onClick={() => setCreating(true)}><Plus className="size-4" /> New task</Button> : undefined}
+                action={canCreate && !all.length && view !== 'done' ? <Button className="gap-2" onClick={() => setCreating(true)}><Plus className="size-4" /> {snags ? 'New snag' : 'New task'}</Button> : undefined}
               />
             )}
-            {pagedList.shown.map((t) => <TaskRow key={t.id} task={t} today={today} selected={current?.id === t.id} onPick={() => setSelected(t.id)} />)}
+            {pagedList.shown.map((t, i) => (
+              <React.Fragment key={t.id}>
+                {snags && (i === 0 || heading(pagedList.shown[i - 1]) !== heading(t)) && (
+                  <h2 className="border-b bg-muted/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground sm:px-4">{heading(t)}</h2>
+                )}
+                <TaskRow task={t} today={today} selected={current?.id === t.id} onPick={() => setSelected(t.id)} chip={!snags} />
+              </React.Fragment>
+            ))}
           </section>
-            <Pager {...pagedList.pager} noun="tasks" className="mt-2" />
-          </>
+            <Pager {...pagedList.pager} noun={snags ? 'snags' : 'tasks'} className="mt-2" />
+          </div>
 
           {!isMobile && current && (
             <aside aria-label="Task detail" className="sticky top-4 w-full shrink-0 overflow-hidden rounded-xl border lg:w-[420px]" data-guide="tasks.detail">
@@ -177,12 +207,22 @@ export default function TasksPage() {
 
       {canCreate && (
         <Button className="fixed right-4 bottom-5 z-30 h-12 gap-2 rounded-full px-5 font-semibold shadow-lg md:hidden" data-guide="tasks.add" onClick={() => setCreating(true)}>
-          <Plus className="size-5" strokeWidth={2.6} /> Task
+          <Plus className="size-5" strokeWidth={2.6} /> {snags ? 'Snag' : 'Task'}
         </Button>
       )}
-      <NewTaskDialog open={creating} onOpenChange={setCreating} scope={scope} />
+      <NewTaskDialog open={creating} onOpenChange={setCreating} scope={scope} kind={kind} />
     </div>
   )
+}
+
+const NO_PLACE = 'none'
+
+function roomOf(t: Task): string {
+  return t.place_name ?? t.site_name ?? 'No room said'
+}
+
+const SNAG_EMPTY: Record<View, string> = {
+  all: 'Nothing to fix', mine: 'No snags given to you', overdue: 'Nothing late', done: 'Nothing fixed yet',
 }
 
 const EMPTY: Record<View, { title: string; about: string }> = {
@@ -192,7 +232,7 @@ const EMPTY: Record<View, { title: string; about: string }> = {
   done: { title: 'Nothing done yet', about: '' },
 }
 
-function TaskRow({ task: t, today, selected, onPick }: { task: Task; today: string; selected: boolean; onPick: () => void }) {
+function TaskRow({ task: t, today, selected, onPick, chip }: { task: Task; today: string; selected: boolean; onPick: () => void; chip: boolean }) {
   return (
     <button
       type="button"
@@ -212,6 +252,7 @@ function TaskRow({ task: t, today, selected, onPick }: { task: Task; today: stri
             <span className="inline-flex items-center gap-1.5"><ProjectDot id={t.project_id} />{t.site_name ?? t.project_name}</span>
             {t.place_name && <span className="inline-flex items-center gap-1"><MapPin className="size-3" />{t.place_name}</span>}
             {t.priority !== 'normal' && <span className="text-xs font-semibold text-destructive">{PRIORITY_LABEL[t.priority]}</span>}
+            {chip && t.kind === 'snag' && <SnagChip />}
             {t.source === 'whatsapp' && <WhatsAppMark />}
           </span>
           <StatusChip status={t.status} />
