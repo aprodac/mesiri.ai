@@ -7,6 +7,7 @@
                                                         block when not given; a drawing PDF's facts kept (DR-07)
   GET    /projects/{project_id}/documents/find?q=       the best current matches for "latest column drawing"
   GET    /projects/{project_id}/drawing-facts?q=        levels, floors, rooms and checks of the current drawings
+  GET    /projects/{project_id}/handover-pack           DOC-07: what the client's handover pack holds; /zip downloads it
   GET    /documents/{doc_id}                            one document, a short-lived link, its revisions
   GET    /documents/{doc_id}/file                       the file itself (download; WhatsApp sends it, DOC-05)
   PATCH  /documents/{doc_id}                            folder, number, title, revision, dates, links, restricted
@@ -376,6 +377,53 @@ async def get_document(doc_id: uuid.UUID, auth: AuthorizationContext = Depends(g
         out["facts"]["foundation"] = st.get("foundation")
         out["facts"]["live_plan"] = bool((st.get("plan") or {}).get("footings") or facts.get("plans"))
     return out
+
+
+async def _pack(conn: AsyncConnection, auth: AuthorizationContext, project_id: uuid.UUID) -> tuple[str, dict]:
+    from mesiri.application.dpr.project_day import company_today
+    from mesiri.domains.documents import handover
+
+    name = await _project(conn, auth, project_id)
+    if not may_view_expenses(auth.role):
+        raise HTTPException(status_code=403, detail="Only the owner, an admin, finance or a project manager can make "
+                                                    "the handover pack")
+    return name, await handover.contents(conn, auth.organization_id, project_id,
+                                         await company_today(conn, auth.organization_id))
+
+
+@router.get("/projects/{project_id}/handover-pack")
+async def handover_pack(project_id: uuid.UUID, auth: AuthorizationContext = Depends(get_auth_context),
+                        conn: AsyncConnection = Depends(get_db_conn)):
+    """DOC-07: what the client's handover pack holds now: current files per folder, their size, and how the quality
+    record stands. Restricted documents, contracts, BOQs and work orders are never in it."""
+    from mesiri.domains.documents import handover
+
+    _, found = await _pack(conn, auth, project_id)
+    return handover.outline(found)
+
+
+@router.get("/projects/{project_id}/handover-pack/zip")
+async def handover_pack_zip(project_id: uuid.UUID, auth: AuthorizationContext = Depends(get_auth_context),
+                            conn: AsyncConnection = Depends(get_db_conn),
+                            object_storage: ObjectStoragePort = Depends(get_object_storage)):
+    """The pack as a ZIP: the files in folders, named by number, title and revision, and the quality record (PDF)."""
+    from fastapi.responses import StreamingResponse
+    from starlette.background import BackgroundTask
+
+    from mesiri.application.organizations.branding_admin import branding_view
+    from mesiri.domains.documents import handover
+
+    name, found = await _pack(conn, auth, project_id)
+    if handover.outline(found)["too_big"]:
+        raise HTTPException(status_code=413, detail="The files are over 300 MB together. Download them from Documents.")
+    made = datetime.datetime.now(datetime.UTC).isoformat()
+    company = await branding_view(conn, object_storage, auth.organization_id) or {}
+    pack = await handover.build(name, found, object_storage, handover.quality_record(name, found, company, made))
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:40] or "project"
+    return StreamingResponse(iter(lambda: pack.read(1024 * 1024), b""), media_type="application/zip",
+                             background=BackgroundTask(pack.close), headers={
+                                 "Content-Disposition": f'attachment; filename="handover-{safe}-{made[:10]}.zip"',
+                                 "Cache-Control": "private, no-store"})
 
 
 @router.get("/documents/{doc_id}/file")

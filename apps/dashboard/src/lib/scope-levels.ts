@@ -77,6 +77,7 @@ const LEVELS: [string, ScopeLevel][] = [
   ['/cost/centres', 'site'],
   ['/cost/materials', 'project'],
   ['/cost/budget', 'project'],
+  ['/cost/closeout', 'project'],
   // Plan
   ['/boq', 'project'],
   ['/planning/setup', 'project'],
