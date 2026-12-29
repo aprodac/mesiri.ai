@@ -52,7 +52,9 @@ def _labour_summary(labour_lines: list[dict[str, Any]]) -> dict[str, Any]:
             trade_counts[trade] = trade_counts.get(trade, 0) + count
         wage = line.get("daily_wage")
         if wage is not None:
-            total_cost += Decimal(str(wage)) * count
+            # MOB-27: a half day is a person who came and half a wage, as on the attendance page and in wages.
+            cost = Decimal(str(wage)) * count
+            total_cost += cost / 2 if line.get("attendance_status") == "half_day" else cost
     return {
         "headcount": headcount,
         "named_count": named_count,

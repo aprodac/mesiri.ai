@@ -193,6 +193,13 @@ def test_someone_marked_absent_is_neither_a_worker_nor_a_cost_but_the_day_is_rep
     assert not has_saved_entries(_base_payload(labour_lines=[]))
 
 
+def test_a_half_day_is_a_worker_and_half_a_wage():
+    ravi = {"worker_name": "Ravi", "trade": "mason", "headcount": 1, "daily_wage": "900.00"}
+    helpers = {"trade": "helper", "headcount": 2, "daily_wage": "650.00", "attendance_status": "half_day"}
+    labour = _base_payload(labour_lines=[ravi, helpers])["labour"]
+    assert (labour["headcount"], labour["total_cost"]) == (3, "1550.00")
+
+
 def test_labour_line_with_no_wage_contributes_zero_cost_not_an_error():
     payload = _base_payload(
         labour_lines=[{"worker_name": "Ravi", "trade": "mason", "headcount": 1, "daily_wage": None}]

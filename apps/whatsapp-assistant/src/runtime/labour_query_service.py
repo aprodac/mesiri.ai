@@ -161,6 +161,7 @@ class LabourQueryService:
                 lines.c.trade,
                 lines.c.headcount,
                 lines.c.daily_wage,
+                lines.c.attendance_status,
                 reports.c.occurred_date,
             )
             .select_from(lines.join(reports, lines.c.report_id == reports.c.id))
@@ -209,7 +210,9 @@ def _summarize(rows: list[Any]) -> dict[str, Any]:
         wage = row["daily_wage"]
         if wage is not None:
             try:
-                total += Decimal(str(wage)) * count
+                # MOB-27: a half day is half a wage, as on the dashboard's attendance page.
+                cost = Decimal(str(wage)) * count
+                total += cost / 2 if row.get("attendance_status") == "half_day" else cost
             except (ArithmeticError, ValueError):
                 pass
 

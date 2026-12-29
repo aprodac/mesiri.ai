@@ -85,6 +85,12 @@ def test_cost_multiplies_the_wage_by_the_headcount():
     assert summary["total_cost"] == "7200"
 
 
+def test_a_half_day_is_a_worker_and_half_a_wage():
+    half = {**_row("Ravi", "mason", wage="900.00"), "attendance_status": "half_day"}
+    summary = _summarize([half, _row("Anu", "mason", wage="900.00")])
+    assert (summary["headcount"], summary["total_cost"]) == (2, "1350.00")
+
+
 def test_a_line_with_no_wage_contributes_nothing_rather_than_breaking():
     """A wage-less report is a legitimate fast capture (P9), not an error."""
     summary = _summarize([_row("Ravi", "mason"), _row(None, "helper", headcount=4, wage="500")])
