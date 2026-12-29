@@ -5,7 +5,7 @@ import { api } from './api'
 // server lists every expected payment with its week; the page adds them up by the kinds switched on, so turning one
 // off (say, wages ahead) moves the balance at once with no new request.
 
-export type FlowKind = 'client_bills' | 'to_bill' | 'supplier_bills' | 'delivered' | 'orders' | 'wages_due' | 'wages_ahead' | 'tax'
+export type FlowKind = 'client_bills' | 'retention' | 'to_bill' | 'supplier_bills' | 'delivered' | 'orders' | 'wages_due' | 'wages_ahead' | 'tax'
 
 export interface FlowItem {
   kind: FlowKind
@@ -37,11 +37,12 @@ export interface CashFlow {
   weeks: { start: string; in: string; out: string; net: string; balance?: string }[]
 }
 
-export const IN_KINDS: FlowKind[] = ['client_bills', 'to_bill']
+export const IN_KINDS: FlowKind[] = ['client_bills', 'retention', 'to_bill']
 export const OUT_KINDS: FlowKind[] = ['supplier_bills', 'delivered', 'orders', 'wages_due', 'wages_ahead', 'tax']
 
 export const KIND_WORD: Record<FlowKind, string> = {
   client_bills: 'Client bills',
+  retention: 'Retention due',
   to_bill: 'Work not billed',
   supplier_bills: 'Supplier bills',
   delivered: 'Delivered, not billed',
@@ -54,6 +55,7 @@ export const KIND_WORD: Record<FlowKind, string> = {
 /** What each kind means, on hover. */
 export const KIND_TITLE: Record<FlowKind, string> = {
   client_bills: 'RA bills sent and not paid, expected the client\'s days after the bill',
+  retention: 'Retention clients hold, on the day the defects period ends',
   to_bill: 'Measured work on no bill yet: money only if you bill it now',
   supplier_bills: 'Supplier and subcontractor bills not paid, due after their credit days',
   delivered: 'Deliveries the supplier has not billed yet',

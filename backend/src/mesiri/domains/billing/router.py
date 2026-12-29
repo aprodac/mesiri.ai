@@ -16,8 +16,10 @@
   POST  /billing/ra-bills/{bill_id}/cancel     a submitted bill withdrawn (its quantities go back to "not billed")
   DELETE /billing/ra-bills/{bill_id}           remove a draft
   GET   /billing/receivables?project_id=       NXT-03: what each client owes, by age, with its open bills
+  GET   /billing/retention?project_id=         UXA-12: retention each client holds, per project, and when it is due
+  PUT   /projects/{project_id}/defects-end     the day the contract's defects period ends (when retention is due)
   GET   /billing/receipts?project_id=          money received from clients, newest first
-  POST  /billing/receipts                      record money received: against a bill, on account, or an advance
+  POST  /billing/receipts                      record money received: against a bill, on account, an advance, or retention
   POST  /billing/receipts/{receipt_id}/cancel  take a receipt back (kept, marked cancelled)
 
   GET   /projects/{project_id}/payment-stages  FB-01: the client's payment schedule, each stage reached or not, and
@@ -102,6 +104,9 @@ class ContractIn(BaseModel):
     contract_type: Literal["measured", "lump_sum"] = Field(
         default="measured", description="FB-01: measured (bills from the BOQ's measured work) or lump_sum (bills "
                                         "from the payment stages reached)")
+
+    defects_end_on: datetime.date | None = Field(
+        default=None, description="UXA-12: when the defects period ends and the retention is due. Left out: kept")
 
     _clean_text = field_validator("contract_no", "payment_terms", "notes")(_clean)
 
@@ -195,7 +200,8 @@ async def get_contract(project_id: uuid.UUID, auth: AuthorizationContext = Depen
 async def put_contract(project_id: uuid.UUID, body: ContractIn,
                        auth: AuthorizationContext = Depends(get_auth_context),
                        conn: AsyncConnection = Depends(get_db_conn)):
-    """Set the project's client and contract terms. Every term is written: one left out becomes empty."""
+    """Set the project's client and contract terms. Every term is written: one left out becomes empty, except
+    ``defects_end_on``, which is also set on its own (``/defects-end``) and is kept."""
     _require(auth, project_id)
     org = auth.organization_id
     name = await _project_name(conn, org, project_id)
@@ -209,13 +215,34 @@ async def put_contract(project_id: uuid.UUID, body: ContractIn,
         raise HTTPException(status_code=422, detail="That client is not in your client list")
     if body.new_client is not None:
         client_id = await _new_client(conn, auth, body.new_client)
-    await contracts.put_contract(conn, org, project_id, client_id,
-                                 body.model_dump(exclude={"client_id", "new_client"}), auth.user_id)
+    terms = body.model_dump(exclude={"client_id", "new_client"})
+    if "defects_end_on" not in body.model_fields_set:
+        terms["defects_end_on"] = (before or {}).get("defects_end_on")
+    await contracts.put_contract(conn, org, project_id, client_id, terms, auth.user_id)
     after = await contracts.get_contract(conn, org, project_id)
     if after and after["client_name"]:
         await contracts.name_project_client(conn, org, project_id, after["client_name"],
                                             before["client_name"] if before else None)
     return _out({"project": {"id": project_id, "name": name}, "contract": after})
+
+
+class DefectsEndIn(BaseModel):
+    defects_end_on: datetime.date | None = Field(description="Empty clears it")
+
+
+@router.put("/projects/{project_id}/defects-end")
+async def set_defects_end(project_id: uuid.UUID, body: DefectsEndIn,
+                          auth: AuthorizationContext = Depends(get_auth_context),
+                          conn: AsyncConnection = Depends(get_db_conn)):
+    """UXA-12: the day the contract's defects period ends, alone. Answers the project's retention, when it has any."""
+    from mesiri.domains.billing import retention
+
+    _require(auth, project_id)
+    org = auth.organization_id
+    await _project_name(conn, org, project_id)
+    await retention.set_due(conn, org, project_id, body.defects_end_on, auth.user_id)
+    rows = await retention.held(conn, org, {project_id}, await _today(conn, org))
+    return _out({"defects_end_on": body.defects_end_on, "retention": rows[0] if rows else None})
 
 
 # -- RA bills (NXT-02) ---------------------------------------------------------------------------------------------
@@ -405,8 +432,9 @@ async def delete_ra_bill(bill_id: uuid.UUID, auth: AuthorizationContext = Depend
 
 class ReceiptIn(BaseModel):
     project_id: uuid.UUID | None = Field(default=None, description="Needed when no ra_bill_id is given")
-    ra_bill_id: uuid.UUID | None = Field(default=None, description="The RA bill it pays; none: on account or advance")
-    kind: str = Field(default="bill", description="bill (against ra_bill_id), on_account, or advance (mobilisation)")
+    ra_bill_id: uuid.UUID | None = Field(default=None, description="The RA bill it pays; none: on account, advance or retention")
+    kind: str = Field(default="bill", description="bill (against ra_bill_id), on_account, advance (mobilisation), or "
+                                                    "retention (released by the client)")
     amount: Decimal = Field(gt=0, max_digits=16, decimal_places=2)
     received_on: datetime.date | None = None
     account_id: uuid.UUID = Field(description="The company account it came into (money_accounts)")
@@ -468,6 +496,22 @@ async def receivables(project_id: uuid.UUID | None = None, auth: AuthorizationCo
                                                   for b in c["open_bills"]]} for c in data["clients"]]})
 
 
+@router.get("/billing/retention")
+async def client_retention(project_id: uuid.UUID | None = None, auth: AuthorizationContext = Depends(get_auth_context),
+                           conn: AsyncConnection = Depends(get_db_conn)):
+    """UXA-12: retention clients hold, per project, what is due first (``domains/billing/retention.py``): held on the
+    bills sent, received, left, due_on (or expected_on, an estimate) and state. ``totals``: left, and due now."""
+    from mesiri.domains.billing import retention
+
+    _require(auth, project_id)
+    today = await _today(conn, auth.organization_id)
+    rows = await retention.held(conn, auth.organization_id, _scope_ids(auth, project_id), today)
+    totals = {"left": sum((r["left"] for r in rows), Decimal(0)),
+              "due": sum((r["left"] for r in rows if r["state"] == "due"), Decimal(0)),
+              "no_date": sum(1 for r in rows if r["state"] == "no_date")}
+    return _out({"date": today, "totals": totals, "projects": rows})
+
+
 @router.get("/billing/receipts")
 async def list_client_receipts(project_id: uuid.UUID | None = None,
                                auth: AuthorizationContext = Depends(get_auth_context),
@@ -483,13 +527,13 @@ async def record_client_receipt(body: ReceiptIn, auth: AuthorizationContext = De
                                 conn: AsyncConnection = Depends(get_db_conn)):
     """Money a client paid. Against a bill (``ra_bill_id``): the bill must be sent (submitted or certified) and not
     paid beyond what it has left (the rest is on account: say so, record it as such). On account / advance: the
-    project's. The account must be the company's. Answers the receipt and what the bill or project has left."""
-    from mesiri.domains.billing import contracts, receipts
+    project's. Retention: the project's, never more than the client still holds. The account must be the company's. Answers the receipt and what the bill or project has left."""
+    from mesiri.domains.billing import contracts, receipts, retention
 
     _require(auth)
     org = auth.organization_id
-    if body.kind not in ("bill", "on_account", "advance"):
-        raise HTTPException(status_code=422, detail="kind is bill, on_account or advance")
+    if body.kind not in ("bill", "on_account", "advance", "retention"):
+        raise HTTPException(status_code=422, detail="kind is bill, on_account, advance or retention")
     today = await _today(conn, org)
     bill = None
     if body.kind == "bill":
@@ -507,11 +551,17 @@ async def record_client_receipt(body: ReceiptIn, auth: AuthorizationContext = De
                 f"{bill['ref']} has ₹{left:,.2f} left; record ₹{left:,.2f} against it and the rest on account."))
     else:
         if body.ra_bill_id is not None:
-            raise HTTPException(status_code=422, detail="Money on account or an advance is not for one bill")
+            raise HTTPException(status_code=422, detail="Money on account, an advance or retention is not for one bill")
         if body.project_id is None:
             raise HTTPException(status_code=422, detail="Say which project it is for (project_id)")
         project_id = body.project_id
         _require(auth, project_id)
+        if body.kind == "retention":
+            rows = await retention.held(conn, org, {project_id}, today)
+            left = rows[0]["left"] if rows else Decimal(0)
+            if body.amount > left:
+                raise HTTPException(status_code=422, detail=(
+                    f"The client holds ₹{left:,.2f} retention on this project; record the rest on account."))
     account = (await conn.execute(text("SELECT id FROM money_accounts WHERE id = :a AND organization_id = :org "
                                        "AND status = 'active'"), {"a": body.account_id, "org": org})).scalar()
     if account is None:
@@ -522,6 +572,9 @@ async def record_client_receipt(body: ReceiptIn, auth: AuthorizationContext = De
         "project_id": project_id, "client_id": client_id, "ra_bill_id": body.ra_bill_id, "kind": body.kind,
         "amount": body.amount, "received_on": body.received_on or today, "account_id": body.account_id,
         "method": body.method, "reference": body.reference, "notes": body.notes}, auth.user_id)
+    if body.kind == "retention":
+        rows = await retention.held(conn, org, {project_id}, today)
+        return _out({"receipt": await receipts.get_receipt(conn, org, receipt_id), "retention_left": rows[0]["left"]})
     settled = await receipts.owed(conn, org, {project_id}, today)
     left = (next((b["left"] for b in settled["bills"] if b["id"] == body.ra_bill_id), None) if bill
             else sum((b["left"] for b in settled["bills"]), Decimal(0)))

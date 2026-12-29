@@ -91,3 +91,20 @@ New / edit: kind as two tiles, the BOQ line picker with its rate, the amount and
 
 Revert the commits. The migration's downgrade drops `variations` only while it is empty; with variations recorded,
 keep the table (the pages and routes go with the revert; BOQ lines made by approvals stay as ordinary BOQ lines).
+
+## Retention clients hold (UXA-12, 29 Dec 2026)
+
+**Asked by Ilan:** "Build retention tracker", with one new field: the day the contract's defects period ends.
+
+- **Held** is the retention stored on each bill sent (submitted or certified); **received** is money recorded as
+  `retention`; **left** is the difference. Nothing is stored twice (`domains/billing/retention.py`).
+- **Due** is `project_contracts.defects_end_on` (migration 0571), set in the row on Receivables
+  (`PUT /projects/{id}/defects-end`, which touches no other term) or on the contract. With no day set, the planned
+  finish plus the contract's defect liability months is shown as *expected*: never due, never in the cash flow.
+- **Received:** `POST /billing/receipts` with kind `retention` and the project, never more than is held. It is not
+  applied to a bill (a bill's net already leaves retention out) and is not an advance. In the books and in Tally it
+  credits "Retention receivable", so the ledger ends at what the page shows.
+- **Where:** Receivables (`GET /billing/retention`), Home (due, or within 30 days), Cash flow (on its day), the client's
+  page (a payment marked retention, outside "received", which is set against the bills), WhatsApp (`retention_held`).
+- **Limits:** one day per project: retention released in two halves (at handover, then at the end of the period) is
+  recorded as two receipts, but only one day is tracked. Retention held before the company used Mesiri is not counted.

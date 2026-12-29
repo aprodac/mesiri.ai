@@ -29,6 +29,8 @@ export interface Contract {
   gst_pct: string | null
   tds_pct: string | null
   defect_liability_months: number | null
+  /** UXA-12: the day the defects period ends, when the retention is due. */
+  defects_end_on: string | null
   payment_terms: string | null
   notes: string | null
   /** FB-01: measured (bills from the BOQ's measured work) or lump_sum (bills from the payment stages reached). */

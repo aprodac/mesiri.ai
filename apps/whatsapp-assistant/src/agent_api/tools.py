@@ -423,6 +423,10 @@ ALLOWED: tuple[Allowed, ...] = (
             "What each client owes, most first: outstanding, by age (buckets 0_30, 31_60, 61_90, 90_plus), open_bills "
             "(ref, bill_date, due, received, left, days), unapplied (money received not on a bill yet), "
             "advance_received, last_received_on."),
+    Allowed("retention_held", "GET", "/billing/retention",
+            "Retention held back on the company's contracts, per project (project_id to narrow), due first: held, "
+            "received, left, due_on (the day the defects period ends) or expected_on (only an estimate, nobody set the "
+            "day), state (due, soon, held, no_date, received). totals: left, and due now."),
     Allowed("cash_ahead", "GET", "/accounts/cash-flow/ahead",
             "Will the company's cash last the coming days (days, 30 by default)? Cash and bank today (opening), what "
             "should come in and go out by kind (kinds: tax is GST and TDS), closing, the lowest "
@@ -431,7 +435,8 @@ ALLOWED: tuple[Allowed, ...] = (
     Allowed("record_client_receipt", "POST", "/billing/receipts",
             "Prepare recording money a client paid into one of the company's accounts (account_id from "
             "money_accounts): kind bill with ra_bill_id (from ra_bills) when they named a bill; advance for a "
-            "mobilisation advance; on_account otherwise (project_id for those two). amount as they said it; "
+            "mobilisation advance; retention when they released held money; on_account otherwise (project_id for those "
+            "three). amount as they said it; "
             "received_on when not today; reference for a UTR or cheque number." + _WRITE),
     # CC-11 (8 Nov 2026): cost control. Read and written only by the roles that see the BOQ's rates (the API checks,
     # D-CC4) and only when the company has the Cost control module.

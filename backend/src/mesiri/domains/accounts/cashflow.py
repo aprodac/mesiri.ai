@@ -4,6 +4,8 @@ Money in:
 
 - ``client_bills``: RA bills sent to the client and not fully paid (``billing/receivables.settle``), expected
   ``client_days`` after the bill's date (the contract has no payment term yet: 30 by default, changeable on the page).
+- ``retention`` (UXA-12): what clients held back and have not released, on the day the contract's defects period ends;
+  left out while nobody has set that day.
 - ``to_bill``: measured work on no bill yet (``billing/bills.unbilled_lines``), as if billed today: expected
   ``client_days`` from today. Off by default on the page ("if you bill it now").
 
@@ -49,10 +51,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 _ZERO = Decimal(0)
 PAISA = Decimal("0.01")
 
-IN_KINDS = ("client_bills", "to_bill")
+IN_KINDS = ("client_bills", "retention", "to_bill")
 OUT_KINDS = ("supplier_bills", "delivered", "orders", "wages_due", "wages_ahead", "tax")
 #: On unless the person turns them off; ``to_bill`` is money only if they bill now.
-DEFAULT_ON = ("client_bills", "supplier_bills", "delivered", "orders", "wages_due", "wages_ahead", "tax")
+DEFAULT_ON = ("client_bills", "retention", "supplier_bills", "delivered", "orders", "wages_due", "wages_ahead", "tax")
 WAGE_WEEKS = 4
 #: GSTR-3B: a month's GST is paid by the 20th of the next.
 GST_DAY = 20
@@ -206,7 +208,7 @@ async def gather(conn: AsyncConnection, org: uuid.UUID, project_ids: set | None,
     """Every expected payment in or out, each with kind, date, amount, who, project and a link to its page.
     ``company``: with the company's own taxes (left out for one project)."""
     from mesiri.domains.billing import bills as bill_store
-    from mesiri.domains.billing import ra, receipts
+    from mesiri.domains.billing import ra, receipts, retention
     from mesiri.domains.procurement import orders as order_store
     from mesiri.domains.vendors import ledger
     from mesiri.domains.workforce import pay_store
@@ -227,6 +229,14 @@ async def gather(conn: AsyncConnection, org: uuid.UUID, project_ids: set | None,
                       "who": client_name.get(b.get("client_id")),
                       "project_id": str(b["project_id"]), "project": b.get("project"),
                       "link": f"/billing/ra-bills?bill={b['id']}&project={b['project_id']}"})
+
+    # In: retention, on the day the defects period ends (only a day someone set, never the estimate).
+    for r in await retention.held(conn, org, project_ids, today):
+        if r["left"] > 0 and r["due_on"]:
+            items.append({"kind": "retention", "date": r["due_on"], "amount": money(r["left"]),
+                          "title": "Retention, defects period ends", "who": r["client"],
+                          "project_id": str(r["project_id"]), "project": r["project"],
+                          "link": "/accounts/receivables"})
 
     # In: work done, on no bill yet (if billed today).
     rows = await bill_store.billable_projects(conn, org)

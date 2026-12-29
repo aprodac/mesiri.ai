@@ -598,7 +598,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     ],
     steps: ['Record what the client asked, with its price.', 'Mark it sent, then approved: it goes on the BOQ.', 'The site does it; the next RA bill bills it.'],
   },
-  '/accounts/receivables': { parts: [{ name: 'Clients owe', means: 'RA bills sent, not paid', tone: 'attention' }, { name: 'Overdue', means: 'Past the due day', tone: 'bad' }] },
+  '/accounts/receivables': { parts: [{ name: 'Clients owe', means: 'RA bills sent, not paid', tone: 'attention' }, { name: 'Overdue', means: 'Past the due day', tone: 'bad' }, { name: 'Retention held', means: 'Held back until the defects period ends' }] },
   '/accounts/cash-bank': {
     tip: 'The same balances as Finance › Money. Tap an account for its book, day by day.', parts: [{ name: 'Opening / Closing', means: 'Balance at the start and end' }, { name: 'Money in', means: 'Received', tone: 'good' }, { name: 'Money out', means: 'Paid', tone: 'bad' }] },
   '/accounts/day-book': { parts: [{ name: 'Vouchers', means: 'Every entry of the day' }, { name: 'Total moved', means: 'All money in and out' }] },

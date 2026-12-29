@@ -203,7 +203,7 @@ function Money({ page }: { page: ClientPage }) {
           <ul className="flex flex-col gap-1.5 text-sm">
             {page.payments.map((p, i) => (
               <li key={`${p.received_on}-${i}`} className="flex justify-between gap-3">
-                <span className="text-muted-foreground">{billDay(p.received_on)}{p.bill_ref ? ` · ${p.bill_ref}` : p.kind === 'advance' ? ' · advance' : ''}</span>
+                <span className="text-muted-foreground">{billDay(p.received_on)}{p.bill_ref ? ` · ${p.bill_ref}` : p.kind === 'retention' ? ' · retention' : p.kind === 'advance' ? ' · advance' : ''}</span>
                 <span className="tabular-nums">{rupees(p.amount)}</span>
               </li>
             ))}

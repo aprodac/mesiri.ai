@@ -89,15 +89,18 @@ def test_an_ra_bill_is_a_balanced_sales_voucher_and_money_received_a_receipt():
            "bill_ref": "RA-01", "account": "HDFC current", "account_type": "bank", "reference": "NEFT778",
            "method": None, "project": "Villa"}
     advance = {**got, "id": uuid.uuid4(), "kind": "advance", "amount": "850000", "reference": None, "bill_ref": None}
-    xml, counts = build("C", [], [], [bill], [got, advance])
+    back = {**advance, "id": uuid.uuid4(), "kind": "retention", "amount": "55800"}  # UXA-12
+    xml, counts = build("C", [], [], [bill], [got, advance, back])
     root = ET.fromstring(xml)
-    sale, receipt, adv = list(root.iter("VOUCHER"))
+    sale, receipt, adv, released = list(root.iter("VOUCHER"))
     assert sale.get("VCHTYPE") == "Sales" and sale.findtext("VOUCHERNUMBER") == "RA-01"
     assert sum(a for _, _, a in _entries(sale)) == 0
     assert ("Mr. Thomas", "Yes", Decimal("-1127160.00")) in _entries(sale)
     assert ("Contract revenue", "No", Decimal("1116000.00")) in _entries(sale)
     assert _entries(receipt) == [("HDFC current", "Yes", Decimal("-1000000.00")), ("Mr. Thomas", "No", Decimal("1000000.00"))]
     assert _entries(adv)[1][0] == "Mobilisation advance received"
+    assert _entries(released)[1] == ("Retention receivable", "No", Decimal("55800.00"))
     ledgers = {ledger.get("NAME"): ledger.findtext("PARENT") for ledger in root.iter("LEDGER")}
     assert ledgers["Mr. Thomas"] == "Sundry Debtors" and ledgers["Output GST"] == "Duties & Taxes"
-    assert (counts["sales"], counts["receipts"]) == (1, 2)
+    assert (counts["sales"], counts["receipts"]) == (1, 3)
+    assert ledgers["Retention receivable"] == "Current Assets"

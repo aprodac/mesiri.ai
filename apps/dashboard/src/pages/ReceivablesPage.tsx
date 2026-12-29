@@ -4,6 +4,7 @@ import { NoAccess } from '@/components/page/page-kit'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, HandCoins, ReceiptText, Search } from 'lucide-react'
 import { BooksLink } from '@/components/accounts/books'
+import { RetentionHeld } from '@/components/billing/retention-held'
 import { ReceiveMoneyDialog } from '@/components/billing/receive-money-dialog'
 import { PaymentAlertsCallout } from '@/components/billing/payment-stages'
 import { AgeingCard, DaysPill, PartyAvatar } from '@/components/accounts/money-kit'
@@ -35,7 +36,7 @@ function formatDay(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-const KIND_WORD = { bill: 'for', on_account: 'on account', advance: 'advance' } as const
+const KIND_WORD = { bill: 'for', on_account: 'on account', advance: 'advance', retention: 'retention' } as const
 const BUCKETS: Bucket[] = ['0_30', '31_60', '61_90', '90_plus']
 const AGE_BAR: Record<Bucket, string> = { '0_30': AGE_BARS[0], '31_60': AGE_BARS[1], '61_90': AGE_BARS[2], '90_plus': AGE_BARS[3] }
 
@@ -47,7 +48,7 @@ export default function ReceivablesPage() {
   const allowed = mayManageMoney(me?.role)
   const owed = useQuery({ queryKey: ['billing', 'receivables'], queryFn: fetchReceivables, enabled: allowed })
   const receipts = useQuery({ queryKey: ['billing', 'receipts'], queryFn: fetchClientReceipts, enabled: allowed })
-  const [dialog, setDialog] = React.useState<{ open: boolean; bill: OpenBill | null }>({ open: false, bill: null })
+  const [dialog, setDialog] = React.useState<{ open: boolean; bill: OpenBill | null; retention?: string }>({ open: false, bill: null })
   const [age, setAge] = React.useState<Bucket | null>(null)
   const [find, setFind] = React.useState('')
   const takeBack = useMutation({
@@ -261,6 +262,7 @@ export default function ReceivablesPage() {
           </section>
         </>
       )}
+      <RetentionHeld onReceive={(projectId) => setDialog({ open: true, bill: null, retention: projectId })} />
       <DprSection icon={HandCoins} title="Money received" meta={receipts.data?.length || undefined}>
         {receipts.isLoading ? (
           <Skeleton className="h-24 rounded-lg" />
@@ -319,7 +321,7 @@ export default function ReceivablesPage() {
           </div>
         )}
       </DprSection>
-      <ReceiveMoneyDialog open={dialog.open} onOpenChange={(o) => setDialog((s) => ({ ...s, open: o }))} bills={openBills} preselect={dialog.bill} />
+      <ReceiveMoneyDialog open={dialog.open} onOpenChange={(o) => setDialog((s) => ({ ...s, open: o }))} bills={openBills} preselect={dialog.bill} retentionOf={dialog.retention} />
     </div>
   )
 }

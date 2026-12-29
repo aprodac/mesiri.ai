@@ -26,6 +26,7 @@ const TERMS: { key: keyof Contract; label: string; explain?: React.ComponentProp
   { key: 'gst_pct', label: 'GST', suffix: '%', explain: { term: 'GST' } },
   { key: 'tds_pct', label: 'TDS', suffix: '%', explain: { term: 'TDS' } },
   { key: 'defect_liability_months', label: 'Defect liability', suffix: 'months', explain: { term: 'defects period' } },
+  { key: 'defects_end_on', label: 'Defects period ends', type: 'date', explain: { title: 'Defects period ends', text: 'The retention is due from the client on this day.' } },
 ]
 
 type Form = Record<string, string>
@@ -70,7 +71,7 @@ export function ContractDialog({ projectId, open, onOpenChange }: { projectId: s
     },
     onSuccess: () => {
       toast.success('Contract saved')
-      for (const k of ['contract', 'billing-clients', 'project-start', 'ra-bills', 'payment-stages', 'payment-alerts']) queryClient.invalidateQueries({ queryKey: [k] })
+      for (const k of ['contract', 'billing-clients', 'project-start', 'ra-bills', 'payment-stages', 'payment-alerts', 'billing', 'accounts']) queryClient.invalidateQueries({ queryKey: [k] })
       onOpenChange(false)
     },
     onError: (e) => toast.error('Could not save the contract', apiErrorMessage(e)),
@@ -133,6 +134,7 @@ export function ContractDialog({ projectId, open, onOpenChange }: { projectId: s
             <div className="grid gap-3 sm:grid-cols-2">
               <Term t={field('retention_pct')} value={form.retention_pct} onChange={set('retention_pct')} />
               <Term t={field('defect_liability_months')} value={form.defect_liability_months} onChange={set('defect_liability_months')} />
+              <Term t={field('defects_end_on')} value={form.defects_end_on} onChange={set('defects_end_on')} />
               <Term t={field('mobilisation_advance')} value={form.mobilisation_advance} onChange={set('mobilisation_advance')} below={inWords(form.mobilisation_advance)} />
               <Term t={field('advance_recovery_pct')} value={form.advance_recovery_pct} onChange={set('advance_recovery_pct')} />
             </div>

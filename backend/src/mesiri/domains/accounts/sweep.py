@@ -121,10 +121,13 @@ async def read_sources(conn: AsyncConnection, org: uuid.UUID) -> dict[tuple[str,
     def receipt_counter(r: dict[str, Any]) -> dict[str, Any]:
         if r["kind"] == "advance":
             ledger = posting.code("advance_received")
+        elif r["kind"] == "retention":
+            ledger = posting.code("retention_receivable")  # UXA-12: it clears what the bills put there
         else:
             ledger = posting.link("client", r["client_id"]) if r["client_id"] else posting.code("no_client")
         what = {"bill": f"against {bill_ref(r['bill_number'])}" if r["bill_number"] else "against a bill",
-                "on_account": "on account", "advance": "mobilisation advance"}[r["kind"]]
+                "on_account": "on account", "advance": "mobilisation advance",
+                "retention": "retention released"}[r["kind"]]
         return {"ledger": ledger, "project_id": r["project_id"], "site_id": None,
                 "words": " · ".join(x for x in ("Received", r["client"], what) if x)}
 

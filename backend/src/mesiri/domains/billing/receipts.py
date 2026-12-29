@@ -65,7 +65,8 @@ MONEY_SOURCE = "client_receipt"
 
 
 def _words(client: str | None, bill_ref: str | None, kind: str) -> str:
-    what = {"bill": f"against {bill_ref}", "on_account": "on account", "advance": "mobilisation advance"}[kind]
+    what = {"bill": f"against {bill_ref}", "on_account": "on account", "advance": "mobilisation advance",
+            "retention": "retention released"}[kind]
     return " · ".join(x for x in ("Received from client", client, what) if x)
 
 
