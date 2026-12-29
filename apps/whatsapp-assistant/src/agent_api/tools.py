@@ -31,7 +31,7 @@ MATERIAL_SAID = "material_said"
 class Allowed:
     """One API route the agent may use, under a short name, with what it is for.
 
-    ``hide``: body fields the model never sees (internal bookkeeping).
+    ``hide``: query options and body fields the model never sees (internal bookkeeping).
     ``fixed``: body fields always sent with this value (e.g. ``source``)."""
 
     name: str
@@ -300,7 +300,7 @@ ALLOWED: tuple[Allowed, ...] = (
     Allowed(
         "add_work_photo", "POST", "/progress/activities/{activity_id}/photos",
         "Prepare adding this message's site photo to work already saved (its activity_id from the records saved in this "
-        "chat, or work_progress); the photo is attached by itself." + _WRITE, hide=("media_object_keys",),
+        "chat, or work_progress); the photo is attached by itself." + _WRITE, hide=("media_object_keys", "file"),
     ),
     Allowed("list_issues", "GET", "/progress/issues", "Site issues (problems, delays), open or closed."),
     Allowed("report_issue", "POST", "/progress/issues", "Prepare a site issue (a problem or delay at a site)." + _WRITE,
@@ -359,7 +359,8 @@ ALLOWED: tuple[Allowed, ...] = (
     # and runs only on Save, as the person (the API applies their role). Not here on purpose: anything
     # that grants access (users, roles; project members only as add_project_member below, approved by the owner
     # in [207]), Workforce / Attendance deletes, modules.
-    Allowed("work_item", "GET", "/progress/activities/{activity_id}", "One work entry with its quantities and ids."),
+    Allowed("work_item", "GET", "/progress/activities/{activity_id}", "One work entry with its quantities and ids.",
+            hide=("photo_links",)),
     Allowed("correct_work", "PATCH", "/progress/activities/{activity_id}",
             "Prepare a correction of a work entry already saved (its quantity, description or date): find it with "
             "work_progress first." + _WRITE),
@@ -640,6 +641,8 @@ def build_tools(openapi: dict[str, Any], allowed: tuple[Allowed, ...] = ALLOWED)
             if where not in ("path", "query"):
                 continue  # headers (Idempotency-Key) are the client's, not the model's
             name = param["name"]
+            if where == "query" and name in item.hide and not param.get("required"):
+                continue  # left at the route's default
             if where == "path" and (param.get("schema") or {}).get("format") == "uuid":
                 uuid_path.append(name)
             schema = _clean(param.get("schema", {}), components)

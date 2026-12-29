@@ -1632,6 +1632,8 @@ export interface ActivityAttachment {
   role?: string | null
   captured_at?: string | null
   created_at: string
+  /** Short-lived link to the photo (WEB-106); null when storage can't give one. */
+  url?: string | null
 }
 
 export interface ActivitySummary {
@@ -1679,7 +1681,7 @@ export async function fetchActivitiesApi(params?: {
 }
 
 export async function fetchActivityDetailApi(activityId: string): Promise<ActivityDetailResponse> {
-  const res = await api.get<ActivityDetailResponse>(`/progress/activities/${activityId}`)
+  const res = await api.get<ActivityDetailResponse>(`/progress/activities/${activityId}`, { params: { photo_links: true } })
   return res.data
 }
 

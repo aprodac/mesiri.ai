@@ -58,6 +58,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { AddPhotosButton } from '@/components/work-photos'
 import { ActionIcon } from '@/components/page/action-button'
 import { appNow } from '@/lib/clock'
 
@@ -180,6 +181,7 @@ function ItemRow({
           <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" title="Where this came from" aria-label="Where this came from" onClick={() => onSources(item)}>
             <MessageSquareText />
           </Button>
+          {!frozen && item.fact_type === 'activity' && <AddPhotosButton activityId={item.id} icon />}
           {!frozen && item.fact_type === 'activity' && (
             <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" title="Edit" aria-label="Edit" disabled={busy} onClick={() => onEdit(item)}>
               <Pencil />

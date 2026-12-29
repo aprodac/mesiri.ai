@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Link } from 'react-router-dom'
 import { fetchLiveMaps } from '@/lib/live-maps'
+import { AddPhotosButton } from '@/components/work-photos'
 import { ActionIcon } from '@/components/page/action-button'
 
 // LP-01..05: Planning › Places. The project's floors and rooms, coloured by the work site has reported at each one
@@ -265,6 +266,7 @@ function PlaceSheet({ projectId, row, kinds, onClose }: { projectId: string; row
                       ))}
                     </div>
                   )}
+                  <AddPhotosButton activityId={w.id} className="mt-2" />
                 </li>
               ))}
             </ul>

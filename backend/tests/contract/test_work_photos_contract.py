@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import uuid
 
 import pytest
@@ -86,3 +87,57 @@ async def test_only_work_you_can_reach(client, world, test_engine):
         await _exec(test_engine, f"DELETE FROM {table} WHERE user_id = :u", u=w["arun"]["id"])  # noqa: S608
     assert (await client.post(f"/progress/activities/{mine}/photos", headers=w["arun"]["h"],
                               json={"media_object_keys": [key]})).status_code == 403
+
+
+JPEG = b"\xff\xd8\xff\xe0" + b"a site photo" * 20
+
+
+def _file(data: bytes = JPEG, kind: str = "image/jpeg") -> dict:
+    return {"file": {"data_base64": base64.b64encode(data).decode(), "content_type": kind}}
+
+
+@pytest.fixture
+def store(client):
+    """One in-memory photo store for the whole test, in place of the app's own."""
+    from mesiri.infrastructure.objectstorage.dependency import get_object_storage
+    from mesiri.infrastructure.objectstorage.fake import FakeObjectStorage
+
+    kept: dict[str, bytes] = {}
+
+    class _Store(FakeObjectStorage):
+        async def put_object(self, key, data, **more):
+            kept[key] = data
+
+        async def generate_presigned_url(self, key, **more):
+            return f"https://store.test/{key}"
+
+    client._transport.app.dependency_overrides[get_object_storage] = _Store
+    return kept
+
+
+async def test_a_photo_from_the_dashboard_goes_on_the_work_once(client, world, store):
+    w, h = world, world["admin"]["h"]
+    mine = (await client.post("/progress/activities", headers=h, json=_work(w))).json()["id"]
+    url = f"/progress/activities/{mine}/photos"
+    assert (await client.post(url, headers=h, json=_file())).json() == {"id": mine, "added": 1, "total": 1}
+    assert (await client.post(url, headers=h, json=_file())).json() == {"id": mine, "added": 0, "total": 1}
+    assert (await client.post(url, headers=h, json=_file(JPEG + b"another"))).json()["total"] == 2
+    assert len(store) == 2 and all(k.startswith(f"org/{w['org']}/work/{mine}/") for k in store)
+
+    detail = (await client.get(f"/progress/activities/{mine}?photo_links=true", headers=h)).json()
+    assert {a["url"] for a in detail["attachments"]} == {f"https://store.test/{k}" for k in store}
+    assert (await client.get("/progress/gallery", headers=h)).json()["total"] == 2
+
+
+async def test_only_a_photo_and_only_on_work_you_can_reach(client, world, store, test_engine):
+    w, h = world, world["admin"]["h"]
+    mine = (await client.post("/progress/activities", headers=h, json=_work(w))).json()["id"]
+    url = f"/progress/activities/{mine}/photos"
+    refused = [_file(b"%PDF-1.7 a bill", "application/pdf"), _file(b"not a photo"), _file(JPEG + b"x" * 700 * 1024),
+               {**_file(), "media_object_keys": ["media/a"]}, {}]
+    for body in refused:
+        assert (await client.post(url, headers=h, json=body)).status_code == 422
+    for table in ("site_members", "project_members"):
+        await _exec(test_engine, f"DELETE FROM {table} WHERE user_id = :u", u=w["arun"]["id"])  # noqa: S608
+    assert (await client.post(url, headers=w["arun"]["h"], json=_file())).status_code == 403
+    assert store == {} and (await client.get("/progress/gallery", headers=h)).json()["total"] == 0

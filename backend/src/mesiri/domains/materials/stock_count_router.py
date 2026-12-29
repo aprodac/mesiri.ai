@@ -163,12 +163,12 @@ async def list_counts(status: Literal["open", "approved", "cancelled", "all"] = 
     project_ids, denied = _resolve_project_ids(auth_context, None)
     due = [] if denied else [
         {"site_id": str(s["id"]), "site_name": s["name"], "project_name": s["project_name"],
-         "last_counted": s["last"].date().isoformat() if s["last"] else None}
+         "last_counted": s["last"].isoformat() if s["last"] else None}
         for s in await rules.due_sites(conn, auth_context.organization_id, await _today(conn, auth_context))
         if (project_ids is None or s["project_id"] in project_ids)
         and not _site_filter_denied(auth_context, s["project_id"], s["id"])]
     return {"items": [_out(auth_context, r, with_lines=False) for r in rows], "total": len(rows), "due": due,
-            "last_counted": {k: v.date().isoformat() for k, v in
+            "last_counted": {k: v.isoformat() for k, v in
                              (await rules.last_counted(conn, auth_context.organization_id)).items()}}
 
 

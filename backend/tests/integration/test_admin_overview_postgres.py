@@ -87,10 +87,13 @@ async def test_overview_counts_what_happened_today(conn) -> None:
     ending = keys["trial_ending"]["companies"]
     assert any(c["name"] == "Overview Builders" for c in ending)
 
-    today = dt.datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    ist = ZoneInfo("Asia/Kolkata")
+    today = dt.datetime.now(ist).date().isoformat()
+    # Just after midnight in India a message of some minutes ago is yesterday's.
+    sent_today = sum((dt.datetime.now(ist) - dt.timedelta(minutes=m)).date().isoformat() == today for m in (2, 3, 30))
     assert [d["day"] for d in out["activity"]][-1] == today
     assert len(out["activity"]) == 14
-    assert out["activity"][-1]["messages"] - before["activity"][-1]["messages"] == 3
+    assert out["activity"][-1]["messages"] - before["activity"][-1]["messages"] == sent_today
     assert any(r["name"] == "Overview Builders" for r in out["most_active"])
 
 
