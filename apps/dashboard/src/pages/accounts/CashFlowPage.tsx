@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowDownLeft, ArrowUpRight, Banknote, CalendarClock, ChevronDown, ChevronRight, Hammer, HardHat, Landmark, Percent,
-  ReceiptText, ShoppingCart, TrendingDown, TriangleAlert, Truck, Wallet,
+  Lock, ReceiptText, ShoppingCart, TrendingDown, TriangleAlert, Truck, Wallet,
 } from 'lucide-react'
 import { DprHeader, PageError, Segmented } from '@/components/dpr-page'
 import { ActionButton, ActionChip, KpiStrip, NoAccess, NoteChip, Pill } from '@/components/page/page-kit'
@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils'
 
 const KIND_ICON: Record<FlowKind, LucideIcon> = {
   client_bills: ReceiptText,
+  retention: Lock,
   to_bill: Hammer,
   supplier_bills: Landmark,
   delivered: Truck,

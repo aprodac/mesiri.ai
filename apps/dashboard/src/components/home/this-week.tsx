@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { LucideIcon } from 'lucide-react'
 import {
-  AlarmClock, BookAlert, CalendarCheck, CalendarX, ChevronDown, ChevronRight, CircleCheck, FileText, HandCoins, PackageSearch, ReceiptText, Truck, TrendingDown, TriangleAlert, Wallet,
+  AlarmClock, BookAlert, CalendarCheck, CalendarX, ChevronDown, ChevronRight, CircleCheck, FileText, HandCoins, Lock, PackageSearch, ReceiptText, Truck, TrendingDown, TriangleAlert, Wallet,
 } from 'lucide-react'
 import { useAuth } from '@/lib/AuthContext'
 import { useScope } from '@/lib/ScopeContext'
@@ -18,7 +18,7 @@ import { fetchPortfolio } from '@/lib/cost'
 import { fetchMaterialPlan } from '@/lib/material-plan'
 import { fetchOrders } from '@/lib/orders'
 import { fetchProjects } from '@/lib/projects'
-import { fetchReceivables } from '@/lib/receivables'
+import { fetchReceivables, fetchRetention } from '@/lib/receivables'
 import { fetchRequests } from '@/lib/requests'
 import { fetchSchedule } from '@/lib/schedule'
 import { fetchPayables } from '@/lib/vendors'
@@ -119,6 +119,7 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
   const waiting = useQuery({ queryKey: ['approvals', 'waiting'], queryFn: fetchWaiting, enabled: wants.waiting, ...opts })
   const toBill = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: fetchToBill, enabled: wants.toBill, ...opts })
   const receivables = useQuery({ queryKey: ['home', 'receivables'], queryFn: fetchReceivables, enabled: wants.receivables, ...opts })
+  const retention = useQuery({ queryKey: ['billing', 'retention'], queryFn: fetchRetention, enabled: wants.receivables && mayBill(role), ...opts })
   const payables = useQuery({ queryKey: ['home', 'payables', projectId], queryFn: () => fetchPayables({ project_id: projectId }), enabled: wants.payables, ...opts })
   const home = useQuery({ queryKey: ['home', 'accounts', projectId], queryFn: () => fetchHome(projectId), enabled: wants.home, ...opts })
   const cash = useCashAhead(wants.cash)
@@ -176,6 +177,11 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
     const days = Math.max(...bills.map((b) => b.days))
     items.push({ key: `chase-${c.client_id}`, tone: days > 60 ? 'bad' : days > 30 ? 'attention' : 'info', icon: HandCoins, verb: `Chase ${c.client}`, what: `${plural(bills.length, 'bill')} · oldest ${days} days`, project: bills.length === 1 ? (bills[0].project ?? undefined) : undefined, amount: short(left), to: '/accounts/receivables' })
   }
+  // UXA-12: retention to ask for: its day has come, or comes within 30 days (only a day someone set).
+  for (const r of retention.data?.projects ?? []) {
+    if (!mine(r.project_id) || !r.due_on || (r.state !== 'due' && r.state !== 'soon')) continue
+    items.push({ key: `retention-${r.project_id}`, tone: r.state === 'due' ? 'bad' : 'attention', icon: Lock, verb: 'Ask for the retention', what: `${r.state === 'due' ? 'due since' : 'due on'} ${dayLabel(r.due_on)}`, project: r.project, amount: short(r.left), to: '/accounts/receivables' })
+  }
   // Projects heading over their budget (the owner), work lines in the red this week (the project manager).
   for (const p of portfolio.data?.projects ?? []) {
     if (!mine(p.project_id)) continue
@@ -228,7 +234,7 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
   if (engineer && lateRequests > 0) items.push({ key: 'requests-late', tone: 'attention', icon: AlarmClock, verb: `${plural(lateRequests, 'request')} past the date needed`, what: 'ask the office', to: '/materials/requests' })
 
   items.sort((a, b) => RANK[a.tone] - RANK[b.tone])
-  const loading = [waiting, toBill, receivables, payables, home, cash, portfolio, projects, orders].some((q) => q.isLoading)
+  const loading = [waiting, toBill, receivables, retention, payables, home, cash, portfolio, projects, orders].some((q) => q.isLoading)
   const shown = all ? items : items.slice(0, SHOWN)
   const urgent = items.filter((i) => i.tone === 'bad').length
 

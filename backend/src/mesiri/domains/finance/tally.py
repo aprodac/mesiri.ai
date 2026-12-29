@@ -153,10 +153,13 @@ def build(company: str, expenses: list[dict[str, Any]], payments: list[dict[str,
                                  " · ".join(x for x in (f"{b['ref']} running bill", b.get("project")) if x), entries))
     for r in receipts:
         amount = Decimal(r["amount"])
-        party = ADVANCE_RECEIVED if r["kind"] == "advance" else (r.get("client") or NO_CLIENT)
-        ledgers[party] = "Current Liabilities" if r["kind"] == "advance" else "Sundry Debtors"
+        party, group = {"advance": (ADVANCE_RECEIVED, "Current Liabilities"),
+                        "retention": (RETENTION_RECEIVABLE, "Current Assets"),
+                        }.get(r["kind"], (r.get("client") or NO_CLIENT, "Sundry Debtors"))
+        ledgers[party] = group
         ledgers[r["account"]] = "Cash-in-Hand" if r.get("account_type") in _CASH_TYPES else "Bank Accounts"
-        what = {"bill": f"against {r.get('bill_ref')}", "on_account": "on account", "advance": "mobilisation advance"}
+        what = {"bill": f"against {r.get('bill_ref')}", "on_account": "on account", "advance": "mobilisation advance",
+                "retention": "retention released"}
         narration = " · ".join(x for x in (f"Received {what[r['kind']]}", r.get("client"), r.get("method"),
                                            r.get("reference"), r.get("project")) if x)
         vouchers.append(_voucher("Receipt", f"mesiri-receipt-{r['id']}", r["received_on"],

@@ -15,7 +15,7 @@ export type Health = 'bad' | 'attention' | 'good' | 'unknown'
 export interface RealView {
   /** Billed so far (all time). */
   billed: number
-  /** Measured work on no bill yet, at the client rate (/billing/to-bill). */
+  /** Measured work on no bill yet or on a draft not sent, at the client rate (/billing/to-bill). */
   unbilled: number
   /** The work done so far at the client's rates: billed + unbilled. */
   work: number

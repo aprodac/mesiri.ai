@@ -390,3 +390,62 @@ async def test_money_received_settles_bills_oldest_first_and_an_advance_never(cl
     pm = await _user(test_engine, ctx["org"], "PROJECT_MANAGER")
     for method, url in (("get", "/billing/receivables"), ("get", "/billing/receipts")):
         assert (await getattr(client, method)(url, headers=_h(pm))).status_code == 403
+
+
+async def test_retention_is_tracked_dated_and_received(client, ctx, test_engine):
+    h, project = _h(ctx["admin"]), str(ctx["project"])
+    m20, plaster = await _boq(client, ctx)
+    await _measured(client, ctx, test_engine, m20["id"], "120", "cum")
+    await _measured(client, ctx, test_engine, plaster["id"], "800", "sqm")
+    assert (await client.get("/billing/retention", headers=h)).json()["projects"] == []
+    bill = (await client.post(f"/projects/{project}/ra-bills", json={}, headers=h)).json()
+    assert (await client.get("/billing/retention", headers=h)).json()["projects"] == []  # a draft holds nothing
+    await client.post(f"/billing/ra-bills/{bill['id']}/submit", headers=h)
+    owed = (await client.get("/billing/receivables", headers=h)).json()["outstanding"]
+
+    async def row():
+        return (await client.get("/billing/retention", headers=h)).json()["projects"][0]
+
+    first = await row()
+    assert (first["held"], first["left"], first["state"], first["due_on"]) == ("55800.00", "55800.00", "no_date", None)
+    due = company_today() + datetime.timedelta(days=10)
+    before = (await client.get(f"/projects/{project}/contract", headers=h)).json()["contract"]
+    r = await client.put(f"/projects/{project}/defects-end", json={"defects_end_on": str(due)}, headers=h)
+    assert r.status_code == 200 and r.json()["retention"]["state"] == "soon"
+    after = (await client.get(f"/projects/{project}/contract", headers=h)).json()["contract"]
+    changed = {k for k in after if after[k] != before[k]}
+    assert changed == {"defects_end_on", "updated_at"}
+    # A contract saved without the day (an older page) keeps it; sent empty, it is cleared.
+    terms = {k: after[k] for k in ("client_id", "retention_pct", "contract_value")}
+    kept = (await client.put(f"/projects/{project}/contract", json=terms, headers=h)).json()["contract"]
+    assert kept["defects_end_on"] == str(due)
+
+    # The cash flow counts it on its day.
+    flow = (await client.get("/accounts/cash-flow", headers=h)).json()
+    assert [(i["date"], i["amount"]) for i in flow["items"] if i["kind"] == "retention"] == [(str(due), "55800.00")]
+
+    account = await _account(test_engine, ctx["org"])
+    body = {"kind": "retention", "project_id": project, "account_id": account}
+    too_much = await client.post("/billing/receipts", json={**body, "amount": "55800.01"}, headers=h)
+    assert too_much.status_code == 422 and "55,800.00" in too_much.json()["detail"]
+    on_bill = await client.post("/billing/receipts", json={**body, "amount": "1", "ra_bill_id": bill["id"]}, headers=h)
+    assert on_bill.status_code == 422
+    got = await client.post("/billing/receipts", json={**body, "amount": "40000"}, headers=h)
+    assert got.status_code == 201 and got.json()["retention_left"] == "15800.00"
+    # Neither the bill nor the advance moves; the books' retention ledger and the page agree.
+    owed_after = (await client.get("/billing/receivables", headers=h)).json()
+    assert owed_after["outstanding"] == owed
+    assert all(float(c["advance_received"]) == 0 == float(c["unapplied"]) for c in owed_after["clients"])
+    books = (await client.get(f"/accounts/projects/{project}", headers=h)).json()
+    assert float(books["position"]["retention_held_by_client"]) == 15800
+    await client.post(f"/billing/receipts/{got.json()['receipt']['id']}/cancel", headers=h)
+    assert (await row())["left"] == "55800.00"
+
+    for role in ("project_manager", "site_engineer"):
+        token = _h(await _user(test_engine, ctx["org"], role))
+        assert (await client.get("/billing/retention", headers=token)).status_code == 403
+        assert (await client.put(f"/projects/{project}/defects-end", json={"defects_end_on": None}, headers=token)).status_code == 403
+    other = await _org(test_engine)
+    theirs = _h(await _user(test_engine, other, "admin"))
+    assert (await client.get("/billing/retention", headers=theirs)).json()["projects"] == []
+    assert (await client.put(f"/projects/{project}/defects-end", json={"defects_end_on": None}, headers=theirs)).status_code == 404

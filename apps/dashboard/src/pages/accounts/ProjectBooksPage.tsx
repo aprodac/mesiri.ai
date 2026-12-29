@@ -16,7 +16,7 @@ import { useAuth } from '@/lib/AuthContext'
 import { fetchProjectBooks, formatDay, mayReadBooks, mayReadProjectBooks, rupees, short, type Position } from '@/lib/accounts'
 import { maySeeBoq } from '@/lib/boq'
 import { useBooksView } from '@/lib/books-view'
-import { fetchToBill, mayBill } from '@/lib/billing'
+import { fetchToBill, mayBill, notBilledRows, type NotBilledRow } from '@/lib/billing'
 import { fetchPortfolio } from '@/lib/cost'
 import { fetchReceivables } from '@/lib/receivables'
 import { usePageTitle } from '@/lib/page-title'
@@ -123,8 +123,18 @@ function MarginTile({ label, v, sub, hint }: { label: string; v: number | null; 
   )
 }
 
+/** Work the client has not been asked to pay for yet, and the way to ask: raise a bill, or send the draft. */
+function NotBilledLink({ row }: { row: NotBilledRow }) {
+  return (
+    <Link to={row.to} className="group flex items-center justify-between gap-2 rounded-lg border border-draft/30 bg-draft-soft/60 px-2.5 py-1.5 text-xs hover:border-draft">
+      <span><span className="font-semibold text-draft tabular-nums">{rupees(row.total)}</span> of work done, not billed yet{row.draft > 0 && ` · ${short(row.draft)} on ${row.draft_ref} in draft`}</span>
+      <span className="inline-flex shrink-0 items-center gap-1 font-semibold">{row.draft_ref ? 'Send the draft' : 'Raise RA bill'} <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
+    </Link>
+  )
+}
+
 /** Books or real: the two margins side by side, and the finish against the BOQ budget with the work done marked. */
-function BooksOrReal({ booksMargin, booksSub, real, projectId }: { booksMargin: number | null; booksSub: string; real: RealView; projectId: string }) {
+function BooksOrReal({ booksMargin, booksSub, real, projectId, notBilled }: { booksMargin: number | null; booksSub: string; real: RealView; projectId: string; notBilled?: NotBilledRow }) {
   const gap = booksMargin !== null && real.margin !== null ? booksMargin - real.margin : null
   const whole = real.budget !== null && real.forecast !== null ? Math.max(real.budget, real.forecast, real.spent) : 0
   const over = real.over !== null ? Math.max(0, real.over) : 0
@@ -136,12 +146,7 @@ function BooksOrReal({ booksMargin, booksSub, real, projectId }: { booksMargin: 
           <MarginTile label="Books margin" v={booksMargin} sub={booksSub} hint={<Hint title="Books margin" text="Billed less the cost booked in the accounts in the period. Deliveries not yet billed by the supplier and wages not yet paid are not in it yet." />} />
           <MarginTile label="Real margin" v={real.margin} sub={`on work done ${short(real.work)} · cost ${short(real.spent)}`} hint={<Hint title="Real margin, on the work done" text="The work done so far at the client's rates (billed, plus measured work not billed yet) less Cost control's full cost so far: every delivery, attendance and bill, billed or not." />} />
         </div>
-        {real.unbilled > 0 && (
-          <Link to={`/billing/ra-bills?project=${projectId}`} className="group flex items-center justify-between gap-2 rounded-lg border border-draft/30 bg-draft-soft/60 px-2.5 py-1.5 text-xs hover:border-draft">
-            <span><span className="font-semibold text-draft tabular-nums">{rupees(real.unbilled)}</span> of work done, not billed yet</span>
-            <span className="inline-flex shrink-0 items-center gap-1 font-semibold">Raise RA bill <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
-          </Link>
-        )}
+        {notBilled && <NotBilledLink row={notBilled} />}
         {gap !== null && gap > 15 && (
           <p className="rounded-lg bg-draft-soft px-2.5 py-1.5 text-xs text-draft">
             <span className="font-semibold">Books look {Math.round(gap)} points better</span> · deliveries and wages not billed yet
@@ -206,8 +211,8 @@ export default function ProjectBooksPage() {
   const p = d?.position
   const t = d?.pl.totals
   const np = Number(t?.net_profit ?? 0)
-  const unbilled = Number(toBill.data?.projects.find((r) => r.project_id === d?.project_id)?.amount ?? 0)
-  const real = d && p ? realView(Number(p.billed), port.data?.projects.find((r) => r.project_id === d.project_id), unbilled) : null
+  const notBilled = notBilledRows(toBill.data).find((r) => r.project_id === d?.project_id)
+  const real = d && p ? realView(Number(p.billed), port.data?.projects.find((r) => r.project_id === d.project_id), notBilled?.total ?? 0) : null
   const openBills = (owed.data?.clients ?? []).flatMap((c) => c.open_bills).filter((b) => b.project_id === d?.project_id)
   const oldest = openBills.length ? Math.max(...openBills.map((b) => b.days)) : null
   const health = d ? healthOf(real, np) : null
@@ -256,9 +261,10 @@ export default function ProjectBooksPage() {
           <HeadsCheckChip enabled={mayReadBooks(me?.role)} />
           {real && (
             <DprSection icon={Scale} title="Books or real">
-              <BooksOrReal booksMargin={t.net_margin === null ? null : Number(t.net_margin)} booksSub={`${formatDay(d.date_from)} – ${formatDay(d.date_to)}`} real={real} projectId={d.project_id} />
+              <BooksOrReal booksMargin={t.net_margin === null ? null : Number(t.net_margin)} booksSub={`${formatDay(d.date_from)} – ${formatDay(d.date_to)}`} real={real} projectId={d.project_id} notBilled={notBilled} />
             </DprSection>
           )}
+          {!real && notBilled && <NotBilledLink row={notBilled} />}
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <DprSection icon={HandCoins} title="Position today">

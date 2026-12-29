@@ -86,7 +86,7 @@ export interface ClientPage {
     received: string | null
     left: string | null
   }[]
-  payments: { received_on: string; amount: string; kind: 'bill' | 'on_account' | 'advance'; bill_ref: string | null }[]
+  payments: { received_on: string; amount: string; kind: 'bill' | 'on_account' | 'advance' | 'retention'; bill_ref: string | null }[]
   totals: { billed: string; received: string; due: string; advance_received: string }
 }
 

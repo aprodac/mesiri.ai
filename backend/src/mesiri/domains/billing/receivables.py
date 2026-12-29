@@ -7,7 +7,8 @@ advance recovery - TDS, stored when it was submitted, ``ra.py``). Money received
 - a receipt **on account** settles the project's oldest open bills first (the way a client's part payment is read);
   what is left over waits for the next bill (``unapplied``);
 - a **mobilisation advance** is never applied to a bill: each bill already recovers it through its own advance
-  recovery, so applying it again would count it twice. It is shown apart (``advance_received``).
+  recovery, so applying it again would count it twice. It is shown apart (``advance_received``);
+- **retention** released is never applied either: a bill's net already left it out (``retention.py`` tracks it).
 
 A bill paid beyond what it asked shows nothing owed and the extra as unapplied, never a negative balance. Age is days
 since the bill's date, in the supplier ledger's buckets (0-30, 31-60, 61-90, 90+), so both sides read alike.
@@ -52,7 +53,7 @@ def settle(bills: Iterable[Mapping[str, Any]], receipts: Iterable[Mapping[str, A
             direct[r["ra_bill_id"]] += amount
         elif r["kind"] == "on_account":
             on_account[r["project_id"]] += amount
-        else:
+        elif r["kind"] == "advance":
             advance[r["project_id"]] += amount
     out_bills = []
     unapplied: dict[Any, Decimal] = defaultdict(Decimal)

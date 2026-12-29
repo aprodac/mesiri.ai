@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 CLIENT_FIELDS = ("name", "contact_person", "phone", "email", "gstin", "address", "notes")
 TERM_FIELDS = ("contract_no", "contract_value", "signed_on", "retention_pct", "mobilisation_advance",
                "advance_recovery_pct", "gst_pct", "tds_pct", "defect_liability_months", "payment_terms", "notes",
-               "contract_type")
+               "contract_type", "defects_end_on")
 
 
 async def list_clients(conn: AsyncConnection, org: uuid.UUID) -> list[dict[str, Any]]:

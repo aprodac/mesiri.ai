@@ -107,6 +107,27 @@ async def billable_projects(conn: AsyncConnection, org: uuid.UUID) -> list[Any]:
         {"org": org})).all())
 
 
+async def drafts(conn: AsyncConnection, org: uuid.UUID, project_ids: set | None) -> list[dict[str, Any]]:
+    """UXA-11: draft bills and the work on them, at the client rate (before deductions). A draft takes its work out of
+    ``unbilled_lines`` though the client has not been asked for it: whoever counts "not billed" adds these."""
+    rows = (await conn.execute(text(
+        "SELECT b.id AS bill_id, b.number, b.project_id, p.name AS project, "
+        "COALESCE(SUM(ROUND(l.quantity * l.client_rate, 2)), 0) AS amount FROM ra_bills b "
+        "JOIN projects p ON p.id = b.project_id LEFT JOIN ra_bill_lines l ON l.ra_bill_id = b.id "
+        "WHERE b.organization_id = :org AND b.status = 'draft' AND COALESCE(p.status, '') <> 'archived' "
+        "GROUP BY b.id, b.number, b.project_id, p.name ORDER BY p.name, b.number"), {"org": org})).mappings()
+    return [{"bill_id": r["bill_id"], "ref": ref(r["number"]), "project_id": r["project_id"], "project": r["project"],
+             "amount": r["amount"]}
+            for r in rows if r["amount"] > 0 and (project_ids is None or r["project_id"] in project_ids)]
+
+
+async def last_sent(conn: AsyncConnection, org: uuid.UUID) -> dict[Any, datetime.date]:
+    """The date of each project's latest bill sent to the client."""
+    return dict((await conn.execute(text(
+        "SELECT project_id, MAX(bill_date) FROM ra_bills WHERE organization_id = :org "
+        "AND status IN ('submitted', 'certified') GROUP BY project_id"), {"org": org})).tuples().all())
+
+
 async def create_draft(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, bill_date: datetime.date,
                        period_to: datetime.date | None, user_id: uuid.UUID) -> tuple[Any, int]:
     """A new draft with a line per BOQ line that has measured work not billed yet. Returns (id, lines added)."""

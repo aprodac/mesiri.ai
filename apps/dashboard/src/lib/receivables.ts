@@ -36,7 +36,7 @@ export interface Receivables {
   clients: ClientOwes[]
 }
 
-export type ReceiptKind = 'bill' | 'on_account' | 'advance'
+export type ReceiptKind = 'bill' | 'on_account' | 'advance' | 'retention'
 
 export interface ClientReceipt {
   id: string
@@ -69,6 +69,38 @@ export const BUCKET_LABEL: Record<Bucket, string> = { '0_30': '0–30 days', '31
 
 export async function fetchReceivables(): Promise<Receivables> {
   return (await api.get<Receivables>('/billing/receivables')).data
+}
+
+/** UXA-12: due: the day has come; soon: within 30 days; no_date: nobody has set the day. */
+export type RetentionState = 'due' | 'soon' | 'held' | 'no_date' | 'received'
+
+export interface RetentionRow {
+  project_id: string
+  project: string
+  client: string | null
+  held: string
+  received: string
+  left: string
+  /** The day the contract's defects period ends. */
+  due_on: string | null
+  /** With no day set: the planned finish plus the contract's months. An estimate. */
+  expected_on: string | null
+  days_to_due: number | null
+  state: RetentionState
+}
+
+export interface Retention {
+  date: string
+  totals: { left: string; due: string; no_date: number }
+  projects: RetentionRow[]
+}
+
+export async function fetchRetention(): Promise<Retention> {
+  return (await api.get<Retention>('/billing/retention')).data
+}
+
+export async function setDefectsEnd(projectId: string, day: string | null) {
+  return (await api.put(`/projects/${projectId}/defects-end`, { defects_end_on: day })).data
 }
 
 export async function fetchClientReceipts(): Promise<ClientReceipt[]> {

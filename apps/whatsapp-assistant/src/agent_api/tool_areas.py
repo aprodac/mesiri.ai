@@ -67,7 +67,7 @@ AREAS: dict[str, Area] = {
         "vendors, expense categories, a bill photo for a saved expense",
         ("expense_categories", "money_accounts", "list_vendors", "add_bill_photo", "expense_payments", "pay_expense",
          "supplier_payables", "supplier_account", "pay_supplier", "link_bill_deliveries", "add_expense_category",
-         "ra_bills", "receivables", "cash_ahead", "record_client_receipt")),
+         "ra_bills", "receivables", "work_not_billed", "retention_held", "cash_ahead", "record_client_receipt")),
     "plan_and_cost": Area(
         "the plan and the budget: the schedule and its dates, the material plan, cost against budget, materials "
         "and labour against the BOQ, progress floor by floor, finding a drawing or a document, what a drawing says",

@@ -10,13 +10,13 @@ import { fetchAccountsApi } from '@/lib/api'
 import { formatRupees } from '@/lib/boq'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { fetchProjects } from '@/lib/projects'
-import { recordClientReceipt, type OpenBill, type ReceiptKind } from '@/lib/receivables'
+import { fetchRetention, recordClientReceipt, type OpenBill, type ReceiptKind } from '@/lib/receivables'
 import { cn } from '@/lib/utils'
 import { appNow } from '@/lib/clock'
 import { DatePicker } from '@/components/ui/date-picker'
 
 // NXT-03: money a client paid. Against a bill (the bill's amount left is offered), on account (settles their oldest
-// bills first), or a mobilisation advance (never put on a bill: each bill recovers it). The API checks the rest.
+// bills first), a mobilisation advance (never put on a bill: each bill recovers it), or retention they released. The API checks the rest.
 
 interface Account { id: string; name: string; account_type: string; status?: string }
 
@@ -29,18 +29,24 @@ const KINDS: { key: ReceiptKind; label: string; about: string }[] = [
   { key: 'bill', label: 'For a bill', about: 'Pays one RA bill.' },
   { key: 'on_account', label: 'On account', about: 'Settles their oldest open bills first.' },
   { key: 'advance', label: 'Advance', about: 'Mobilisation advance; each bill recovers it.' },
+  { key: 'retention', label: 'Retention', about: 'Money they held back.' },
 ]
 
-export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect }: {
+export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect, retentionOf }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   bills: OpenBill[]
   preselect?: OpenBill | null
+  /** Open it for this project's retention. */
+  retentionOf?: string
 }) {
   const toast = useToast()
   const qc = useQueryClient()
   const accounts = useQuery({ queryKey: ['finance', 'accounts', 'payable'], queryFn: () => fetchAccountsApi(), enabled: open, staleTime: 30_000 })
   const projects = useQuery({ queryKey: ['scope-projects'], queryFn: fetchProjects, enabled: open })
+  const retention = useQuery({ queryKey: ['billing', 'retention'], queryFn: fetchRetention, enabled: open })
+  const held = (retention.data?.projects ?? []).filter((r) => Number(r.left) > 0)
+  const heldLeft = held.find((r) => r.project_id === retentionOf)?.left ?? ''
   const active = ((accounts.data ?? []) as Account[]).filter((a) => a.status !== 'inactive' && !a.name.startsWith('TDS payable'))
   const [kind, setKind] = React.useState<ReceiptKind>('bill')
   const [billId, setBillId] = React.useState('')
@@ -53,13 +59,13 @@ export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect }: {
   React.useEffect(() => {
     if (!open) return
     const first = preselect ?? bills[0]
-    setKind(bills.length ? 'bill' : 'on_account')
+    setKind(retentionOf ? 'retention' : bills.length ? 'bill' : 'on_account')
     setBillId(first?.id ?? '')
-    setProjectId(first?.project_id ?? '')
-    setAmount(first ? first.left : '')
+    setProjectId(retentionOf ?? first?.project_id ?? '')
+    setAmount(retentionOf ? heldLeft : first ? first.left : '')
     setDate(todayIso())
     setReference('')
-  }, [open, preselect, bills])
+  }, [open, preselect, bills, retentionOf, heldLeft])
   React.useEffect(() => {
     if (!account && active.length) setAccount(String((active.find((a) => a.account_type === 'bank') ?? active[0]).id))
   }, [active, account])
@@ -77,13 +83,14 @@ export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect }: {
       }),
     onSuccess: () => {
       toast.success('Money received recorded')
-      qc.invalidateQueries({ queryKey: ['billing'] })
+      for (const k of ['billing', 'accounts']) qc.invalidateQueries({ queryKey: [k] })
       onOpenChange(false)
     },
     onError: (err: unknown) => toast.error('Could not record it', apiErrorMessage(err)),
   })
-  const tooMuch = kind === 'bill' && bill && Number(amount) > Number(bill.left)
-  const ready = Number(amount) > 0 && !!account && (kind === 'bill' ? !!billId && !tooMuch : !!projectId)
+  const heldBy = kind === 'retention' ? held.find((r) => r.project_id === projectId) : undefined
+  const tooMuch = (kind === 'bill' && bill && Number(amount) > Number(bill.left)) || (heldBy && Number(amount) > Number(heldBy.left))
+  const ready = Number(amount) > 0 && !!account && (kind === 'bill' ? !!billId && !tooMuch : kind === 'retention' ? !!heldBy && !tooMuch : !!projectId)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -93,15 +100,22 @@ export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect }: {
           <DialogDescription>Record what came in and into which account.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="What it is for">
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="What it is for">
             {KINDS.map((k) => (
               <button
                 key={k.key}
                 type="button"
                 role="radio"
                 aria-checked={kind === k.key}
-                disabled={k.key === 'bill' && bills.length === 0}
-                onClick={() => setKind(k.key)}
+                disabled={(k.key === 'bill' && bills.length === 0) || (k.key === 'retention' && held.length === 0)}
+                onClick={() => {
+                  setKind(k.key)
+                  if (k.key === 'retention' && kind !== 'retention') {
+                    const r = held.find((x) => x.project_id === projectId) ?? held[0]
+                    setProjectId(r.project_id)
+                    setAmount(r.left)
+                  }
+                }}
                 className={cn('rounded-lg border p-2 text-left text-sm disabled:opacity-50', kind === k.key ? 'border-primary ring-1 ring-primary' : 'hover:bg-muted/60')}
               >
                 <span className="block font-medium">{k.label}</span>
@@ -135,16 +149,29 @@ export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect }: {
           ) : (
             <div className="flex flex-col gap-1">
               <Label>Project</Label>
-              <Select value={projectId} onValueChange={setProjectId}>
+              <Select
+                value={projectId}
+                onValueChange={(v) => {
+                  setProjectId(v)
+                  const r = kind === 'retention' ? held.find((x) => x.project_id === v) : undefined
+                  if (r) setAmount(r.left)
+                }}
+              >
                 <SelectTrigger aria-label="Project">
                   <SelectValue placeholder="Pick the project" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(projects.data ?? []).map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
+                  {kind === 'retention'
+                    ? held.map((r) => (
+                        <SelectItem key={r.project_id} value={r.project_id}>
+                          {r.project} · {formatRupees(r.left)} held
+                        </SelectItem>
+                      ))
+                    : (projects.data ?? []).map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
                 </SelectContent>
               </Select>
             </div>
@@ -159,7 +186,8 @@ export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect }: {
               <DatePicker id="rcv-date" value={date} max={todayIso()} onChange={(v) => setDate(v)} />
             </div>
           </div>
-          {tooMuch && bill && (
+          {tooMuch && heldBy && <p className="text-xs text-destructive">They hold {formatRupees(heldBy.left)}. Record the rest on account.</p>}
+          {tooMuch && kind === 'bill' && bill && (
             <p className="text-xs text-destructive">
               {bill.ref} has {formatRupees(bill.left)} left. Record that against it and the rest on account.
             </p>

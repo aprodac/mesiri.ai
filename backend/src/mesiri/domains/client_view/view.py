@@ -111,7 +111,8 @@ async def _money(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID,
         s = by_id.get(b["id"], {})
         out_bills.append(_keep({**b, "received": s.get("received"), "left": s.get("left")}, BILL_FIELDS))
     billed = sum((Decimal(b["net"] or 0) for b in bills), Decimal(0))
-    received = sum((Decimal(r["amount"]) for r in receipts if r["kind"] != "advance"), Decimal(0))
+    # Against what was billed (net of retention), so a retention released is a payment but not in this total.
+    received = sum((Decimal(r["amount"]) for r in receipts if r["kind"] in ("bill", "on_account")), Decimal(0))
     totals = {"billed": billed, "received": received,
               "due": sum((s["left"] for s in settled["bills"]), Decimal(0)),
               "advance_received": settled["advance_received"].get(project_id, Decimal(0))}
