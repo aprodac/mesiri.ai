@@ -335,7 +335,9 @@ async def attach_photo(app: Any, db: Any, entry: dict[str, Any], role: str) -> b
 
 async def mode_of(conn: Any, org: uuid.UUID) -> str:
     from mesiri.domains.organizations import settings as org_settings
-    from mesiri.infrastructure.postgres.repositories.organization_settings import PostgresOrganizationSettingsRepository
+    from mesiri.infrastructure.postgres.repositories.organization_settings import (
+        PostgresOrganizationSettingsRepository,
+    )
 
     stored = await PostgresOrganizationSettingsRepository(conn).get(org, org_settings.AI_APP_ENTRIES)
     # Anything unreadable holds: the safe side of the two.
