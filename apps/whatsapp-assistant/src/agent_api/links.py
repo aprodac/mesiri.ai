@@ -60,6 +60,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "schedule": ("/planning/schedule?project={project_id}", "the project's schedule (Gantt)"),
     "places": ("/planning/places?project={project_id}", "progress floor by floor and room by room, with photos"),
     "documents": ("/planning/documents?project={project_id}", "the project's drawings, permits and papers"),
+    "closeout_report": ("/cost/closeout?project={project_id}", "the project's closeout report and handover pack"),
     "material_plan": ("/planning/materials?project={project_id}", "what to order and by when, from the BOQ and schedule"),
     "hire_check": ("/equipment/hire", "hire bills checked against the hours recorded"),
     "receivables": ("/accounts/receivables", "what each client owes, by age, and money received"),

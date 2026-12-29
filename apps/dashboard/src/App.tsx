@@ -40,6 +40,7 @@ import ProjectStartPage from '@/pages/ProjectStartPage'
 import CostBudgetPage from '@/pages/CostBudgetPage'
 import CostVariancePage from '@/pages/CostVariancePage'
 import CostHomePage from '@/pages/CostHomePage'
+import CostCloseoutPage from '@/pages/CostCloseoutPage'
 import CostMaterialsPage from '@/pages/CostMaterialsPage'
 import TallyExportPage from '@/pages/TallyExportPage'
 import TrialBalancePage from '@/pages/accounts/TrialBalancePage'
@@ -250,6 +251,7 @@ export default function App() {
           <Route path="cost" element={cst(<CostHomePage />)} />
           <Route path="cost/green-red" element={cst(<CostVariancePage />)} />
           <Route path="cost/materials" element={cst(<CostMaterialsPage />)} />
+          <Route path="cost/closeout" element={cst(<CostCloseoutPage />)} />
           <Route path="cost/budget" element={cst(<CostBudgetPage />)} />
           <Route path="cost/centres" element={cst(<CostCentresPage />)} />
           {/* TSK-02: the Tasks module (views by ?view=). The planned page it replaced moves here. */}

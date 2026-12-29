@@ -1050,6 +1050,19 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'app.whatsapp', title: 'Ask on WhatsApp', text: '"What did we spend on diesel this month?"', mood: 'happy' },
     ],
   },
+  '/cost/closeout': {
+    key: '/tour/cost-closeout',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['closeout.left'],
+    steps: [
+      { target: 'project.pick', title: 'Pick a project', text: 'This page works on one project at a time. Pick it here, or in the bar at the top.' },
+      { target: 'closeout.left', title: 'What is still open', text: 'The site first, then the money. Tap one to settle it on its own page; it leaves this list by itself.', mood: 'look' },
+      { target: 'closeout.money', title: 'How it ended', text: 'The budget against what was spent, and what the client was billed and has paid.', mood: 'think' },
+      { target: 'closeout.pack', title: 'For the client', text: 'One download: drawings, approvals, test reports, warranties and the quality record. No costs in it.', mood: 'happy' },
+      { target: 'app.whatsapp', title: 'Ask on WhatsApp', text: '"What is left before we close Green Villa?"', mood: 'happy' },
+    ],
+  },
   // Accounts (SS-46). The books keep themselves from what is recorded on WhatsApp and the dashboard; these pages read
   // them. books.tabs / books.period / books.excel are on every Accounts page (components/accounts/books.tsx), except
   // books.tabs on Profit & loss (UXA-02: the sidebar already lists the books).

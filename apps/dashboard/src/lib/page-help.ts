@@ -309,6 +309,15 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     ],
     tip: 'Deliveries, attendance and machines find their centre by themselves. A subcontract bill is always Subcontract.',
   },
+  '/cost/closeout': {
+    parts: [
+      { name: 'Still open', means: 'What is recorded and not settled yet; each opens its page', tone: 'attention' },
+      { name: 'Leftover stock', means: 'Materials still at site, at the average rate paid' },
+      { name: 'Owed to suppliers', means: 'Bills and deliveries not paid, subcontractors too' },
+      { name: 'Handover pack', means: 'A ZIP for the client: papers and the quality record, no costs' },
+    ],
+    tip: 'Mesiri only knows what was recorded. Walk the site before you hand over.',
+  },
 
   // ── Materials ────────────────────────────────────────────────────────────────────────────────────────────────
   '/materials?view=stock': {

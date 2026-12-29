@@ -148,7 +148,7 @@ No column is dropped, renamed or rewritten. Every new table gets tenant RLS (as 
   subcontract, equipment, fuel, overhead, other, or not set), `GET /cost/projects/{id}/budget` (per kind: BOQ
   budget, earned by the work on lines, spent in that centre to date; spending with no BOQ rate listed apart).
 - **Sidebar:** Cost control group (money roles only): BOQ & budget (moved from Planning), Budget vs actual, Cost
-  centres; Green / red and Closeout still planned.
+  centres; Green / red and Closeout still planned. (Both built since: Closeout on 29 Dec, [closeout-plan.md](closeout-plan.md).)
 - **Not yet:** spending per BOQ line (needs CC-05 labour allocation), green / amber / red (CC-07, thresholds
   D-CC6), material norms (CC-03).
 
