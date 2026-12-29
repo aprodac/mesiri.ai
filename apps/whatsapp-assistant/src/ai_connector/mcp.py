@@ -115,6 +115,8 @@ def _description(tool: Any) -> str:
     if text.startswith("Prepare "):
         text = text[len("Prepare "):]
         text = text[:1].upper() + text[1:]
+    if tool.name in MONEY_WORDS:
+        text += _BOOKS_ONLY
     return text + " Say what will be sent and get the person's yes first; the answer says if it is saved or waiting."
 
 
@@ -135,8 +137,37 @@ def _schema(tool: Any) -> dict[str, Any]:
     return params
 
 
+#: AIC-04: what a write does to what is already there, as the hosts' reviewers read it. These only add a record;
+#: every other write (a change, a decision, a payment, a cancel, a message to people) is marked destructive, so a new
+#: tool is the careful kind until someone says otherwise here.
+ONLY_ADDS = frozenset({
+    "record_receipt", "record_usage", "record_transfer", "ask_for_material", "record_quote", "record_work",
+    "report_issue", "record_expense", "record_client_receipt", "add_machine", "create_work_order", "measure_work",
+    "record_subcontract_bill", "add_material", "add_standard_categories", "add_expense_category", "add_material_alias",
+    "create_project", "add_site", "add_project_member", "start_stock_count", "log_machines",
+})
+#: These reach people outside the company's own records: a WhatsApp message goes to someone.
+REACHES_OUT = frozenset({"send_dpr", "send_report_to", "schedule_report", "add_person"})
+#: Mesiri keeps the books and never moves money: said on each tool that sounds like it does.
+_BOOKS_ONLY = " This only writes down a payment in Mesiri; it does not move any money."
+MONEY_WORDS = frozenset({"pay_wages", "pay_expense", "pay_supplier", "give_labour_advance", "give_subcontract_advance"})
+
+#: AIC-04: tax and bank numbers never go to an AI app (a GSTIN has the PAN inside it): its rules forbid government ids,
+#: and no question about a site needs one. They stay in Mesiri itself.
+_PRIVATE_KEYS = frozenset({"pan", "ifsc", "ifsc_code", "account_last4", "account_number_last4", "account_number"})
+
+
+def without_private(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: without_private(v) for k, v in value.items()
+                if not (str(k).lower() in _PRIVATE_KEYS or str(k).lower().endswith("gstin"))}
+    if isinstance(value, list):
+        return [without_private(v) for v in value]
+    return value
+
+
 def _destructive(tool: Any) -> bool:
-    return tool.method == "DELETE" or tool.name.startswith(("undo_", "cancel_", "delete_", "remove_"))
+    return tool.is_write and tool.name not in ONLY_ADDS
 
 
 #: AIC-06: the connector's own tools, about entries (the rest are the dashboard's API).
@@ -196,7 +227,7 @@ def _tool_listing(tool: Any) -> dict[str, Any]:
         "description": _description(tool),
         "inputSchema": _schema(tool),
         "annotations": {"readOnlyHint": not tool.is_write, "destructiveHint": _destructive(tool),
-                        "idempotentHint": not tool.is_write, "openWorldHint": False},
+                        "idempotentHint": not tool.is_write, "openWorldHint": tool.name in REACHES_OUT},
     }
 
 
@@ -314,7 +345,7 @@ async def _call_tool(request: Request, grant: dict[str, Any], name: str, argumen
               grant["user_id"], grant["organization_id"], name, response.status)
     if not response.ok:
         return _result(_plain_error(response.status, response.body), error=True)
-    body = response.body
+    body = without_private(response.body)
     text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False, default=str)
     return _result(text)
 
