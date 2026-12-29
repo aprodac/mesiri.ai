@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from contract.plain import words_of
 from mesiri.bootstrap.settings import Settings
 from mesiri.domains.identity.auth_service import create_access_token
 from mesiri.http.app import create_app
@@ -685,7 +686,7 @@ async def test_a_site_engineer_sees_their_sites_colours_and_quantities_never_rup
     assert body["money_hidden"] is True and body["site_id"] == str(ctx["site"])
     [line] = body["lines"]
     assert (line["colour"], line["reason"], line["done_quantity"], line["labour_man_days"]) == ("amber", "near_budget", "300", "4")
-    text = json.dumps(body)
+    text = words_of(body)
     for money in ("earned", "cost", "rate", "difference", "ratio", "materials", "4200", "4400"):
         assert money not in text, money
     assert (await client.get(f"/cost/projects/{p}/variance?site_id={other}", headers=eh)).status_code == 403

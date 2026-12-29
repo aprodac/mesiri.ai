@@ -19,6 +19,7 @@ import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from contract.plain import words_of
 from mesiri.bootstrap.settings import Settings
 from mesiri.domains.client_view import links
 from mesiri.domains.identity.auth_service import create_access_token
@@ -241,7 +242,7 @@ async def test_page_shows_bills_and_money_received_but_never_rates_costs_or_acco
     assert [(p["amount"], p["bill_ref"]) for p in page["payments"]] == [("500000.00", "RA-01")]
     assert page["project"]["contract_value"] == "25000000.00" and page["project"]["client_name"] == "Mr. Thomas"
 
-    text = json.dumps(page)
+    text = words_of(page)
     for never in ("6500", "5100", "budget", "client_rate", "rate", "HDFC", "5521", "account", "NEFT 778", "Office",
                   "lines", "cost", "vendor", "supplier"):
         assert never not in text, never
