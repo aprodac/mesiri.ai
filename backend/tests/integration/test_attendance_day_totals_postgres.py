@@ -188,9 +188,15 @@ async def test_someone_marked_absent_is_on_no_count_of_the_day(conn) -> None:  #
     org, day = str(made.organization_id), DAY
     said = await LabourQueryService(Db()).summarize_attendance(
         organization_id=org, project_id=str(made.project_id), site_id=str(main), start_date=day, end_date=day)
-    assert (said["headcount"], sorted(said["named"]), said["total_cost"]) == (2, ["Biju", "Ravi"], "1600.00")
+    assert (said["headcount"], sorted(said["named"]), said["total_cost"]) == (2, ["Biju", "Ravi"], "1200.00")  # Biju's half day: half of 800
     before = await PostgresWorkforceQueryService(Db()).find_existing_report_for_day(
         organization_id=org, project_id=str(made.project_id), site_id=str(main), occurred_date=str(day))
     assert (before["line_count"], before["total_headcount"], before["total_cost"]) == (1, 0, "0")
+    # The same reading of a report with half a day in it (MOB-27).
+    half = await _report(conn, made, main, [], minutes=300)
+    await _person(conn, half, "Biju", "mason", "half_day")
+    before = await PostgresWorkforceQueryService(Db()).find_existing_report_for_day(
+        organization_id=org, project_id=str(made.project_id), site_id=str(main), occurred_date=str(day))
+    assert (before["total_headcount"], before["total_cost"]) == (1, "400.00")
     history = await read_site_history(Db(), NoWork(), organization_id=org, site_id=main, day=day + dt.timedelta(days=1))
     assert history.labour_days == (2,)
