@@ -18,6 +18,7 @@ import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from contract.plain import words_of
 from mesiri.bootstrap.settings import Settings
 from mesiri.domains.identity.auth_service import create_access_token
 from mesiri.http.app import create_app
@@ -153,7 +154,7 @@ async def test_no_request_body_is_stored(client, co, test_engine):
         rows = (await conn.execute(sa.text("SELECT to_jsonb(a) FROM activity_log a WHERE organization_id = :o"),
                                    {"o": co["org"]})).scalars().all()
     assert len(rows) == 1
-    stored = json.dumps(rows[0])
+    stored = words_of(rows[0])
     assert "98470" not in stored and "410" not in stored and "Rate" not in stored
 
 
