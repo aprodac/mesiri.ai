@@ -12,8 +12,9 @@ Everything the listing needs is in `tools/chatgpt-plugin/`: `publisher.json` (th
 1. Fill in `publisher.json`. **Promises to be sure of before writing them down:** `deletion_days` (deleting a company
    removes its database records; **its stored photos and documents are not removed by that step**, so someone must delete
    them by hand), `server_log_days` (check what the server really keeps), `hosting_location`, and the `service_providers`
-   list (only those production uses: on 29 Dec 2026 `/health` said photos are on our own server, so Cloudflare is not in
-   it; then set `service_providers_confirmed` to true).
+   list. **Decided 29 Dec 2026 (Ilan: "leave all four in"):** Gemini, DeepSeek, Sarvam and ElevenLabs are all named, so
+   it is confirmed. Photos are on our own server (`/health`), so Cloudflare is not. A new provider, or moving photos to
+   R2, means a new version of the policy.
 2. Read the drafts: `python3 tools/chatgpt-plugin/build.py --draft /tmp/legal`. Have a lawyer check privacy and terms.
 3. `python3 tools/chatgpt-plugin/build.py`, commit `apps/dashboard/public/{privacy,terms,support}`, deploy. They open at
    `https://app.whatsapp.mesiri.ai/privacy/`, `/terms/` and `/support/`, with no sign-in.

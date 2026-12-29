@@ -10,12 +10,12 @@
   "deletion_days": "",
   "effective_date": "",
   "demo_recording_url": "",
-  "service_providers_confirmed": false,
+  "service_providers_confirmed": true,
   "service_providers": [
     ["Meta (WhatsApp Business)", "carries WhatsApp messages to and from Mesiri"],
-    ["Google (Gemini)", "reads WhatsApp messages, voice notes and photos so Mesiri can understand them"],
-    ["DeepSeek", "reads WhatsApp messages so Mesiri can understand them"],
-    ["Sarvam AI", "turns voice notes into text and text into speech"],
-    ["ElevenLabs", "turns text into speech"]
+    ["Google (Gemini)", "may read messages, voice notes, photos and documents sent to Mesiri, and write report summaries"],
+    ["DeepSeek", "may read messages sent to Mesiri, and write report summaries"],
+    ["Sarvam AI", "may turn voice notes into text, and text into speech"],
+    ["ElevenLabs", "may turn text into speech"]
   ]
 }
