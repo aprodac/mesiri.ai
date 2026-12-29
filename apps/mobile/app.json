@@ -16,7 +16,9 @@
     "android": {
       "package": "ai.mesiri.site",
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "softwareKeyboardLayoutMode": "resize"
     },
@@ -28,6 +30,24 @@
       [
         "expo-audio",
         {
+          "microphonePermission": "Mesiri listens to your voice notes about the site, in Malayalam, English or any language you speak."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mesiri notes how far you are from the site, only between check-in and check-out.",
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Mesiri takes a photo when you check in at a site, and photos of the site.",
+          "photosPermission": "Mesiri attaches the site photos you choose.",
           "microphonePermission": "Mesiri listens to your voice notes about the site, in Malayalam, English or any language you speak."
         }
       ]

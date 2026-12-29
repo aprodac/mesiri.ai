@@ -27,6 +27,7 @@ const LEVELS: [string, ScopeLevel][] = [
   ['/labour/wages', 'site'],
   ['/labour/advances', 'site'],
   ['/labour/reports', 'site'],
+  ['/labour/on-duty', 'site'],
   ['/materials', 'site'],
   ['/materials/requests', 'site'],
   ['/materials/counts', 'company'],

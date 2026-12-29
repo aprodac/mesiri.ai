@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '../src/lib/i18n'
 import { SessionProvider, SiteProvider, useSession } from '../src/lib/session'
 import { OutboxProvider } from '../src/lib/outbox'
+import { DutyProvider } from '../src/lib/useDuty'
 import { useFonts } from 'expo-font'
 import { ArchivoNarrow_600SemiBold } from '@expo-google-fonts/archivo-narrow/600SemiBold'
 import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow/700Bold'
@@ -43,6 +44,9 @@ function Gate() {
       <Stack.Screen name="day/[section]" />
       <Stack.Screen name="attendance" />
       <Stack.Screen name="approval/[kind]" />
+      <Stack.Screen name="duty" />
+      <Stack.Screen name="team/index" />
+      <Stack.Screen name="team/[user]" />
       <Stack.Screen name="form/[kind]" />
     </Stack>
   )
@@ -68,8 +72,10 @@ export default function RootLayout() {
           <SessionProvider>
             <SiteProvider>
               <OutboxProvider>
-                <StatusBar style="dark" />
-                <Gate />
+                <DutyProvider>
+                  <StatusBar style="dark" />
+                  <Gate />
+                </DutyProvider>
               </OutboxProvider>
             </SiteProvider>
           </SessionProvider>

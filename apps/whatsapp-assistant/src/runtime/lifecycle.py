@@ -531,6 +531,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ("mesiri.domains.accounts.router", "Accounts"),  # ACC-01..05: chart of accounts, journals, trial balance
         ("mesiri.domains.tasks.router", "Tasks"),  # TSK-01: who does what, by when (the tasks module)
         ("mesiri.domains.quality.router", "Quality checks"),  # QC-01: checks before key work, cube tests
+        ("mesiri.domains.presence.router", "On duty"),  # MOB-26: site engineers' check-in, check-out and site location
         ("mesiri.domains.workforce.pay_router", "Wages and advances"),  # LW-01..05: advances, wage sheets, muster roll
         ("mesiri.domains.approvals.router", "Approvals inbox"),  # NXT-08: what is waiting for me (the bell)
         ("mesiri.domains.reports.period.router", "Period report"),  # PRC-19: a week or a month, page, PDF, Excel

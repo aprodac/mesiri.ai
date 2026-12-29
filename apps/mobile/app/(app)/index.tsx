@@ -13,6 +13,7 @@ import { useSignal } from '../../src/lib/outbox'
 import { ApiError } from '../../src/lib/api'
 import { ArrowUpRight, Plus } from 'lucide-react-native'
 import { Button, CategoryTile, DayRow, Label, Loading, Notice, ScaleBar, Screen, SectionHead, SiteButton, Status, TimeChip, TitleBlock } from '../../src/components/ui'
+import { DutyCard } from '../../src/components/DutyCard'
 import { OutboxPanel } from '../../src/components/OutboxPanel'
 import { category, colors, family, font, radius, space, type Category } from '../../src/theme'
 
@@ -154,6 +155,7 @@ export default function Today() {
           </Pressable>
         </TitleBlock>
 
+        <DutyCard />
         <OutboxPanel />
         {placesLoading ? <Loading label={t.loading} /> : null}
         {!placesLoading && placesError ? <Notice text={t.couldNotLoad} /> : null}

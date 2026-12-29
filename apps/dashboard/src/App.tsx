@@ -65,6 +65,7 @@ import CostCentresPage from '@/pages/CostCentresPage'
 import PlannedPage from '@/pages/PlannedPage'
 import PeriodReportPage from '@/pages/PeriodReportPage'
 import TasksPage from '@/pages/TasksPage'
+import OnDutyPage from '@/pages/OnDutyPage'
 import QualityPage from '@/pages/QualityPage'
 import SettingsPage from '@/pages/SettingsPage'
 import WagesPage from '@/pages/WagesPage'
@@ -195,6 +196,7 @@ export default function App() {
           <Route path="labour/wages" element={lab(<WagesPage />)} />
           <Route path="labour/advances" element={lab(<AdvancesPage />)} />
           <Route path="labour/reports" element={lab(<LabourReportsPage />)} />
+          <Route path="labour/on-duty" element={lab(<OnDutyPage />)} />
           <Route path="labour/workers" element={<Moved to="/labour?view=workers" />} />
           <Route path="labour/*" element={<Moved to="/labour" />} />
 

@@ -79,6 +79,10 @@ MEMORY_AS_STATE_DEFAULT = "off"
 AI_APP_ENTRIES = "ai_app_entries"
 AI_APP_ENTRIES_MODES: frozenset[str] = frozenset({"hold", "count"})
 AI_APP_ENTRIES_DEFAULT = "hold"
+#: MOB-26 (Ilan, 29 Dec 2026: "Build on-duty mode"): site engineers check in and out with the app, and it notes when
+#: they leave and return to the site in between. Off until a company admin turns it on (PUT /duty/settings).
+ON_DUTY = "on_duty"
+ON_DUTY_DEFAULT = {"enabled": False, "start_by": "09:30"}
 CAPTURE_MODE = "capture_mode"
 CAPTURE_MODE_SAVE_FIRST = "save_first"
 CAPTURE_MODE_CONFIRM_FIRST = "confirm_first"
@@ -271,6 +275,11 @@ _SPECS: dict[str, SettingSpec] = {
             "count (counted at once, checked after)."
         ),
     ),
+    ON_DUTY: SettingSpec(
+        key=ON_DUTY,
+        default=ON_DUTY_DEFAULT,
+        description="On-duty location for site engineers: on or off, and the time they should have checked in by.",
+    ),
     CARD_REVIEW: SettingSpec(
         key=CARD_REVIEW,
         default=CARD_REVIEW_DEFAULT,
@@ -420,6 +429,7 @@ DEDICATED_ENDPOINT_KEYS: frozenset[str] = frozenset(
         JOIN_CODE,
         JOIN_REQUESTS,
         GETTING_STARTED,
+        ON_DUTY,
     }
 )
 
@@ -515,6 +525,15 @@ def module_enabled(module: str, stored: object) -> bool:
     if module in ALWAYS_ON_MODULES:
         return True
     return module in enabled_modules(stored)
+
+
+def on_duty_setting(enabled: bool, start_by: str) -> dict[str, object]:
+    """MOB-26: the on-duty setting as stored; ValueError when the time is not one."""
+    try:
+        by = datetime.time.fromisoformat(start_by.strip())
+    except ValueError as exc:
+        raise ValueError("The time must be like 09:30") from exc
+    return {"enabled": enabled, "start_by": f"{by:%H:%M}"}
 
 
 def validate(key: str, value: object) -> object:

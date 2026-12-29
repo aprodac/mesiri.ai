@@ -1,4 +1,5 @@
 import { Platform } from 'react-native'
+import * as FileSystem from 'expo-file-system/legacy'
 import { getSecret, setSecret } from './storage'
 
 // The same API the dashboard uses (production: https://api.whatsapp.mesiri.ai). Every call acts as the
@@ -119,6 +120,18 @@ export const patch = <T>(path: string, json: unknown, query?: Query) => request<
 export async function fileBody(uri: string): Promise<Blob> {
   const res = await fetch(uri)
   return res.blob()
+}
+
+/** A file on the phone as base64, for a photo inside a JSON body. */
+export async function base64Of(uri: string): Promise<string> {
+  if (Platform.OS !== 'web') return FileSystem.readAsStringAsync(uri, { encoding: 'base64' })
+  const blob = await fileBody(uri)
+  return new Promise((done, fail) => {
+    const reader = new FileReader()
+    reader.onload = () => done(String(reader.result).split(',')[1] ?? '')
+    reader.onerror = () => fail(new Error('The photo could not be read'))
+    reader.readAsDataURL(blob)
+  })
 }
 
 export const isWeb = Platform.OS === 'web'

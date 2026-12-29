@@ -527,6 +527,15 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     ],
     tip: 'It comes back off their next wages on its own.',
   },
+  '/labour/on-duty': {
+    parts: [
+      { name: 'At the site', means: 'Inside the circle around the site, or another of their own sites', tone: 'good' },
+      { name: 'Away', means: 'Outside it, and how far; they can say why', tone: 'bad' },
+      { name: 'No location', means: 'The phone was off, or location was. Not proof of anything', tone: 'attention' },
+    ],
+    steps: ['Set each site in Setup: in Google Maps press and hold on it, and paste the two numbers.', 'Engineers check in with a photo in the app, which tells them what is noted.', 'Look at what is in red, and ask.'],
+    tip: 'Nothing is noted before check-in or after check-out, and wages do not change by themselves.',
+  },
 
   // ── Subcontract ──────────────────────────────────────────────────────────────────────────────────────────────
   '/subcontract/teams': {

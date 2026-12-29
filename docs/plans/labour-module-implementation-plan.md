@@ -32,7 +32,8 @@ It is deliberately *not* a Workforce Management System or an HRMS. V1 has
 exactly one operational action: **Record Attendance**.
 
 Explicitly out of scope for V1: payroll, salary generation, leave, overtime,
-union/bonus calculation, PF/ESI, shift scheduling, GPS attendance, face
+union/bonus calculation, PF/ESI, shift scheduling, GPS attendance (since added for
+site engineers only, Ilan 29 Dec 2026: on-duty-plan.md), face
 recognition, biometrics, HR management, approval workflows, performance
 management.
 

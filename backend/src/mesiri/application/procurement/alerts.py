@@ -209,6 +209,11 @@ async def queue_reminders(conn: AsyncConnection, organization_id: uuid.UUID, *, 
 
     async with conn.begin_nested():
         queued += await queue_cube_reminders(conn, organization_id, today)
+    # MOB-26: in the evening, what stood out in the site engineers' check-ins, to the company's admins.
+    from mesiri.domains.presence.reminders import queue_duty_summary
+
+    async with conn.begin_nested():
+        queued += await queue_duty_summary(conn, organization_id, today, now)
     return queued
 
 

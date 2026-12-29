@@ -62,11 +62,12 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 
 | | |
 |---|---|
-| `app/` | Screens (expo-router): `(app)/` the four tabs, `speak.tsx`, `switch-site.tsx`, `quick-add.tsx`, `day/[section].tsx`, `form/[kind].tsx`, `attendance.tsx`, `approval/[kind].tsx`, `login.tsx` |
+| `app/` | Screens (expo-router): `(app)/` the four tabs, `speak.tsx`, `switch-site.tsx`, `quick-add.tsx`, `day/[section].tsx`, `form/[kind].tsx`, `attendance.tsx`, `approval/[kind].tsx`, `duty.tsx` (check in), `team/` (the office's view of site engineers), `login.tsx` |
 | `src/lib/mesiri.ts` | The API routes the app uses, with their shapes |
 | `src/lib/session.tsx` | Who is signed in; the working site |
 | `src/lib/day.ts` | The site's day as Today's rows |
 | `src/lib/attendance.ts` | The attendance form's rules: which reports count, the last crew, what a save sends (`pnpm check`) |
+| `src/lib/tracker.ts` | On duty (MOB-26): what the phone notes between check-in and check-out, and what waits for signal. `EXPO_PUBLIC_DUTY_EVERY_MS` shortens the 5 minutes for a test build |
 | `src/lib/i18n.tsx` | The app's words, English and Malayalam |
 | `src/lib/recorder.ts` | Voice note settings (AAC in .m4a, mono, 16 kHz, up to 60 s) |
 | `src/theme.ts` | Brand colours and sizes (48 px touch targets, 56 px main actions, 72 px mic) |

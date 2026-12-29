@@ -459,6 +459,18 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'app.whatsapp', title: 'On WhatsApp', text: '"Gave Ravi 500 advance".', mood: 'happy' },
     ],
   },
+  '/labour/on-duty': {
+    key: '/tour/on-duty',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['duty.list', 'duty.empty'],
+    steps: [
+      { target: 'duty.empty', title: 'Nothing here yet', text: 'Turn it on, then set where each site is.', mood: 'think' },
+      { target: 'duty.views', title: 'Day and Setup', text: 'Setup holds the check-in time and where each site is.' },
+      { target: 'duty.list', title: 'Who needs a look', text: 'Red lines first: late, away, no location, or no check-in.', mood: 'look' },
+      { target: 'duty.detail', title: 'Their day', text: 'Every stretch at the site and away, the reason they gave, and the check-in photo.', mood: 'think' },
+    ],
+  },
   '/labour/reports': {
     key: '/tour/labour-reports',
     version: 1,
