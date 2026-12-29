@@ -56,7 +56,7 @@ from mesiri.domains.materials.validation import (
     role_can_adjust,
 )
 from mesiri.domains.projects.router import get_auth_context
-from mesiri.domains.shared.media import assert_downloadable_url
+from mesiri.domains.shared.media import assert_downloadable_url, require_our_photo
 from mesiri.http.activity import saves_nothing
 from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
@@ -1959,6 +1959,8 @@ async def create_invoice(
         await _assert_site_in_project(
             conn, auth_context.organization_id, body.project_id, body.site_id
         )
+
+    await require_our_photo(conn, auth_context.organization_id, body.media_object_key)  # SEC-05
 
     # Resolve every line before writing anything, so an unknown material on
     # line 3 does not leave lines 1 and 2 recorded.
