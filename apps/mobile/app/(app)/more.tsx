@@ -1,9 +1,12 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Building2, ChevronRight, Languages, LogOut } from 'lucide-react-native'
+import { Building2, ChevronRight, Languages, LayoutGrid, LogOut, MapPin, Stamp } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
+import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
+import { seesTeam } from '../../src/lib/duty'
+import { useDuty } from '../../src/lib/useDuty'
 import { Button, Card, CategoryTile, Chip, Label, PageHero, Screen, SectionHead } from '../../src/components/ui'
 import { colors, family, font, radius, space } from '../../src/theme'
 
@@ -19,6 +22,9 @@ export default function More() {
   const { me, signOut } = useSession()
   const { current } = useSite()
   const router = useRouter()
+  const duty = useDuty()
+  const office = isOffice(me?.role)
+  const team = seesTeam(me?.role)
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
@@ -39,6 +45,23 @@ export default function More() {
             </Pressable>
           </Card>
         </View>
+
+        <Card>
+          <Pressable accessibilityRole="button" onPress={() => router.push(office ? '/requests' : '/approvals')} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.sand }]}>
+            <SettingIcon>{office ? <LayoutGrid size={18} color={colors.blueprint} strokeWidth={1.9} /> : <Stamp size={18} color={colors.blueprint} strokeWidth={1.9} />}</SettingIcon>
+            <Text style={[styles.big, { flex: 1 }]}>{office ? t.requests : t.approvals}</Text>
+            <ChevronRight size={20} color={colors.ink} />
+          </Pressable>
+          {team || duty.info?.enabled ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push(team ? '/team' : '/duty')} style={({ pressed }) => [styles.row, styles.next, pressed && { backgroundColor: colors.sand }]}>
+              <SettingIcon>
+                <MapPin size={18} color={colors.blueprint} strokeWidth={1.9} />
+              </SettingIcon>
+              <Text style={[styles.big, { flex: 1 }]}>{team ? t.duty.team : t.duty.title}</Text>
+              <ChevronRight size={20} color={colors.ink} />
+            </Pressable>
+          ) : null}
+        </Card>
 
         <View style={styles.section}>
           <SectionHead label={t.language} />
@@ -79,6 +102,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 12, paddingBottom: 24, gap: space.xl },
   section: { gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingHorizontal: space.md },
+  next: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
   rowPlain: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   settingIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.blueprintPale, alignItems: 'center', justifyContent: 'center' },
   big: { fontFamily: family.display, fontSize: 20, lineHeight: 24, letterSpacing: 0.2, color: colors.ink },

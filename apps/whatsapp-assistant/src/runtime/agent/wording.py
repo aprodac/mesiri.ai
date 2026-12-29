@@ -843,6 +843,20 @@ LINES: dict[str, dict[str, str]] = {
         "hindi": "अभी इस पर काम नहीं हो सका. एक मिनट बाद फिर भेजिए.",
         "hinglish": "Abhi ispe kaam nahi ho saka. Ek minute baad phir bhejo.",
     },
+    "api.photo_added": {
+        "english": "📷 Got it: {count} photos now.",
+        "manglish": "📷 Kitti: ippo {count} photos aayi.",
+        "malayalam": "📷 കിട്ടി: ഇപ്പോൾ {count} ഫോട്ടോ ആയി.",
+        "hindi": "📷 मिल गई: अब {count} फोटो हैं.",
+        "hinglish": "📷 Mil gayi: ab {count} photos hain.",
+    },
+    "api.photo_which": {
+        "english": "📷 Which work is this photo of?",
+        "manglish": "📷 Ee photo ethu work-inte aanu?",
+        "malayalam": "📷 ഈ ഫോട്ടോ ഏത് പണിയുടേതാണ്?",
+        "hindi": "📷 यह फोटो किस काम की है?",
+        "hinglish": "📷 Yeh photo kis kaam ki hai?",
+    },
     "photo.cant_read": {
         "english": "I couldn't read that photo. Please send it again, or type what it is.",
         "manglish": "Aa photo vaayikkaan pattiyilla. Onnu koodi ayakkamo, allenkil enthaanennu type cheyyamo.",

@@ -54,7 +54,7 @@ from runtime.ai_outage import (
 from runtime.release_notes import request_ref
 from runtime.team_notify import poke_watch_soon
 
-from . import bill_photo, documents, stock_images
+from . import bill_photo, documents, stock_images, work_photo
 from .agent import (
     CHANGE_READY,
     CORRECT_SAVED,
@@ -207,6 +207,9 @@ REMOVED = "Removed *{item}*."
 REMOVED_ALL = "Removed *{item}*. Nothing is waiting to save now."
 #: WA-210: after a Save of a list shown on the preview card, all saved: the card already showed every line.
 SAVED_SHORT = "✅ Saved."
+#: WA-317: a site photo that joined the work on the card, and the question when it could be of two.
+PHOTO_ADDED = "📷 Got it: {count} photos now."
+PHOTO_WHICH = "📷 Which work is this photo of?"
 COULD_NOT_READ = "I couldn't read that photo. Please send it again, or type what it is."
 NOT_NOW = "I couldn't work on that just now. Please send it again in a minute."
 NOTHING_WAITING = "There is nothing waiting to save."
@@ -339,6 +342,8 @@ class ApiWhatsApp:
         self._kept_answered: dict[str, list[str]] = {}
         #: WA-246: per voice note, whether its reply starts with what was heard (from the same preferences read).
         self._heard_shown: dict[str, bool] = {}
+        #: WA-317: messages whose picture the vision step read as the site, not a paper.
+        self._of_site: set[str] = set()
 
     # -- entry point -----------------------------------------------------------------------
 
@@ -672,6 +677,8 @@ class ApiWhatsApp:
             return ""
         if not seen:
             return ""
+        if work_photo.of_the_site(getattr(seen, "kind", None)):
+            self._of_site.add(message.correlation_id)
         if message.modality is InputModality.DOCUMENT:
             # [307]: a PDF, Word or Excel file; its name says a lot ("Preliminary_BOQ_Supermarket.docx"). The marker
             # after it stays the photo one: own_words and the language check split on it.
@@ -686,6 +693,9 @@ class ApiWhatsApp:
         started = time.monotonic()
         client = ApiClient(_actor(ctx), app=self._app)
         state: dict = {}
+        site_photo = photo_key if message.correlation_id in self._of_site else None  # WA-317
+        self._of_site.discard(message.correlation_id)
+        sent_at = message.timestamp.timestamp() if message.timestamp else time.time()
         try:
             # WA-270 step 4: with memory as state (a company setting), the model gets the code's state block and
             # today's last few messages; without it, the day's chat replayed, as before.
@@ -727,6 +737,9 @@ class ApiWhatsApp:
                 # words and the state, so the code answers and no model turn runs (SOP rule 5 said the same line).
                 await self._trace_turn(message, {"text": text, "calls": [], "nothing_to_cancel": True}, started)
                 return ReplySpec(text=_in(state.get("language"), "api.nothing_to_cancel", NOTHING_TO_CANCEL))
+            if (reply := await self._photo_by_code(
+                    ctx, state, ready, message, text, site_photo, sent_at, started)) is not None:
+                return reply
             if needs and is_dont_know(text):
                 # [232]: nobody knows: a material with no stock yet can be counted in the unit they said (a way out for
                 # the admin too); else the line is held (for the admin, or until the admin themself sets the size).
@@ -749,6 +762,7 @@ class ApiWhatsApp:
             # WEB-65: a bill photo stays with its expense whichever message the expense is made in (bill_photo.py).
             photo_now = photo_key
             photo_key = photo_key or bill_photo.carried(state, time.time())
+            site_photos = [*work_photo.carried(state, time.time()), *([site_photo] if site_photo else [])]  # WA-317
             if photo_now and (unbilled := bill_photo.unbilled_fact(state, time.time())):
                 facts = f"{facts}\n\n{unbilled}"
             # WA-277 step C: the site they reported to holds for the WORKING day (Aprodac, 7 Nov: saved at Main block
@@ -770,7 +784,7 @@ class ApiWhatsApp:
                 day_starts_at=await self._day_starts(ctx),
                 facts=facts + _working_fact(places) + unsaved_fact(state, time.time()) + (
                     f"\n\n{block}" if block else ""),
-                photo_key=photo_key,
+                photo_key=photo_key, site_photos=site_photos,
                 language=_turn_language(text, state),
                 language_chosen=bool(_chosen(state)),
                 channel=_channel(message),
@@ -841,8 +855,13 @@ class ApiWhatsApp:
             await client.close()
         if editing:
             turn = dataclasses.replace(turn, pending=edited_list(ready, turn.pending, editing["number"]))
-        if photo_key and not bill_photo.photo_on([*turn.pending, *(r.pending for r in turn.saved)], photo_key):
-            if (billed := bill_photo.on_waiting_expense(turn.pending, photo_key)) is not None:
+        left_open = question_left_open(turn.question, turn.options, turn.reply)
+        placed = work_photo.place(  # WA-317; the same work prepared twice in a turn is one piece of work
+            state, before=ready, after=_distinct(turn.pending), keys=site_photos, sent_now=bool(site_photo),
+            asked=bool(left_open or turn.held), sent_at=sent_at, now=time.time())
+        turn = dataclasses.replace(turn, pending=placed.pending)
+        if photo_key and not placed.on_card and not bill_photo.photo_on([*turn.pending, *(r.pending for r in turn.saved)], photo_key):
+            if not site_photo and (billed := bill_photo.on_waiting_expense(turn.pending, photo_key)) is not None:
                 turn = dataclasses.replace(turn, pending=billed)  # WEB-65 case 2: the expense waiting on the card
             elif photo_now and (turn.question or turn.options):
                 state["photo"] = {"key": photo_key, "at": time.time()}  # case 1: the answer makes the expense
@@ -947,8 +966,39 @@ class ApiWhatsApp:
         # WA-277 step D (New India, 11 Nov: four replies in a row began with the same three card lines, the last one
         # above a stock answer): the list did not change and the reply is about something else, so the list is
         # not drawn again; one short line says it is still waiting, with its buttons.
-        again = unchanged and not turn.options and not turn.question and not turn.not_held and not turn.nothing_held
-        reply = self._reply(words, turn.pending, state, turn.options, state.get("language"), listed=not again)
+        options = turn.options
+        if placed.ask:  # WA-317: the photo could be of either piece of work: asked once, never guessed
+            line = _in(state.get("language"), "api.photo_which", PHOTO_WHICH)
+            words, options = f"{words}\n\n{line}".strip(), placed.ask
+            state["asked"] = {"question": line, "options": options}
+        again = unchanged and not options and not turn.question and not turn.not_held and not turn.nothing_held
+        reply = self._reply(words, turn.pending, state, options, state.get("language"), listed=not again)
+        await self._save_state(ctx, state)
+        return reply
+
+    async def _photo_by_code(self, ctx: Any, state: dict, ready: list[PendingWrite], message: Any, text: str,
+                             site_photo: str | None, sent_at: float, started: float) -> ReplySpec | None:
+        """WA-317: the two photo steps the code answers itself, with no model turn: the button that says which work a
+        photo is of, and the next photos of an album. None for anything else."""
+        language = state.get("language")
+        if site_photo and not (message.text or "").strip():
+            joined = work_photo.album(state, ready, site_photo, sent_at, time.time())
+            if joined is None:
+                return None
+            pending, count = joined
+            words = _in_with(language, "api.photo_added", PHOTO_ADDED, count=str(count))
+            asked = state.get("asked") or {}
+            options = [str(o) for o in asked.get("options") or []]
+            if asked.get("question"):
+                words = f"{words}\n\n{asked['question']}"
+        elif (pending := work_photo.answered(state, ready, text, time.time())) is not None:
+            words, options = "", []
+            state["asked"] = None
+        else:
+            return None
+        await self._trace_turn(message, {"text": text, "calls": [], "photo_by_code": True,
+                                         "pending": [e.summary for e in pending]}, started)
+        reply = self._reply(words, pending, state, options, language)
         await self._save_state(ctx, state)
         return reply
 
@@ -1804,7 +1854,7 @@ class ApiWhatsApp:
     async def _save_state(self, ctx: Any, state: dict) -> None:
         remember_card(state)  # WA-263
         try:
-            await self._redis.set_json(self._key(ctx), {k: state[k] for k in ("pending", "batch", "language", "chosen_language", "cancelled", "pending_at", "awaiting_why", "recent_saves", "repeat_asked", "working_site", "asked", "size_needed", "size_choices", "retried", "editing", "previewed", "quiet", "kept", "photo", "unbilled", "unsaved", "cards",
+            await self._redis.set_json(self._key(ctx), {k: state[k] for k in ("pending", "batch", "language", "chosen_language", "cancelled", "pending_at", "awaiting_why", "recent_saves", "repeat_asked", "working_site", "asked", "size_needed", "size_choices", "retried", "editing", "previewed", "quiet", "kept", "photo", "unbilled", "unsaved", "cards", "site_photos", "photo_which", "album",
                                                                "saved_batch", "asked_id", "areas", "held", "cancel_log", "boq_asks")
                                     if state.get(k) is not None},
                                        ttl_seconds=STATE_TTL_SECONDS)

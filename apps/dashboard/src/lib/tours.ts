@@ -375,6 +375,32 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'tasks.add', title: 'Give a task', text: 'What to do, for whom, at which site, by when.', mood: 'happy' },
     ],
   },
+  '/site/quality': {
+    key: '/tour/quality',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['quality.list', 'quality.empty'],
+    steps: [
+      { target: 'quality.views', title: 'Two parts', text: 'Checks: what to look at before the work is covered. Cube tests: how strong the concrete came out.' },
+      { target: 'quality.add', title: 'Start one', text: 'Pick a ready checklist and the room, or write your own points.', mood: 'happy' },
+      { target: 'quality.list', title: 'Where each stands', text: 'What is left, what is not OK, and who passed it.', mood: 'look' },
+      { target: 'quality.empty', title: 'Nothing here', text: 'Start with the next slab: seven points, two minutes.', mood: 'think' },
+      { target: 'quality.detail', title: 'Point by point', text: 'OK, not OK or does not apply. Each answer is saved as you tap. When all are fine, pass it.', mood: 'think' },
+    ],
+  },
+  '/site/snags': {
+    key: '/tour/snags',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['tasks.list', 'tasks.empty'],
+    steps: [
+      { target: 'tasks.views', title: 'Four views', text: 'To fix, given to you, late, and fixed.' },
+      { target: 'tasks.filters', title: 'One room at a time', text: 'Pick a room, or a person, or search.' },
+      { target: 'tasks.list', title: 'Room by room', text: 'Each defect with who fixes it and by when.', mood: 'look' },
+      { target: 'tasks.empty', title: 'Nothing to fix', text: 'Walk the rooms before handover and add what you find.', mood: 'think' },
+      { target: 'tasks.add', title: 'Add a snag', text: 'What is wrong, a photo, the room, and who fixes it.', mood: 'happy' },
+    ],
+  },
   '/materials/counts': {
     key: '/tour/stock-count',
     version: 2,
@@ -431,6 +457,18 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'advances.empty', title: 'None yet', text: 'An advance given on site is told on WhatsApp.', mood: 'think' },
       { target: 'advances.give', title: 'Give one here', text: 'To a worker or a team, from a cash box or the bank.' },
       { target: 'app.whatsapp', title: 'On WhatsApp', text: '"Gave Ravi 500 advance".', mood: 'happy' },
+    ],
+  },
+  '/labour/on-duty': {
+    key: '/tour/on-duty',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['duty.list', 'duty.empty'],
+    steps: [
+      { target: 'duty.empty', title: 'Nothing here yet', text: 'Turn it on, then set where each site is.', mood: 'think' },
+      { target: 'duty.views', title: 'Day and Setup', text: 'Setup holds the check-in time and where each site is.' },
+      { target: 'duty.list', title: 'Who needs a look', text: 'Red lines first: late, away, no location, or no check-in.', mood: 'look' },
+      { target: 'duty.detail', title: 'Their day', text: 'Every stretch at the site and away, the reason they gave, and the check-in photo.', mood: 'think' },
     ],
   },
   '/labour/reports': {
@@ -1022,6 +1060,19 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'centres.list', title: 'Where the money went', text: 'A card per centre and what it is made of. Tap a part to open it.' },
       { target: 'centres.categories', title: 'Expense categories', text: 'Each expense counts in its category\'s centre. Amber rows have none: pick one, or tick several and move them at once.', mood: 'think' },
       { target: 'app.whatsapp', title: 'Ask on WhatsApp', text: '"What did we spend on diesel this month?"', mood: 'happy' },
+    ],
+  },
+  '/cost/closeout': {
+    key: '/tour/cost-closeout',
+    version: 1,
+    introFromPage: true,
+    startWhen: ['closeout.left'],
+    steps: [
+      { target: 'project.pick', title: 'Pick a project', text: 'This page works on one project at a time. Pick it here, or in the bar at the top.' },
+      { target: 'closeout.left', title: 'What is still open', text: 'The site first, then the money. Tap one to settle it on its own page; it leaves this list by itself.', mood: 'look' },
+      { target: 'closeout.money', title: 'How it ended', text: 'The budget against what was spent, and what the client was billed and has paid.', mood: 'think' },
+      { target: 'closeout.pack', title: 'For the client', text: 'One download: drawings, approvals, test reports, warranties, room photos and the quality record. No costs in it.', mood: 'happy' },
+      { target: 'app.whatsapp', title: 'Ask on WhatsApp', text: '"What is left before we close Green Villa?"', mood: 'happy' },
     ],
   },
   // Accounts (SS-46). The books keep themselves from what is recorded on WhatsApp and the dashboard; these pages read

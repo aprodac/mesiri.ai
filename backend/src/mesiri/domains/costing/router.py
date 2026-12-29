@@ -14,6 +14,7 @@ Mounted at /cost:
   GET   /projects/{project_id}/variance  green / amber / red per BOQ line over a period (a day: the site's day),
                                        labour earned against labour put on the line, with each day of the period
                                        (CC-07)
+  GET   /projects/{project_id}/closeout  the project at its end (CC-14), and as /closeout/pdf and /closeout/xlsx
 
 Rates, earned value and money are shown to the roles that see spending (``may_view_expenses``: owner, admin,
 finance, project manager), within their projects; who else sees them is decision D-CC4, not settled here. Setting a
@@ -39,7 +40,9 @@ from mesiri.domains.costing.centres import CENTRES, cost_centres
 from mesiri.domains.costing.labour import group_key, labour_by_line, share_group, suggest_for
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
+from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
+from mesiri_contracts.common.storage import ObjectStoragePort
 
 router = APIRouter(prefix="/cost", tags=["cost"], dependencies=[Depends(require_module("cost"))])
 
@@ -911,3 +914,57 @@ async def export_project(
     safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in name).strip("-")[:40] or "project"
     return Response(content=data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="mesiri-cost-{safe}-{date_to}.xlsx"'})
+
+
+# -- CC-14: the closeout report -------------------------------------------------------------------------------------
+
+
+async def _closeout(auth: AuthorizationContext, conn: AsyncConnection, project_id: uuid.UUID) -> dict:
+    from mesiri.domains.costing.closeout import report
+
+    await _project_repo(auth, conn, project_id)
+    return await report(conn, auth.organization_id, project_id, _scope(auth, project_id, None),
+                        await _today(conn, auth.organization_id), sees_client=may_manage_money(auth.role))
+
+
+def _closeout_file(r: dict, ext: str) -> dict[str, str]:
+    safe = "".join(ch if ch.isascii() and (ch.isalnum() or ch in "-_") else "-" for ch in r["project"]["name"])
+    return {"Content-Disposition": f'attachment; filename="closeout-{safe.strip("-")[:40] or "project"}-{r["date"]}.{ext}"'}
+
+
+@router.get("/projects/{project_id}/closeout")
+async def closeout(project_id: uuid.UUID, auth: AuthorizationContext = Depends(get_auth_context),
+                   conn: AsyncConnection = Depends(get_db_conn)):
+    """One project at its end: budget against spent, the BOQ planned against done, materials against the BOQ,
+    leftover stock, what suppliers are owed, the client's side (``client``: null for a project manager), and ``left``:
+    what is still open, each with its page (``domains/costing/closeout.py``)."""
+    return await _closeout(auth, conn, project_id)
+
+
+@router.get("/projects/{project_id}/closeout/xlsx")
+async def closeout_xlsx(project_id: uuid.UUID, auth: AuthorizationContext = Depends(get_auth_context),
+                        conn: AsyncConnection = Depends(get_db_conn)):
+    """The closeout report as an Excel workbook."""
+    from fastapi.responses import Response
+
+    from mesiri.domains.costing.closeout import workbook
+
+    r = await _closeout(auth, conn, project_id)
+    return Response(content=workbook(r), headers=_closeout_file(r, "xlsx"),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.get("/projects/{project_id}/closeout/pdf")
+async def closeout_pdf(project_id: uuid.UUID, auth: AuthorizationContext = Depends(get_auth_context),
+                       conn: AsyncConnection = Depends(get_db_conn),
+                       storage: ObjectStoragePort = Depends(get_object_storage)):
+    """The closeout report as a PDF on the company's letterhead."""
+    from fastapi.responses import Response
+
+    from mesiri.application.organizations.branding_admin import branding_view
+    from mesiri.domains.costing.closeout import pdf
+
+    r = await _closeout(auth, conn, project_id)
+    company = await branding_view(conn, storage, auth.organization_id) or {}
+    made = datetime.datetime.now(datetime.UTC).isoformat()
+    return Response(content=pdf(r, company, made), headers=_closeout_file(r, "pdf"), media_type="application/pdf")

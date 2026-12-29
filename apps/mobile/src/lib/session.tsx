@@ -4,6 +4,7 @@ import { loadToken, saveToken, whenSignedOut } from './api'
 import { fetchMe, fetchProjects, fetchSites, type Me, type Project, type Site } from './mesiri'
 import { getValue, setValue } from './storage'
 import { forgetKept, kept } from './kept'
+import { forgetDuty } from './tracker'
 
 // Who is signed in, and which site they are reporting for. The site is always on screen; the app
 // picks it (the one they chose last, else their first site) and they change it from the site button.
@@ -48,6 +49,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setState('signed_in')
       },
       signOut: async () => {
+        await forgetDuty()
         await saveToken(null)
         await forgetKept()
         client.clear()

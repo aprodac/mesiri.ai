@@ -65,7 +65,7 @@ You are looking at it as the person who signed in, with exactly what they may se
 
 
 #: Writes that need what only WhatsApp has (a photo the person sent).
-NOT_HERE = frozenset({"add_bill_photo"})
+NOT_HERE = frozenset({"add_bill_photo", "add_work_photo"})
 
 
 def _unauthorized(description: str = "Sign in to Mesiri") -> JSONResponse:

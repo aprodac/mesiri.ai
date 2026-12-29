@@ -215,6 +215,8 @@ def _line(number: int, entry: PendingWrite, material: dict[str, str], unit: dict
         title = _clean(body.get("work_type") or body.get("narrative") or entry.summary, 40)
         narrative = _clean(body.get("narrative"))
         note = narrative if narrative and narrative.casefold() != title.casefold() else "work done"
+        if photos := len(body.get("media_object_keys") or []):  # WA-317: seen before Save
+            note = f"{note} · {photos} photo{'s' if photos > 1 else ''}"
         if quantities:
             return SlipLine(number, "work", title, note, _amount(quantities[0].get("quantity")),
                             str(quantities[0].get("unit") or ""))
@@ -267,7 +269,7 @@ _KIND_BY_TOOL = {
     "wont_fix_issue": "issue", "resolve_issue": "issue_close", "record_expense": "expense",
     "pay_expense": "payment", "pay_supplier": "payment", "send_dpr": "send",
     "send_report_to": "send", "schedule_report": "send", "record_attendance": "labour",
-    "record_work": "work", "correct_work": "work",
+    "record_work": "work", "correct_work": "work", "add_work_photo": "work",
     "log_machines": "machine", "add_machine": "machine", "move_machine": "machine", "off_hire_machine": "machine",
     "update_schedule_activity": "schedule",
 }

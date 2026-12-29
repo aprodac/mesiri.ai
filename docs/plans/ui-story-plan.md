@@ -22,7 +22,7 @@ knows where they are and what comes next:
 | **3. Every day** | "What happened on site, what needs me?" | Today, Daily reports, Issues: the strongest part (WEB-25) |
 | **4. Run the project** | "Are we on plan, on stock, on budget?" | Planning, Materials, Procurement, Labour, Subcontract, Equipment, Cost control: built, but as nine separate drawers |
 | **5. Money** | "Who owes us, who do we owe, are we making money?" | Finance, Client billing, Accounts: built, three drawers with overlapping pages |
-| **6. Close** | "Is this project finished and settled?" | Closeout report planned (CC-14) |
+| **6. Close** | "Is this project finished and settled?" | Closeout report (CC-14, built 29 Dec) |
 
 The aim: every screen belongs to one act. The sidebar shows the acts in order. Each record links forward and back
 along the chain (request → order → delivery → bill → payment → ledger).

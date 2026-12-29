@@ -40,6 +40,7 @@ import ProjectStartPage from '@/pages/ProjectStartPage'
 import CostBudgetPage from '@/pages/CostBudgetPage'
 import CostVariancePage from '@/pages/CostVariancePage'
 import CostHomePage from '@/pages/CostHomePage'
+import CostCloseoutPage from '@/pages/CostCloseoutPage'
 import CostMaterialsPage from '@/pages/CostMaterialsPage'
 import TallyExportPage from '@/pages/TallyExportPage'
 import TrialBalancePage from '@/pages/accounts/TrialBalancePage'
@@ -64,6 +65,8 @@ import CostCentresPage from '@/pages/CostCentresPage'
 import PlannedPage from '@/pages/PlannedPage'
 import PeriodReportPage from '@/pages/PeriodReportPage'
 import TasksPage from '@/pages/TasksPage'
+import OnDutyPage from '@/pages/OnDutyPage'
+import QualityPage from '@/pages/QualityPage'
 import SettingsPage from '@/pages/SettingsPage'
 import WagesPage from '@/pages/WagesPage'
 import AdvancesPage from '@/pages/AdvancesPage'
@@ -193,6 +196,7 @@ export default function App() {
           <Route path="labour/wages" element={lab(<WagesPage />)} />
           <Route path="labour/advances" element={lab(<AdvancesPage />)} />
           <Route path="labour/reports" element={lab(<LabourReportsPage />)} />
+          <Route path="labour/on-duty" element={lab(<OnDutyPage />)} />
           <Route path="labour/workers" element={<Moved to="/labour?view=workers" />} />
           <Route path="labour/*" element={<Moved to="/labour" />} />
 
@@ -249,10 +253,13 @@ export default function App() {
           <Route path="cost" element={cst(<CostHomePage />)} />
           <Route path="cost/green-red" element={cst(<CostVariancePage />)} />
           <Route path="cost/materials" element={cst(<CostMaterialsPage />)} />
+          <Route path="cost/closeout" element={cst(<CostCloseoutPage />)} />
           <Route path="cost/budget" element={cst(<CostBudgetPage />)} />
           <Route path="cost/centres" element={cst(<CostCentresPage />)} />
           {/* TSK-02: the Tasks module (views by ?view=). The planned page it replaced moves here. */}
           <Route path="tasks" element={tsk(<TasksPage />)} />
+          <Route path="site/snags" element={tsk(<TasksPage key="snags" kind="snag" />)} />
+          <Route path="site/quality" element={tsk(<QualityPage />)} />
           <Route path="planning/tasks" element={<Moved to="/tasks" />} />
           {/* WEB-72: planned module pages (lib/module-map.ts). Only shown while "Show planned
               modules" is on; otherwise PlannedPage sends the address to Today. */}

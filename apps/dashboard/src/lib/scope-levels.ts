@@ -19,12 +19,15 @@ const LEVELS: [string, ScopeLevel][] = [
   ['/site-log', 'site'],
   ['/analytics', 'site'],
   ['/tasks', 'site'],
+  ['/site/quality', 'site'],
+  ['/site/snags', 'site'],
   ['/site/approvals', 'company'],
   // Site
   ['/labour', 'site'],
   ['/labour/wages', 'site'],
   ['/labour/advances', 'site'],
   ['/labour/reports', 'site'],
+  ['/labour/on-duty', 'site'],
   ['/materials', 'site'],
   ['/materials/requests', 'site'],
   ['/materials/counts', 'company'],
@@ -75,6 +78,7 @@ const LEVELS: [string, ScopeLevel][] = [
   ['/cost/centres', 'site'],
   ['/cost/materials', 'project'],
   ['/cost/budget', 'project'],
+  ['/cost/closeout', 'project'],
   // Plan
   ['/boq', 'project'],
   ['/planning/setup', 'project'],

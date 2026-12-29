@@ -738,6 +738,33 @@ class PostgresDprRepository:
                 },
             )
         ).mappings().all()
+        # MOB-24: attendance sent and not saved yet. ``counted_line_sql`` leaves it out (WA-77: only saved figures
+        # count), so it goes to the review list alone (`items`), where the Approvals inbox already counts it. Before,
+        # a manager was asked to confirm attendance that no list showed.
+        unsaved_labour_rows = (
+            await self._conn.execute(
+                text(
+                    f"""
+                    SELECT lar.id AS report_id, lal.worker_name, lal.trade, lal.headcount,
+                           lal.daily_wage, lal.contractor
+                    FROM labour_attendance_lines lal
+                    JOIN labour_attendance_reports lar ON lar.id = lal.report_id
+                    WHERE lar.organization_id = :org_id
+                      AND lar.project_id = :project_id
+                      AND lar.site_id = :site_id
+                      AND lar.occurred_date = :report_date
+                      AND {live_report_sql("lar")}
+                      AND NOT ({fact_review.counted_sql(fact_review.LABOUR_REPORT, "lar.id")})
+                    """
+                ),
+                {
+                    "org_id": organization_id,
+                    "project_id": project_id,
+                    "site_id": site_id,
+                    "report_date": report_date,
+                },
+            )
+        ).mappings().all()
 
         material_query = text(
             f"""
@@ -853,7 +880,7 @@ class PostgresDprRepository:
                 fact_review.SITE_ISSUE, [row["id"] for row in issue_rows]
             ),
             fact_review.LABOUR_REPORT: await reviews.states_for(
-                fact_review.LABOUR_REPORT, list({row["report_id"] for row in labour_rows})
+                fact_review.LABOUR_REPORT, list({row["report_id"] for row in (*labour_rows, *unsaved_labour_rows)})
             ),
             fact_review.MATERIAL_RECEIPT: await reviews.states_for(
                 fact_review.MATERIAL_RECEIPT,
@@ -933,7 +960,7 @@ class PostgresDprRepository:
             payload=with_drafts,
             activity_rows=every_row["activities"],
             issue_rows=every_row["issues"],
-            labour_lines=every_row["labour"],
+            labour_lines=[*every_row["labour"], *(dict(row) for row in unsaved_labour_rows)],
             material_movement_rows=every_row["materials"],
             review_states=review_states,
         )

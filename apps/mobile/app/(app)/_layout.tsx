@@ -7,6 +7,7 @@ export default function AppTabs() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="site" />
       <Tabs.Screen name="requests" />
+      <Tabs.Screen name="approvals" />
       <Tabs.Screen name="more" />
     </Tabs>
   )

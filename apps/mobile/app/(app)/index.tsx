@@ -5,12 +5,15 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
 import { fetchMaterials, fetchRequests, fetchSiteDay, fetchUnits, sendDprNow, type MaterialRequest } from '../../src/lib/mesiri'
 import { kept } from '../../src/lib/kept'
+import { isOffice, waitingQuery } from '../../src/lib/approvals'
+import { recentAttendance, registerWorkers } from '../../src/lib/crew'
 import { personName, todayFor, useSession, useSite } from '../../src/lib/session'
 import { dayLines, reportOf } from '../../src/lib/day'
 import { useSignal } from '../../src/lib/outbox'
 import { ApiError } from '../../src/lib/api'
-import { ArrowUpRight } from 'lucide-react-native'
+import { ArrowUpRight, Plus } from 'lucide-react-native'
 import { Button, CategoryTile, DayRow, Label, Loading, Notice, ScaleBar, Screen, SectionHead, SiteButton, Status, TimeChip, TitleBlock } from '../../src/components/ui'
+import { DutyCard } from '../../src/components/DutyCard'
 import { OutboxPanel } from '../../src/components/OutboxPanel'
 import { category, colors, family, font, radius, space, type Category } from '../../src/theme'
 
@@ -34,6 +37,8 @@ export default function Today() {
   const signedIn = !!me
   useQuery({ queryKey: ['materials'], queryFn: kept('materials', fetchMaterials), staleTime: 10 * 60_000, enabled: signedIn })
   useQuery({ queryKey: ['units'], queryFn: kept('units', fetchUnits), staleTime: 60 * 60_000, enabled: signedIn })
+  useQuery({ ...registerWorkers, enabled: signedIn })
+  useQuery({ ...recentAttendance(current?.project.id ?? '', siteId ?? '', date), enabled: signedIn && !!siteId })
 
   const send = useMutation({
     mutationFn: () => sendDprNow(current!.project.id),
@@ -52,6 +57,8 @@ export default function Today() {
     queryFn: kept(`requests:${siteId}`, () => fetchRequests(current!.project.id, siteId as string)),
     enabled: !!siteId,
   })
+
+  const waiting = useQuery({ ...waitingQuery, enabled: isOffice(me?.role) })
 
   const lines = day.data ? dayLines(day.data, t) : []
   const done = lines.filter((l) => l.tone !== 'todo').length
@@ -77,6 +84,19 @@ export default function Today() {
       ref: [r.ref, r.orders[0]?.vendor_name, r.decision_note].filter(Boolean).join(' · '),
       act: t.see,
       go: () => router.push('/requests'),
+    })
+  }
+  // MOB-24: a manager's own decisions, over all their projects.
+  if (waiting.data?.total) {
+    needs.unshift({
+      key: 'approvals',
+      cat: 'work',
+      urgency: waiting.data.urgent ? 'overdue' : 'answered',
+      chip: t.nWaiting(waiting.data.total).toUpperCase(),
+      what: waiting.data.items[0]?.title ?? t.approvals,
+      ref: t.approvals,
+      act: t.see,
+      go: () => router.push('/approvals'),
     })
   }
   const openIssues = day.data?.day?.open_issues ?? 0
@@ -135,6 +155,7 @@ export default function Today() {
           </Pressable>
         </TitleBlock>
 
+        <DutyCard />
         <OutboxPanel />
         {placesLoading ? <Loading label={t.loading} /> : null}
         {!placesLoading && placesError ? <Notice text={t.couldNotLoad} /> : null}
@@ -167,7 +188,10 @@ export default function Today() {
             {day.isError ? <Notice text={day.error instanceof ApiError ? day.error.message : t.couldNotLoad} /> : null}
             {lines.length ? (
               <View style={{ gap: space.sm }}>
-                <SectionHead label={t.theDay} />
+                <SectionHead
+                  label={t.theDay}
+                  right={<Button small kind="secondary" label={t.add} icon={<Plus size={16} color={colors.ink} strokeWidth={2.4} />} onPress={() => router.push('/quick-add')} />}
+                />
                 <View style={styles.day}>
                   {lines.map((line, i) => (
                     <DayRow

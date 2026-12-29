@@ -41,6 +41,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[Depends(requir
 
 Source = Literal["web", "whatsapp"]
 Priority = Literal["normal", "high", "urgent"]
+Kind = Literal["task", "snag"]
 
 
 def _clean(value: str | None) -> str | None:
@@ -50,8 +51,15 @@ def _clean(value: str | None) -> str | None:
     return value or None
 
 
+class FileIn(BaseModel):
+    """A photo or PDF sent from the web: base64, 700 KB at most (``expenses/bill_file.py``)."""
+    data_base64: str
+    content_type: str
+
+
 class TaskIn(BaseModel):
     project_id: uuid.UUID
+    kind: Kind = Field(default="task", description="snag: a defect to fix before handover (QC-01)")
     title: str = Field(min_length=1, max_length=200, description="What to do, in a line: 'Tie steel for grid B'")
     notes: str | None = Field(default=None, max_length=2000)
     site_id: uuid.UUID | None = None
@@ -69,7 +77,9 @@ class TaskIn(BaseModel):
     planned_item_id: uuid.UUID | None = Field(default=None, description="The BOQ line the work counts against")
     expected_quantity: Decimal | None = Field(default=None, gt=0, description="How much of the BOQ line is expected")
     site_issue_id: uuid.UUID | None = Field(default=None, description="The site issue this task fixes")
+    quality_check_id: uuid.UUID | None = Field(default=None, description="The quality check that found this snag")
     media_object_key: str | None = None
+    file: FileIn | None = None
     source: Source = "web"
 
     _strip = field_validator("title", "notes", "site", "assignee", "assignee_team", "place")(_clean)
@@ -94,12 +104,6 @@ class TaskPatch(BaseModel):
     source: Source = "web"
 
     _strip = field_validator("title", "notes", "assignee_team")(_clean)
-
-
-class FileIn(BaseModel):
-    """A photo or PDF sent from the web: base64, 700 KB at most (``expenses/bill_file.py``)."""
-    data_base64: str
-    content_type: str
 
 
 class StatusIn(BaseModel):
@@ -160,7 +164,7 @@ async def _check_photo(conn: AsyncConnection, auth: AuthorizationContext, key: s
         raise HTTPException(status_code=404, detail="Photo not found")
 
 
-def _read_file(body: StatusIn | CommentIn) -> tuple[bytes, str, str] | None:
+def _read_file(body: TaskIn | StatusIn | CommentIn) -> tuple[bytes, str, str] | None:
     """The web file, checked before anything is written; a 422 the person can read when it is not usable."""
     if body.file is None:
         return None
@@ -193,7 +197,7 @@ def _choose(message: str, options: list[str]) -> HTTPException:
 # -- shape -------------------------------------------------------------------------------------------------------------
 
 def _out(task: dict[str, Any], today: datetime.date, progress: dict | None = None) -> dict[str, Any]:
-    keep = ("id", "project_id", "project_name", "site_id", "site_name", "number", "title", "notes", "status",
+    keep = ("id", "kind", "quality_check_id", "project_id", "project_name", "site_id", "site_name", "number", "title", "notes", "status",
             "priority", "due_date", "assignee_user_id", "assignee_name", "assignee_vendor_id",
             "assignee_vendor_name", "assignee_team", "place_id", "place_name", "work_package_id", "activity_name",
             "planned_item_id", "expected_quantity", "site_issue_id", "blocked_reason", "started_at", "done_at",
@@ -229,6 +233,7 @@ async def list_tasks(
     status: str | None = Query(default=None, description="open, doing, blocked, done, cancelled, or 'live' (the "
                                                          "first three, the default) or 'all'; several with commas"),
     due: Literal["overdue", "today", "week"] | None = None,
+    kind: Kind | None = Query(default=None, description="Only tasks, or only snags; both when left out"),
     q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=200, ge=1, le=500),
     auth: AuthorizationContext = Depends(get_auth_context),
@@ -250,7 +255,7 @@ async def list_tasks(
     scope = None if auth.project_scope.grants_all_org_projects else set(auth.project_scope.project_ids)
     rows = await store.listing(conn, auth.organization_id, project_ids=scope, project_id=project_id, site_id=site_id,
                                statuses=statuses, assignee_user_id=user_id, assignee_vendor_id=vendor_id, q=_clean(q),
-                               limit=limit)
+                               limit=limit, kind=kind)
     today = await _today(conn, auth)
     rows = [r for r in rows if _visible(auth, r) and _due_fits(r, due, today)]
     rows.sort(key=lambda r: logic.sort_key(r, today))
@@ -314,7 +319,8 @@ async def options(project_id: uuid.UUID, auth: AuthorizationContext = Depends(ge
 
 @router.post("", status_code=201)
 async def create_task(body: TaskIn, auth: AuthorizationContext = Depends(get_auth_context),
-                      conn: AsyncConnection = Depends(get_db_conn)):
+                      conn: AsyncConnection = Depends(get_db_conn),
+                      object_storage: ObjectStoragePort = Depends(get_object_storage)):
     """Give a task. The site, the person and the place can be said in words; words that fit several or none are
     refused (422) with the choices, so the caller can ask which. Refused for finance and supervisors (D-T2)."""
     org = auth.organization_id
@@ -322,7 +328,7 @@ async def create_task(body: TaskIn, auth: AuthorizationContext = Depends(get_aut
         raise HTTPException(status_code=403, detail="Only an owner, admin, project manager or site engineer gives tasks")
     if not _project_in_scope(auth, body.project_id) or await store.project(conn, org, body.project_id) is None:
         raise HTTPException(status_code=404, detail="Project not found")
-    v = body.model_dump(exclude={"project_id", "site", "assignee", "place", "media_object_key", "source"})
+    v = body.model_dump(exclude={"project_id", "site", "assignee", "place", "media_object_key", "file", "source"})
     if body.site_id is None and body.site:
         found = logic.pick(body.site, await store.sites(conn, org, body.project_id), lambda s: s["name"])
         if found.item is None:
@@ -346,12 +352,14 @@ async def create_task(body: TaskIn, auth: AuthorizationContext = Depends(get_aut
     errors = await store.link_errors(conn, org, body.project_id, v)
     if errors:
         raise HTTPException(status_code=422, detail="; ".join(errors))
+    file = _read_file(body)
     await _check_photo(conn, auth, body.media_object_key)
 
     number = await store.next_number(conn, body.project_id)
     task_id = await store.insert(conn, org, body.project_id, number, v, source=body.source, user_id=auth.user_id)
+    key = await _keep_file(object_storage, auth, task_id, file, body.media_object_key)
     await store.add_event(conn, org, task_id, "created", user_id=auth.user_id, source=body.source,
-                          to_status=logic.OPEN, media_object_key=body.media_object_key)
+                          to_status=logic.OPEN, media_object_key=key)
     return await _shaped(conn, auth, task_id)
 
 

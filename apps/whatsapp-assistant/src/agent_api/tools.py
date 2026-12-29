@@ -294,8 +294,13 @@ ALLOWED: tuple[Allowed, ...] = (
         "record_work", "POST", "/progress/activities",
         "Prepare work done at a site on a day: what was done, and quantities in the unit they said. place: the "
         "floor / room in their words when they said one ('first floor Room-2', 'FF R2', 'onnam nila kitchen'); "
-        "finished true only when they said that work is finished there ('plastering done in R2')." + _WRITE,
-        hide=("source",), fixed=(("source", "whatsapp_text"),),
+        "finished true only when they said that work is finished there ('plastering done in R2'). A photo of the work is attached by itself." + _WRITE,
+        hide=("source", "media_object_keys"), fixed=(("source", "whatsapp_text"),),
+    ),
+    Allowed(
+        "add_work_photo", "POST", "/progress/activities/{activity_id}/photos",
+        "Prepare adding this message's site photo to work already saved (its activity_id from the records saved in this "
+        "chat, or work_progress); the photo is attached by itself." + _WRITE, hide=("media_object_keys",),
     ),
     Allowed("list_issues", "GET", "/progress/issues", "Site issues (problems, delays), open or closed."),
     Allowed("report_issue", "POST", "/progress/issues", "Prepare a site issue (a problem or delay at a site)." + _WRITE,
@@ -461,6 +466,11 @@ ALLOWED: tuple[Allowed, ...] = (
             "work done so far), received, used, on_hand, on_order, used_over_work (above zero: more used than the "
             "work accounts for), still_needed, short_by (to finish beyond on hand and on order), colour and reason; "
             "worst first. lines_without_norms: BOQ lines whose materials are not set."),
+    Allowed("closeout_report", "GET", "/cost/projects/{project_id}/closeout",
+            "One project at its end (CC-14). left: what is still open before it can be closed (label, count, amount), "
+            "the site's first, then the money. budget (budget, spent, difference), work (BOQ lines finished of count), "
+            "stock (leftover, total value), suppliers (what each is owed), wages_due, and the contract "
+            "(contract_value, billed before GST, received, owed, retention_left, not_billed; null when not theirs to see)."),
     Allowed("labour_not_on_boq", "GET", "/cost/projects/{project_id}/labour",
             "The project's attendance per site, day and trade (date_from / date_to, default the last 30 days; "
             "unallocated=true for only what is on no BOQ line; to_confirm=true for that and what Mesiri put on lines "

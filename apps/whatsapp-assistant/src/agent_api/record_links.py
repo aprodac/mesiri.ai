@@ -22,6 +22,7 @@ RECORD_PAGES: dict[str, str | None] = {
     "record_usage": "site_day",
     "record_transfer": "site_day",
     "record_work": "site_day",
+    "add_work_photo": None,  # WA-317: only the work's id is in the request, not its site and day
     "correct_work": None,  # the entry's site and day are not in the request (only its id)
     "report_issue": "site_day",
     "resolve_issue": "issues",

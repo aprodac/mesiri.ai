@@ -69,10 +69,11 @@ AREAS: dict[str, Area] = {
          "supplier_payables", "supplier_account", "pay_supplier", "link_bill_deliveries", "add_expense_category",
          "ra_bills", "receivables", "work_not_billed", "retention_held", "cash_ahead", "record_client_receipt")),
     "plan_and_cost": Area(
-        "the plan and the budget: the schedule and its dates, the material plan, cost against budget, materials "
+        "the plan and the budget: the schedule and its dates, the material plan, cost against budget, what is left "
+        "before a project can be closed, materials "
         "and labour against the BOQ, progress floor by floor, finding a drawing or a document, what a drawing says",
         ("schedule", "update_schedule_activity", "material_plan", "cost_today", "budget_vs_actual",
-         "materials_vs_boq", "labour_not_on_boq", "put_labour_on_boq", "place_progress", "find_documents",
+         "materials_vs_boq", "closeout_report", "labour_not_on_boq", "put_labour_on_boq", "place_progress", "find_documents",
          "drawing_facts")),
     "subcontractors": Area(
         "subcontractors: a work order, measured work, a subcontractor's bill (record, approve, reject), an advance "

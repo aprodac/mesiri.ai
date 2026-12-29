@@ -331,13 +331,14 @@ class ApiTurn:
 #: already saved, the same within this many hours, is asked about once before it is prepared again.
 REPEAT_WINDOW_S = 24 * 3600
 #: Body fields that say how or when it was sent, not what it is.
-_NOT_WHAT = frozenset({"channel", "source", "photo_object_key", "receipt_photo_key", "notes", "client_ref"})
+_NOT_WHAT = frozenset({"channel", "source", "photo_object_key", "receipt_photo_key", "notes", "client_ref",
+                       "media_object_keys"})
 
 
 def create_fingerprint(tool: str, method: str, path: str, body: dict[str, Any]) -> str | None:
     """What a create IS (tool, route, its fields; text case- and space-insensitive), or None for anything that isn't a
     create. Two prepares with the same fingerprint make the same record twice."""
-    if method != "POST":
+    if method != "POST" or tool == WORK_PHOTO_TOOL:  # WA-317: another photo of the same work is not a repeat
         return None
 
     def norm(v: Any) -> Any:
@@ -706,6 +707,9 @@ LANGUAGE_LINES = {
 ASK = "ask"
 #: Body field the code fills with the photo of this message (a bill), never the model.
 PHOTO_FIELD = "media_object_key"
+#: WA-317: the site photos on a piece of work, and the tool that adds them to work already saved (``work_photo.py``).
+PHOTOS_FIELD = "media_object_keys"
+WORK_PHOTO_TOOL = "add_work_photo"
 #: WA-135: the channel value the tools fix (``recorded_via`` / ``source``) is replaced by the one
 #: the message really came by, so a sheet photo or a voice note is not recorded as typed text.
 TEXT_CHANNEL = "whatsapp_text"
@@ -815,7 +819,7 @@ class ApiAgent:
     async def run(self, client: ApiClient, text: str, *, history: list[ChatMessage] | None = None,
                   ready: list[PendingWrite] | None = None, sender_name: str = "",
                   timezone: str = "Asia/Kolkata", correlation_id: str | None = None,
-                  facts: str = "", photo_key: str | None = None, language: str | None = None,
+                  facts: str = "", photo_key: str | None = None, site_photos: list[str] | None = None, language: str | None = None,
                   actions: dict[str, tuple[ToolSpec, Any]] | None = None,
                   channel: str = TEXT_CHANNEL, recent_saves: list[dict[str, Any]] | None = None,
                   repeat_ok: list[str] | None = None, places: Places | None = None,
@@ -827,7 +831,8 @@ class ApiAgent:
                   cancelled: list[dict[str, Any]] | None = None) -> ApiTurn:
         """``facts``: what the agent starts from (projects, sites, materials, units), read
         before the model runs. ``photo_key``: the photo this message carried; a write that
-        takes a photo (an expense) gets it attached by the code. ``actions``: tools the caller
+        takes a photo (an expense) gets it attached by the code. ``site_photos``: photos of the site from this message
+        or waiting for its answer, for ``add_work_photo`` (WA-317). ``actions``: tools the caller
         runs itself, by name: ``(spec, async handler(arguments) -> content)``. ``channel``: how the
         message came (``whatsapp_text`` | ``whatsapp_voice`` | ``whatsapp_image``), recorded on the entry.
         ``places``: the person's projects and sites; with it, the code decides the site of every report ([213]).
@@ -1401,6 +1406,12 @@ class ApiAgent:
                                  word=str(arguments.get(MATERIAL_SAID) or ""))
             if photo_key and tool.is_write and PHOTO_FIELD in tool.hidden and PHOTO_FIELD not in body:
                 body[PHOTO_FIELD] = photo_key
+            if name == WORK_PHOTO_TOOL:
+                if not site_photos:  # WA-317: only a photo of the site they sent, never a paper, never from words alone
+                    return ToolOutcome(content={"error": (
+                        "There is no photo of the site in this message (a bill, a sheet or another paper never goes on "
+                        "work), so nothing was added. Say so in one line and ask them to send the site photo.")})
+                body[PHOTOS_FIELD] = list(site_photos)
             if name == BILL_TOOL and not photo_key:
                 # WEB-65: a bill is added only from a photo they sent; never from words alone.
                 return ToolOutcome(content={"error": (

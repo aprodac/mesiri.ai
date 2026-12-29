@@ -144,6 +144,27 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   '/tasks?view=overdue': { parts: [{ name: 'Days late', means: 'How long past its day', tone: 'bad' }] },
   '/tasks?view=done': { parts: [{ name: 'Done', means: 'Finished tasks, newest first', tone: 'good' }] },
 
+  '/site/quality': {
+    parts: [
+      { name: 'Not OK', means: 'Put it right, then answer it again', tone: 'bad' },
+      { name: 'Ready to pass', means: 'Every point answered; someone passes it by name', tone: 'attention' },
+      { name: 'Passed', means: 'Locked: the work can go on', tone: 'good' },
+      { name: 'Low at 7 days', means: 'Under 65% of the grade: an early warning only', tone: 'attention', find: 'quality.views' },
+      { name: 'Below grade', means: 'Under the grade at 28 days: ask your engineer', tone: 'bad', find: 'quality.views' },
+    ],
+    steps: ['Start a check before the work is covered.', 'Answer each point; add a photo where it matters.', 'Pass it.'],
+    tip: 'A cube result here is a guide for one set. Your engineer accepts the concrete by IS 456, over several sets.',
+  },
+  '/site/snags': {
+    parts: [
+      { name: 'To fix', means: 'Still open, room by room' },
+      { name: 'Late', means: 'Past its day, not fixed', tone: 'bad' },
+      { name: 'Fixed', means: 'Closed, best with a photo', tone: 'good' },
+    ],
+    steps: ['Walk the room and add each defect with a photo.', 'Give it to someone with a day.', 'Close it with a photo when fixed.'],
+    tip: 'A snag is also in the Tasks list of the person it is for.',
+  },
+
   // ── Plan ─────────────────────────────────────────────────────────────────────────────────────────────────────
   '/planning/setup': {
     steps: ['Set the stage and contract dates.', 'Upload the estimate Excel: it becomes the BOQ.', 'Make the schedule.', 'Add the site team and suppliers.'],
@@ -287,6 +308,15 @@ export const PAGE_HELP: Record<string, PageHelp> = {
       { name: 'Expense categories', means: 'An expense counts in the centre of its category' },
     ],
     tip: 'Deliveries, attendance and machines find their centre by themselves. A subcontract bill is always Subcontract.',
+  },
+  '/cost/closeout': {
+    parts: [
+      { name: 'Still open', means: 'What is recorded and not settled yet; each opens its page', tone: 'attention' },
+      { name: 'Leftover stock', means: 'Materials still at site, at the average rate paid' },
+      { name: 'Owed to suppliers', means: 'Bills and deliveries not paid, subcontractors too' },
+      { name: 'Handover pack', means: 'A ZIP for the client: papers, room photos and the quality record, no costs' },
+    ],
+    tip: 'Mesiri only knows what was recorded. Walk the site before you hand over.',
   },
 
   // ── Materials ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -496,6 +526,15 @@ export const PAGE_HELP: Record<string, PageHelp> = {
       { name: 'Outstanding', means: 'Still to come back', tone: 'attention' },
     ],
     tip: 'It comes back off their next wages on its own.',
+  },
+  '/labour/on-duty': {
+    parts: [
+      { name: 'At the site', means: 'Inside the circle around the site, or another of their own sites', tone: 'good' },
+      { name: 'Away', means: 'Outside it, and how far; they can say why', tone: 'bad' },
+      { name: 'No location', means: 'The phone was off, or location was. Not proof of anything', tone: 'attention' },
+    ],
+    steps: ['Set each site in Setup: in Google Maps press and hold on it, and paste the two numbers.', 'Engineers check in with a photo in the app, which tells them what is noted.', 'Look at what is in red, and ask.'],
+    tip: 'Nothing is noted before check-in or after check-out, and wages do not change by themselves.',
   },
 
   // ── Subcontract ──────────────────────────────────────────────────────────────────────────────────────────────

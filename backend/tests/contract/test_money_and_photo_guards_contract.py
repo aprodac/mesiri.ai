@@ -105,12 +105,13 @@ async def test_every_route_that_takes_a_stored_photo_is_known_here(client, world
     takes = {
         f"{method.upper()} {path}" for path, ops in spec["paths"].items() for method, op in ops.items()
         for media in op.get("requestBody", {}).get("content", {}).values()
-        if {"media_object_key", "photo_key"} & set(
+        if {"media_object_key", "media_object_keys", "photo_key"} & set(
             schemas.get(media["schema"].get("$ref", "").rsplit("/", 1)[-1], {}).get("properties", {}))
     }
     assert takes == {
         "POST /expenses", "POST /expenses/{expense_id}/attachments", "POST /materials/invoices",
         "POST /subcontracts/work-orders/{wo_id}/bills", "POST /subcontracts/work-orders/{wo_id}/bills/check",  # saves nothing
         "POST /subcontracts/work-orders/{wo_id}/measurements", "POST /partner/bills",
+        "POST /progress/activities", "POST /progress/activities/{activity_id}/photos",  # WA-317
         "POST /tasks", "POST /tasks/{task_id}/status", "POST /tasks/{task_id}/comments",
     }

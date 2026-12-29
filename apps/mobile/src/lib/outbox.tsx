@@ -3,11 +3,12 @@ import { AppState, Platform } from 'react-native'
 import NetInfo from '@react-native-community/netinfo'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useQueryClient } from '@tanstack/react-query'
-import { ApiError, fileBody } from './api'
+import { ApiError, base64Of, fileBody } from './api'
 import { newKey, saveRecord, sendTap, sendText, sendVoice, type AssistantResponse } from './mesiri'
 import { getValue, setValue } from './storage'
 import { useSession } from './session'
 import { useOnline } from './online'
+import { stampSent } from './tracker'
 
 // MOB-07: nothing said or filled in on site is lost for want of signal. Every voice note, typed message and form
 // save goes through this outbox: kept on the phone (the recording copied out of the recorder's cache), sent at once
@@ -65,10 +66,10 @@ function backoff(attempts: number): number {
 
 const noSignal = (e: unknown) => e instanceof ApiError && e.status === 0
 
-async function keepFile(uri: string, id: string): Promise<string> {
+async function keepFile(uri: string, id: string, ext = 'm4a'): Promise<string> {
   if (WEB || !DIR) return uri // the web build is for looking only: its blob lives as long as the tab
   await FileSystem.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => undefined)
-  const to = `${DIR}${id}.m4a`
+  const to = `${DIR}${id}.${ext}`
   await FileSystem.copyAsync({ from: uri, to })
   return to
 }
@@ -86,7 +87,7 @@ interface Outbox {
   reachable: boolean
   sendVoice: (uri: string, contentType: string, seconds: number, place: string) => Promise<Sent>
   sendText: (text: string, place: string) => Promise<Sent>
-  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string }) => Promise<Sent>
+  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null }) => Promise<Sent>
   retry: (id: string) => void
   dismiss: (id: string) => void
   take: (id: string) => OutboxItem | undefined
@@ -134,6 +135,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
     void client.invalidateQueries({ queryKey: ['site-day'] })
     void client.invalidateQueries({ queryKey: ['stock'] })
     void client.invalidateQueries({ queryKey: ['requests'] })
+    void client.invalidateQueries({ queryKey: ['attendance'] })
   }, [client])
 
   /** One try at one item. Answered and saved records leave the list; a later answer stays for Today. */
@@ -147,7 +149,8 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         } else if (item.kind === 'text') {
           answer = await sendText(item.text as string, item.id)
         } else {
-          await saveRecord(item.method as string, item.path as string, item.body ?? {}, item.id)
+          const photo = item.fileUri ? { photo: { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } } : {}
+          await saveRecord(item.method as string, item.path as string, { ...item.body, ...photo }, item.id)
           if (item.removeId) void sendTap(item.removeId).catch(() => undefined)
         }
         refresh()
@@ -227,8 +230,10 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
   const submit = React.useCallback(
     async (item: OutboxItem): Promise<Sent> => {
       commit([...itemsRef.current, item])
-      if (!connected.current) return { status: 'queued' }
-      return attempt(item, true)
+      const sent = connected.current ? await attempt(item, true) : ({ status: 'queued' } as const)
+      // MOB-26: on duty, from where it was sent; nothing is read or kept while the mode is off.
+      if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'voice' ? 'Voice note' : 'Message')
+      return sent
     },
     [attempt, commit],
   )
@@ -258,7 +263,10 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         return submit({ ...item, fileUri: await keepFile(uri, item.id), contentType })
       },
       sendText: (text, place) => submit({ ...base('text', place, text), text }),
-      saveRecord: (r) => submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId }),
+      saveRecord: async (r) => {
+        const fileUri = r.photoUri ? await keepFile(r.photoUri, r.key, 'jpg') : undefined
+        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, fileUri })
+      },
       retry: (id) => {
         update(id, { status: 'waiting', nextAt: 0, error: undefined })
         void flush()

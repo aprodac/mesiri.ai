@@ -180,6 +180,7 @@ Some apps and packages have their own `AGENTS.md` with deeper architectural cons
 | Path | Document |
 |---|---|
 | `apps/whatsapp-assistant/` | [apps/whatsapp-assistant/AGENTS.md](apps/whatsapp-assistant/AGENTS.md) |
+| On-duty mode: site engineers' check-in, location and photo (MOB-26) | New module `backend/src/mesiri/domains/presence/` (people on staff at a site; not crew attendance in `labour`, not Workforce or Payroll, which it never touches); `apps/mobile/` and the dashboard's Labour group; migration `0573` | [docs/plans/on-duty-plan.md](docs/plans/on-duty-plan.md) | done |
 | `apps/dashboard/` (tours, walkthroughs, Learn page) | [docs/engineering/LEARN_AND_TOURS.md](docs/engineering/LEARN_AND_TOURS.md), loaded by [apps/dashboard/CLAUDE.md](apps/dashboard/CLAUDE.md) |
 
 ---

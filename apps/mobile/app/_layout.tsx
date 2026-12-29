@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '../src/lib/i18n'
 import { SessionProvider, SiteProvider, useSession } from '../src/lib/session'
 import { OutboxProvider } from '../src/lib/outbox'
+import { DutyProvider } from '../src/lib/useDuty'
 import { useFonts } from 'expo-font'
 import { ArchivoNarrow_600SemiBold } from '@expo-google-fonts/archivo-narrow/600SemiBold'
 import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow/700Bold'
@@ -17,7 +18,9 @@ import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Me
 import { colors } from '../src/theme'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+  // "always": with no signal a read falls back to the phone's kept copy and a save goes to the outbox (MOB-07); the
+  // library's own wait for a connection (which only the browser build does) would hold both back.
+  defaultOptions: { queries: { retry: 1, staleTime: 30_000, networkMode: 'always' }, mutations: { networkMode: 'always' } },
 })
 
 /** Signed out → the sign-in screen; signed in → the app. Nothing else decides where you are. */
@@ -37,7 +40,13 @@ function Gate() {
       <Stack.Screen name="login" />
       <Stack.Screen name="speak" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="switch-site" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+      <Stack.Screen name="quick-add" options={{ presentation: 'transparentModal', animation: 'fade' }} />
       <Stack.Screen name="day/[section]" />
+      <Stack.Screen name="attendance" />
+      <Stack.Screen name="approval/[kind]" />
+      <Stack.Screen name="duty" />
+      <Stack.Screen name="team/index" />
+      <Stack.Screen name="team/[user]" />
       <Stack.Screen name="form/[kind]" />
     </Stack>
   )
@@ -63,8 +72,10 @@ export default function RootLayout() {
           <SessionProvider>
             <SiteProvider>
               <OutboxProvider>
-                <StatusBar style="dark" />
-                <Gate />
+                <DutyProvider>
+                  <StatusBar style="dark" />
+                  <Gate />
+                </DutyProvider>
               </OutboxProvider>
             </SiteProvider>
           </SessionProvider>

@@ -39,6 +39,10 @@ export function StatusChip({ status }: { status: TaskStatus }) {
   return <span className={cn('inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold', look.chip)}>{look.label}</span>
 }
 
+export function SnagChip() {
+  return <span className="inline-flex items-center rounded-md bg-draft-soft px-1.5 py-0.5 text-xs font-semibold text-draft">Snag</span>
+}
+
 export function TaskDetail({ task: row, today, inSheet = false }: { task: Task; today: string; inSheet?: boolean }) {
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -93,6 +97,7 @@ export function TaskDetail({ task: row, today, inSheet = false }: { task: Task; 
       <header className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="font-semibold text-foreground tabular-nums">{t.ref}</span>
+          {t.kind === 'snag' && <SnagChip />}
           <ProjectDot id={t.project_id} />
           <span className="truncate">{t.project_name}{t.site_name ? ` › ${t.site_name}` : ''}</span>
           {t.source === 'whatsapp' && <WhatsAppMark />}
@@ -120,7 +125,7 @@ export function TaskDetail({ task: row, today, inSheet = false }: { task: Task; 
           )}
           {live && t.status !== 'blocked' && <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => setBlocking(true)}><CirclePause className="size-4" /> Blocked…</Button>}
           {!live && <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => move.mutate({ status: 'open' })}><RotateCcw className="size-4" /> Reopen</Button>}
-          {live && t.may.cancel && <Button size="sm" variant="ghost" className="gap-1.5 text-muted-foreground" disabled={busy} onClick={() => move.mutate({ status: 'cancelled' })}><Ban className="size-4" /> Cancel task</Button>}
+          {live && t.may.cancel && <Button size="sm" variant="ghost" className="gap-1.5 text-muted-foreground" disabled={busy} onClick={() => move.mutate({ status: 'cancelled' })}><Ban className="size-4" /> {t.kind === 'snag' ? 'Not a snag' : 'Cancel task'}</Button>}
         </div>
       )}
       <input ref={doneFile} type="file" accept={BILL_ACCEPT} className="hidden" aria-hidden tabIndex={-1}
@@ -199,7 +204,7 @@ export function TaskDetail({ task: row, today, inSheet = false }: { task: Task; 
               <Avatar id={e.actor_user_id} name={e.actor_name} />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p>
-                  <span className="font-medium">{e.actor_name ?? 'Someone'}</span> <span className="text-muted-foreground">{eventWords(e)}</span>
+                  <span className="font-medium">{e.actor_name ?? 'Someone'}</span> <span className="text-muted-foreground">{eventWords(e, t.kind)}</span>
                   {e.source === 'whatsapp' && <span className="ml-1.5 inline-flex align-middle"><WhatsAppMark /></span>}
                   <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{ago(e.created_at)}</span>
                 </p>

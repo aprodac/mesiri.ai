@@ -110,6 +110,7 @@ classic until they are moved (WA-137).
 | Taps to save | Save (+ questions per field) | Save (+ card questions) | **One Save**; a needed question comes with buttons |
 | Bill photo | Is it a bill? -> confirm -> account -> vendor | As classic (photos stay classic) | Read by vision -> one expense, photo attached -> **one Save** |
 | Attendance sheet photo | Rows read -> labour card | As classic | Rows read by vision -> **one attendance report**, every row a line, recorded as a photo -> **one Save** (WA-135) |
+| Site photo | Photo first, then "which work?" | None | Read by vision -> on the work its words, its answer or the card names -> **one Save**; an album joins with no model turn (WA-317) |
 | Status | Real customers (until moved) | **Removed** (WA-134) | **Locked direction** |
 | Feedback "mesiri bad ux" | — | `tell_the_team` -> team bot | Same tool, and the explicit command is passed on by code too |
 | Receipt card after Save | Yes | Yes | Yes (same builder) |
@@ -278,7 +279,10 @@ Entries wait per person in Redis for a day. Every button names what it belongs t
   `whatsapp_image` for a photo or document, `whatsapp_voice` for a voice note (the tools' fixed
   `whatsapp_text` is replaced by the code: `whatsapp._channel` -> `agent.run(channel=...)`).
 - **Photos / documents**: read by the existing vision step (`pipeline.describe_media`), then
-  handled as words; the photo's key is attached to an expense by the code.
+  handled as words; the photo's key is attached by the code: a bill to its expense (`bill_photo.py`), a photo of
+  the site to its work (`work_photo.py`, WA-317). Only a picture the vision step calls a site photo goes on work: a
+  client sees work photos once the day's report is approved, so a bill or a sheet never does. Two pieces of work it
+  could be: the code asks with their names. Work already saved: `add_work_photo` (`POST /progress/activities/{id}/photos`).
 - **Calls** (WA-118, `call.py`): the same checks as a message; on a call v3 gets **read tools
   only** (4 rounds, 10 s), so a call never writes; anything to record goes to the chat as the
   usual Save list. Off until a number is listed in `WHATSAPP_CALL_ANSWERS_ALLOWED`. No real call

@@ -60,6 +60,7 @@ export const category = {
   machine: { tint: '#e6e2f2', fg: '#4a3f88', light: '#b7acf0' },
   problem: { tint: '#f6dcd4', fg: '#b2412b', light: '#ff8a72' },
   photo: { tint: '#ebe8e1', fg: '#3a3d41', light: '#e0dbd0' },
+  money: { tint: '#e8ead0', fg: '#55601a', light: '#d3dc8a' },
   weather: { tint: '#dcecf3', fg: '#23617a', light: '#8fd0e8' },
 } as const
 export type Category = keyof typeof category

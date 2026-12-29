@@ -55,6 +55,7 @@ dependencies, time spent.
 - The PM sees what is late without calling anyone; late tasks find them.
 - An Issue becomes someone's job, with a date, instead of staying open.
 - Closing a task with a photo is a record for the client and for disputes.
+- Snags are built (QC-01, 29 Dec 2026, [quality-plan.md](quality-plan.md)): `tasks.kind = 'snag'`.
 - Later: quality checklists, snags, RFIs and meeting action items are all "a task of a kind", so modules 16, 17, 20,
   26 and 28 become smaller.
 

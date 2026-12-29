@@ -9,7 +9,7 @@
 ## In one line
 
 One **remote MCP server** that Claude, ChatGPT and Gemini all connect to. Its tools are **v3's own**: the routes of
-`agent_api/tools.py` `ALLOWED` (58 reads, 71 writes today; only `add_bill_photo` is left out, it needs a photo),
+`agent_api/tools.py` `ALLOWED` (58 reads, 71 writes today; only `add_bill_photo` and `add_work_photo` are left out, they need a photo),
 built by v3's own `build_tools` from the app's OpenAPI document.
 Every call is made **as the signed-in person**, in process, so the dashboard API's role, project / site access and
 company checks decide what they see. No new business logic, no workflow, no copy of the tool list.

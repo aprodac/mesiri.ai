@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from mesiri.authorization.context import AuthorizationContext
 from mesiri.domains.projects.router import get_auth_context
-from mesiri.domains.shared.media import signed_media_url
+from mesiri.domains.shared.media import require_our_photo, signed_media_url
 from mesiri.domains.shared.modules import require_module
 from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
@@ -42,6 +42,7 @@ from mesiri.infrastructure.postgres.repositories.progress import PostgresProgres
 from mesiri_contracts.application.results.execution_result import ExecutionStatus
 from mesiri_contracts.common.storage import ObjectStoragePort
 
+from .photos import add_photos
 from .responses import (
     ActivitiesListResponse,
     ActivityCorrectionsListResponse,
@@ -109,6 +110,10 @@ class RecordActivityQuantity(BaseModel):
     measurement_type: Literal["ACHIEVED", "CUMULATIVE"] = "ACHIEVED"
 
 
+#: WA-317: the most photos one save puts on a piece of work (a WhatsApp album is at most 30).
+MAX_PHOTOS_PER_SAVE = 30
+
+
 class RecordActivityRequest(BaseModel):
     project_id: uuid.UUID
     site_id: uuid.UUID
@@ -125,6 +130,8 @@ class RecordActivityRequest(BaseModel):
     place_id: uuid.UUID | None = None
     #: LP-02: the work is finished at that place ("plastering done in R2"): saved as the work's completion.
     finished: bool = False
+    #: WA-317: photos of this work, by the storage key WhatsApp received them under (this company's own only).
+    media_object_keys: list[str] = Field(default_factory=list, max_length=MAX_PHOTOS_PER_SAVE)
 
 
 @router.post("/activities", status_code=201)
@@ -160,6 +167,8 @@ async def record_activity(
     if denied or _site_filter_denied(auth_context, body.project_id, body.site_id):
         raise HTTPException(status_code=403, detail="Not authorized for this project or site")
     await assert_site_in_project(conn, auth_context.organization_id, body.project_id, body.site_id)
+    for photo in body.media_object_keys:
+        await require_our_photo(conn, auth_context.organization_id, photo)
     location_id, place_label = await _place_for(conn, auth_context.organization_id, body)
     key = idempotency_uuid(auth_context.organization_id, idempotency_key)
     cmd = CreateActivityCommand(
@@ -194,6 +203,12 @@ async def record_activity(
     if body.finished and result.material_row_id and result.status in (ExecutionStatus.SUCCEEDED,
                                                               ExecutionStatus.ALREADY_EXECUTED):
         await _mark_finished(database, repo, auth_context, result.material_row_id, key, body)
+    if body.media_object_keys and result.material_row_id and result.status in (ExecutionStatus.SUCCEEDED,
+                                                                               ExecutionStatus.ALREADY_EXECUTED):
+        # A retry after a dropped reply adds only what is missing.
+        async with database.transaction() as tx:
+            await add_photos(tx, auth_context.organization_id, uuid.UUID(result.material_row_id),
+                             body.media_object_keys, auth_context.user_id)
     response = execution_response(result)
     boq: list[dict] = []
     if result.status in (ExecutionStatus.SUCCEEDED, ExecutionStatus.ALREADY_EXECUTED) and result.material_row_id \
@@ -216,6 +231,28 @@ async def record_activity(
             payload["boq"] = boq
         return JSONResponse(status_code=response.status_code, content=payload)
     return response
+
+
+class WorkPhotos(BaseModel):
+    media_object_keys: list[str] = Field(min_length=1, max_length=MAX_PHOTOS_PER_SAVE,
+                                         description="The storage keys WhatsApp received the photos under")
+
+
+@router.post("/activities/{activity_id}/photos", status_code=201)
+async def add_work_photos(
+    activity_id: uuid.UUID,
+    body: WorkPhotos,
+    auth_context: AuthorizationContext = Depends(get_auth_context),
+    conn: AsyncConnection = Depends(get_db_conn),
+):
+    """WA-317: put site photos on work already saved. Only for work this person can reach, only photos their own
+    company received; a photo already on it is not added twice. ``added`` and ``total`` say how many it has now."""
+    await _authorized_activity_or_404(PostgresProgressReadRepository(conn), auth_context, activity_id)
+    for photo in body.media_object_keys:
+        await require_our_photo(conn, auth_context.organization_id, photo)
+    added, total = await add_photos(conn, auth_context.organization_id, activity_id, body.media_object_keys,
+                                    auth_context.user_id)
+    return {"id": str(activity_id), "added": added, "total": total}
 
 
 def boq_seen_by(role: str | None, placed: list[dict]) -> list[dict]:

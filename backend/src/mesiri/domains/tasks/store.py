@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 _SELECT = """
 SELECT t.*, p.name AS project_name, s.name AS site_name,
        au.full_name AS assignee_name, v.name AS assignee_vendor_name,
-       ln.name AS place_name, wp.name AS activity_name, cu.full_name AS created_by_name,
+       NULLIF(concat_ws(' / ', lp.name, ln.name), '') AS place_name, wp.name AS activity_name, cu.full_name AS created_by_name,
        si.issue_type, si.narrative AS issue_narrative, si.status AS issue_status,
        pi.work_type AS line_work, lu.code AS line_unit
   FROM tasks t
@@ -25,6 +25,7 @@ SELECT t.*, p.name AS project_name, s.name AS site_name,
   LEFT JOIN users au ON au.id = t.assignee_user_id
   LEFT JOIN vendors v ON v.id = t.assignee_vendor_id
   LEFT JOIN location_nodes ln ON ln.id = t.place_id
+  LEFT JOIN location_nodes lp ON lp.id = ln.parent_id
   LEFT JOIN work_packages wp ON wp.id = t.work_package_id
   LEFT JOIN users cu ON cu.id = t.created_by
   LEFT JOIN site_issues si ON si.id = t.site_issue_id
@@ -34,7 +35,8 @@ SELECT t.*, p.name AS project_name, s.name AS site_name,
 
 #: Fields a task row may be given or changed through ``insert`` / ``update``.
 FIELDS = ("site_id", "title", "notes", "priority", "due_date", "assignee_user_id", "assignee_vendor_id",
-          "assignee_team", "place_id", "work_package_id", "planned_item_id", "expected_quantity", "site_issue_id")
+          "assignee_team", "place_id", "work_package_id", "planned_item_id", "expected_quantity", "site_issue_id",
+          "kind", "quality_check_id")
 
 
 async def project(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID) -> dict | None:
@@ -58,6 +60,10 @@ async def people(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID) -
         "AND (m.id IS NOT NULL OR upper(u.role) IN ('ADMIN', 'OWNER', 'SUPER_ADMIN')) ORDER BY 2"),
         {"org": org, "p": project_id})
     return [dict(r) for r in rows.mappings().all()]
+
+
+async def person_name(conn: AsyncConnection, user_id: uuid.UUID) -> str | None:
+    return (await conn.execute(text("SELECT full_name FROM users WHERE id = :u"), {"u": user_id})).scalar_one_or_none()
 
 
 async def subcontractors(conn: AsyncConnection, org: uuid.UUID) -> list[dict]:
@@ -139,6 +145,8 @@ async def link_errors(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UU
          "That BOQ line is not in this project"),
         ("site_issue_id", "SELECT 1 FROM site_issues WHERE id = :id AND project_id = :p AND organization_id = :org",
          "That issue is not in this project"),
+        ("quality_check_id", "SELECT 1 FROM quality_checks WHERE id = :id AND project_id = :p AND organization_id = :org",
+         "That quality check is not in this project"),
         ("assignee_vendor_id", "SELECT 1 FROM vendors WHERE id = :id AND organization_id = :org",
          "That subcontractor is not in this company"),
         ("assignee_user_id", "SELECT 1 FROM users WHERE id = :id AND organization_id = :org AND status = 'active'",
@@ -211,7 +219,7 @@ async def events(conn: AsyncConnection, org: uuid.UUID, task_id: uuid.UUID) -> l
 async def listing(conn: AsyncConnection, org: uuid.UUID, *, project_ids: set[uuid.UUID] | None,
                   project_id: uuid.UUID | None, site_id: uuid.UUID | None, statuses: tuple[str, ...],
                   assignee_user_id: uuid.UUID | None, assignee_vendor_id: uuid.UUID | None,
-                  q: str | None, limit: int) -> list[dict]:
+                  q: str | None, limit: int, kind: str | None = None) -> list[dict]:
     """Tasks of the company in these statuses (the caller filters by site scope and due day)."""
     where = ["t.organization_id = :org", "t.status = ANY(:statuses)"]
     params: dict[str, Any] = {"org": org, "statuses": list(statuses), "limit": limit}
@@ -219,7 +227,7 @@ async def listing(conn: AsyncConnection, org: uuid.UUID, *, project_ids: set[uui
         where.append("t.project_id = ANY(:pids)")
         params["pids"] = list(project_ids)
     for key, value in (("project_id", project_id), ("site_id", site_id), ("assignee_user_id", assignee_user_id),
-                       ("assignee_vendor_id", assignee_vendor_id)):
+                       ("assignee_vendor_id", assignee_vendor_id), ("kind", kind)):
         if value is not None:
             where.append(f"t.{key} = :{key}")
             params[key] = value
