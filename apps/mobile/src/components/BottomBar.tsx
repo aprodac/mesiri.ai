@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs'
-import { House, LayoutGrid, Menu, Mic, Package, Stamp } from 'lucide-react-native'
+import { Hammer, House, Menu, Mic, Package, Stamp } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { colors, MIC, radius } from '../theme'
@@ -15,9 +15,9 @@ import { useSession } from '../lib/session'
 
 const ICONS: Record<string, typeof House> = {
   index: House,
-  site: Package,
-  requests: LayoutGrid,
+  work: Hammer,
   approvals: Stamp,
+  site: Package,
   more: Menu,
 }
 
@@ -25,12 +25,12 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { t } = useWords()
-  const labels: Record<string, string> = { index: t.today, site: t.site, requests: t.requests, approvals: t.approvals, more: t.more }
-  // MOB-24: the office decides, the site asks: one tab, by role. The other page is under More.
+  const labels: Record<string, string> = { index: t.today, work: t.work.title, site: t.stock, approvals: t.approvals, more: t.more }
+  // MOB-24, MOB-18: the office decides, the site works: one tab, by role. The other page, and Requests, are under More.
   const { me } = useSession()
   const office = isOffice(me?.role)
   const waiting = useQuery({ ...waitingQuery, enabled: office })
-  const tabs = state.routes.filter((r) => r.name in ICONS && r.name !== (office ? 'requests' : 'approvals'))
+  const tabs = state.routes.filter((r) => r.name in ICONS && r.name !== (office ? 'work' : 'approvals'))
 
   const tab = (route: (typeof tabs)[number]) => {
     const focused = state.routes[state.index]?.key === route.key

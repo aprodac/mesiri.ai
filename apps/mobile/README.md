@@ -1,6 +1,6 @@
 # Mesiri mobile app (site engineer)
 
-The site engineer's day on a phone: **Today** (the site's day as rows), **Site** (stock), **Requests**, **More**,
+The site engineer's day on a phone: **Today** (the site's day as rows), **Work** (the week's plan, tasks, problems), **Stock**, **More**,
 and the mic in the middle of the bottom bar that speaks to the same Mesiri as WhatsApp.
 Design and build order: [docs/plans/mobile-site-engineer-plan.md](../../docs/plans/mobile-site-engineer-plan.md)
 (tracker section MOB).
@@ -44,17 +44,24 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 
 ## Attendance and quick add (MOB-16, 29 Dec 2026)
 
-- **Quick add**: hold the mic, or Add on Today. Work done and machines have no form yet: they go through Speak.
+- **Quick add**: hold the mic, or Add on Today. Machines have no form yet: they go through Speak.
 - **Camera** (MOB-17): Photo on Quick add, the camera on Speak (hold it to choose from the phone), Photos and Today. The photo is shrunk to 1600 px, sent through the outbox to `POST /assistant/messages/photo`, and Mesiri shows what it read, to Save.
 - **Attendance** opens on what was told today, else on the last crew (up to 14 days back), and saves one report that
   restates the day and corrects the latest one. Overtime and work done are never copied from an earlier day; wages are
   kept but not shown. A trade another of today's reports also says can't go below 1 (the server would still count it).
 - A save made with no signal is reopened from the phone and replaced, so the day is sent once.
 
+## Work (MOB-18, 30 Dec 2026)
+
+- `src/lib/work.ts`: the week's plan (`weekPlan`: started or starting by Sunday, not finished; an activity on no site
+  shows at every site), my tasks, open problems. All the dashboard's own routes.
+- Work done told from a plan line carries that line's own name and unit, so the server puts it on that BOQ line.
+- Moving a task and closing a problem use `components/Decision.tsx`, as approvals do: never queued offline.
+
 ## Approvals (MOB-24, 29 Dec 2026)
 
-- Office roles (`isOffice` in `src/lib/approvals.ts`) have an **Approvals** tab; site roles have **Requests** there. The
-  other one is under More. What a person may see and decide is always the API's (`GET /approvals/waiting`).
+- Office roles (`isOffice` in `src/lib/approvals.ts`) have an **Approvals** tab; site roles have **Work** there. The
+  other one is under More, and so is Requests. What a person may see and decide is always the API's (`GET /approvals/waiting`).
 - `app/approval/[kind].tsx` is one page for every kind: the facts read fresh, then the decision, through the module's own
   route. No button until the facts have loaded. Decisions are never put in the outbox: they move money and stock.
 - Client bills, labour on the BOQ and stock counts are listed, and decided on the dashboard.

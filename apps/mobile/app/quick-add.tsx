@@ -9,7 +9,7 @@ import { CategoryTile, Label } from '../src/components/ui'
 import { colors, family, font, radius, space, type Category } from '../src/theme'
 
 // MOB-16: the quick add sheet (hold the mic, or Add on Today): each kind of entry in one tap, the site already right.
-// A photo opens the camera (MOB-17). Kinds without a form yet (work done, machines) go through Speak, which takes them already.
+// A photo opens the camera (MOB-17). A kind without a form yet (machines) goes through Speak, which takes it already.
 
 export default function QuickAdd() {
   const { t } = useWords()
@@ -19,6 +19,7 @@ export default function QuickAdd() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const kinds: { cat: Category; label: string; to: Href }[] = [
     { cat: 'people', label: t.attendance, to: '/attendance' },
+    { cat: 'work', label: t.workDone, to: { pathname: '/form/[kind]', params: { kind: 'work' } } },
     { cat: 'material', label: t.materialsIn, to: { pathname: '/form/[kind]', params: { kind: 'received' } } },
     { cat: 'material', label: t.materialsUsed, to: { pathname: '/form/[kind]', params: { kind: 'used' } } },
     { cat: 'problem', label: t.problems, to: { pathname: '/form/[kind]', params: { kind: 'problem' } } },

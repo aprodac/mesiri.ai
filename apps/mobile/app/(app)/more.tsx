@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Building2, ChevronRight, Languages, LayoutGrid, LogOut, MapPin, Stamp } from 'lucide-react-native'
+import { Building2, ChevronRight, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
 import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
@@ -47,9 +47,16 @@ export default function More() {
         </View>
 
         <Card>
-          <Pressable accessibilityRole="button" onPress={() => router.push(office ? '/requests' : '/approvals')} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.sand }]}>
-            <SettingIcon>{office ? <LayoutGrid size={18} color={colors.blueprint} strokeWidth={1.9} /> : <Stamp size={18} color={colors.blueprint} strokeWidth={1.9} />}</SettingIcon>
-            <Text style={[styles.big, { flex: 1 }]}>{office ? t.requests : t.approvals}</Text>
+          <Pressable accessibilityRole="button" onPress={() => router.push(office ? '/work' : '/approvals')} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.sand }]}>
+            <SettingIcon>{office ? <Hammer size={18} color={colors.blueprint} strokeWidth={1.9} /> : <Stamp size={18} color={colors.blueprint} strokeWidth={1.9} />}</SettingIcon>
+            <Text style={[styles.big, { flex: 1 }]}>{office ? t.work.title : t.approvals}</Text>
+            <ChevronRight size={20} color={colors.ink} />
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/requests')} style={({ pressed }) => [styles.row, styles.next, pressed && { backgroundColor: colors.sand }]}>
+            <SettingIcon>
+              <LayoutGrid size={18} color={colors.blueprint} strokeWidth={1.9} />
+            </SettingIcon>
+            <Text style={[styles.big, { flex: 1 }]}>{t.requests}</Text>
             <ChevronRight size={20} color={colors.ink} />
           </Pressable>
           {team || duty.info?.enabled ? (

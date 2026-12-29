@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
 import { ApiError } from '../../src/lib/api'
 import { tradeName } from '../../src/lib/attendance'
@@ -28,20 +28,12 @@ import {
   type WaitingItem,
 } from '../../src/lib/approvals'
 import { useSession } from '../../src/lib/session'
+import { Decision, type Choice } from '../../src/components/Decision'
 import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen, SectionHead } from '../../src/components/ui'
 import { colors, family, font, radius, space } from '../../src/theme'
 
 // MOB-24: one thing waiting: what it is, what to look at, then the decision. The facts are read from the record's own
 // module as it is now, and the decision is that module's own route, so its rules and refusals are the dashboard's.
-
-interface Choice {
-  id: string
-  label: string
-  kind: 'accent' | 'secondary'
-  /** A few words kept with the decision: asked for in its own step. ``need``: the server refuses without them. */
-  words?: { ask: string; need: boolean; ready: string[] }
-  run: (words: string) => Promise<unknown>
-}
 
 export default function Approval() {
   const { t } = useWords()
@@ -89,25 +81,6 @@ export default function Approval() {
 /** The page every kind shares: its title, its facts, and the decision at the thumb. */
 function Page({ item, facts, choices, children }: { item: WaitingItem; facts?: UseQueryResult<unknown>; choices: Choice[]; children?: React.ReactNode }) {
   const { t } = useWords()
-  const router = useRouter()
-  const client = useQueryClient()
-  const [asking, setAsking] = React.useState<Choice | null>(null)
-  const [words, setWords] = React.useState('')
-  const decide = useMutation({
-    mutationFn: (c: Choice) => c.run(words.trim()),
-    onSuccess: () => setTimeout(() => (router.canGoBack() ? router.back() : router.replace('/approvals')), 900),
-    // Also after a refusal: someone else may have decided it.
-    onSettled: () => {
-      for (const k of ['approvals', 'approval', 'site-day', 'requests']) void client.invalidateQueries({ queryKey: [k] })
-    },
-  })
-  const busy = decide.isPending || decide.isSuccess
-  const tap = (c: Choice) => {
-    decide.reset()
-    if (!c.words) return decide.mutate(c)
-    setWords('')
-    setAsking(c)
-  }
   const where = [item.project_name, item.site_name].filter(Boolean).join(' · ')
   // Nothing is decided on figures that did not load.
   const ready = !facts || (facts.isSuccess && !!facts.data)
@@ -125,36 +98,7 @@ function Page({ item, facts, choices, children }: { item: WaitingItem; facts?: U
           {facts?.isSuccess && !facts.data ? <Notice tone="info" text={t.alreadyDecided} /> : null}
           {children}
         </ScrollView>
-        {(ready && choices.length) || decide.isSuccess ? (
-          <View style={styles.footer}>
-            {decide.isError ? (
-              <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 15 }}>
-                {decide.error instanceof ApiError ? decide.error.message : String(decide.error)}
-              </Text>
-            ) : null}
-            {asking && !decide.isSuccess ? (
-              <>
-                <Label tone="ink">{asking.words?.ask}</Label>
-                <View style={styles.chips}>
-                  {asking.words?.ready.map((w) => <Chip key={w} label={w} selected={words === w} onPress={() => setWords(w)} />)}
-                </View>
-                <TextInput accessibilityLabel={asking.words?.ask} value={words} onChangeText={setWords} placeholder={t.orTypeIt} placeholderTextColor={colors.faint} style={styles.input} multiline />
-                <View style={styles.actions}>
-                  <Button kind="secondary" label={t.back} disabled={busy} onPress={() => setAsking(null)} style={{ flex: 1 }} />
-                  <Button kind="accent" label={asking.label} busy={decide.isPending} disabled={busy || (asking.words?.need && words.trim().length < 2)} onPress={() => decide.mutate(asking)} style={{ flex: 2 }} />
-                </View>
-              </>
-            ) : decide.isSuccess ? (
-              <Button kind="accent" label={`✓ ${t.saved}`} disabled onPress={() => undefined} />
-            ) : (
-              <View style={styles.actions}>
-                {choices.map((c) => (
-                  <Button key={c.id} kind={c.kind} label={c.label} busy={decide.isPending && decide.variables?.id === c.id} disabled={busy} onPress={() => tap(c)} style={{ flexGrow: 1 }} />
-                ))}
-              </View>
-            )}
-          </View>
-        ) : null}
+        <Decision choices={ready ? choices : []} stale={['approvals', 'approval', 'site-day', 'requests', 'tasks']} back="/approvals" />
       </KeyboardAvoidingView>
     </Screen>
   )

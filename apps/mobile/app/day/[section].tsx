@@ -20,6 +20,7 @@ import { colors, family, font, space } from '../../src/theme'
 /** MOB-05: the rows with a form of their own (the rest are told by voice or typed to Mesiri). */
 const FORMS: Partial<Record<Section, Href>> = {
   labour: '/attendance',
+  work: { pathname: '/form/[kind]', params: { kind: 'work' } },
   received: { pathname: '/form/[kind]', params: { kind: 'received' } },
   used: { pathname: '/form/[kind]', params: { kind: 'used' } },
   issues: { pathname: '/form/[kind]', params: { kind: 'problem' } },
