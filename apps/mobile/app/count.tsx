@@ -130,7 +130,7 @@ export default function CountPage() {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space.lg, paddingBottom: 32, gap: space.lg },
+  body: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 32, gap: space.lg },
   line: { padding: space.md, gap: space.md },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

@@ -33,7 +33,7 @@ export function OrderChip({ order, today }: { order: Order; today: string }) {
   return <TimeChip {...useWhen(today)(order)} />
 }
 
-export function OrderRow({ order, today, first }: { order: Order; today: string; first?: boolean }) {
+export function OrderRow({ order, today, first, before }: { order: Order; today: string; first?: boolean; /** Run first: the office picks the order's site. */ before?: () => void }) {
   const router = useRouter()
   const when = useWhen(today)(order)
   const what = whatComes(order)
@@ -41,7 +41,10 @@ export function OrderRow({ order, today, first }: { order: Order; today: string;
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${what}. ${order.vendor_name}. ${when.label}`}
-      onPress={() => router.push({ pathname: '/order/[id]', params: { id: order.id } })}
+      onPress={() => {
+        before?.()
+        router.push({ pathname: '/order/[id]', params: { id: order.id } })
+      }}
       style={({ pressed }) => [styles.row, !first && styles.line, pressed && { backgroundColor: colors.sand }]}
     >
       <CategoryTile cat="material" size={36} />

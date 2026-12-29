@@ -25,6 +25,7 @@ export default function QuickAdd() {
     { cat: 'problem', label: t.problems, to: { pathname: '/form/[kind]', params: { kind: 'problem' } } },
     { cat: 'photo', label: t.photo, to: { pathname: '/speak', params: { photo: 'camera' } } },
     { cat: 'machine', label: t.machines.title, to: '/machines' },
+    { cat: 'money', label: t.expense.title, to: '/expense' },
     { cat: 'weather', label: t.weather, to: { pathname: '/day/[section]', params: { section: 'conditions' } } },
   ]
   return (

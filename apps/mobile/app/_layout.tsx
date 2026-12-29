@@ -47,10 +47,14 @@ function Gate() {
       <Stack.Screen name="activity/[id]" />
       <Stack.Screen name="task/[id]" />
       <Stack.Screen name="problem/[id]" />
+      <Stack.Screen name="site-today" />
       <Stack.Screen name="close" />
       <Stack.Screen name="order/[id]" />
       <Stack.Screen name="count" />
       <Stack.Screen name="machines" />
+      <Stack.Screen name="expense" />
+      <Stack.Screen name="history" />
+      <Stack.Screen name="drawings" />
       <Stack.Screen name="duty" />
       <Stack.Screen name="team/index" />
       <Stack.Screen name="team/[user]" />

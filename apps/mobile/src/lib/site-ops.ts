@@ -97,3 +97,25 @@ export const openCountQuery = (siteId: string) => ({
 export const countQuery = (id: string) => ({ queryKey: ['stock-count', 'one', id], queryFn: kept(`stock-count-one:${id}`, () => get<StockCount>(`/materials/stock-counts/${id}`)) })
 export const startCount = (siteId: string, scope: 'top' | 'all') => post<StockCount>('/materials/stock-counts', { site_id: siteId, scope })
 export const approveCount = (id: string) => post<StockCount>(`/materials/stock-counts/${id}/approve`)
+
+/** MOB-21: what an expense can be for. */
+export const expenseCategoriesQuery = {
+  queryKey: ['expense-categories'],
+  queryFn: kept('expense-categories', async () => (await get<{ id: string; name: string; status: string }[]>('/expenses/categories')).filter((c) => c.status === 'active')),
+}
+
+export interface ProjectDocument {
+  id: string
+  folder: string
+  number: string | null
+  title: string
+  revision: string | null
+}
+
+/** MOB-21: the project's papers, the current revision of each. */
+export const documentsQuery = (projectId: string) => ({
+  queryKey: ['documents', projectId],
+  queryFn: kept(`documents:${projectId}`, () => get<{ documents: ProjectDocument[] }>(`/projects/${projectId}/documents`, { status: 'current' })),
+})
+/** A short-lived link to the file itself. */
+export const documentLink = async (id: string) => (await get<{ url: string | null }>(`/documents/${id}`)).url

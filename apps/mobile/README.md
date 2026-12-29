@@ -90,3 +90,9 @@ uses a newer React, and a mismatch renders nothing.
 - **Machines** (`app/machines.tsx`): `POST /equipment/logs`; the day's figures replace each other.
 - **Close the day** (`app/close.tsx`): reads `GET /dpr/projects/{id}/day`, sends with the same route the dashboard uses.
 - **Sent twice, saved once** (MOB-12): every form save carries its `Idempotency-Key`. A 409 is retried only while the first send is still running; any other is shown.
+- **Expense** (`app/expense.tsx`): `POST /expenses`, then the photo to its attachments (`photoTo` in the outbox: the record's key gives the same record if the signal goes between the two).
+- **Past days** (`app/history.tsx`) and **Drawings** (`app/drawings.tsx`): read only.
+
+## Today for the office (MOB-25)
+
+`app/(app)/index.tsx` shows `SiteToday` to a site role and `OfficeToday` to an owner, admin, project manager or accounts. Its figures (`src/lib/office.ts`) are the reads of the dashboard's `role-home.tsx`; keep the two in step.

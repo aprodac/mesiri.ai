@@ -122,7 +122,7 @@ export default function MachinesPage() {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space.lg, paddingBottom: 32, gap: space.lg },
+  body: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 32, gap: space.lg },
   card: { padding: space.md, gap: space.md },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 })

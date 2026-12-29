@@ -160,7 +160,7 @@ function Fact({ cat, label, value, first }: { cat: Category; label: string; valu
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space.lg, paddingBottom: 32, gap: space.xl },
+  body: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 32, gap: space.xl },
   fact: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingHorizontal: space.md, paddingVertical: 6 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
   footer: { padding: space.lg, paddingBottom: 24, gap: space.sm, backgroundColor: colors.ground, borderTopWidth: 1, borderTopColor: colors.line },

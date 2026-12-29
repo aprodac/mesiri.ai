@@ -66,14 +66,6 @@ export function sectionTitle(section: Section, t: Words): string {
   }[section]
 }
 
-const WEATHER: Record<string, string> = {
-  sunny: 'Sunny',
-  cloudy: 'Cloudy',
-  rainy: 'Rain',
-  windy: 'Windy',
-  extreme_heat: 'Very hot',
-}
-
 export function dayLines(day: SiteDayDetail, t: Words): DayLine[] {
   const report = reportOf(day)
   const lines: Omit<DayLine, 'cat'>[] = []
@@ -125,11 +117,11 @@ export function dayLines(day: SiteDayDetail, t: Words): DayLine[] {
 
   const c = report.conditions
   if (c.weather || c.site_working) {
-    const working = c.site_working === 'half' ? 'Half day' : c.site_working === 'none' ? 'No work' : null
+    const working = c.site_working === 'half' ? t.siteDay.half : c.site_working === 'none' ? t.siteDay.none : null
     lines.push({
       section: 'conditions',
       title: t.weather,
-      detail: [c.weather ? WEATHER[c.weather] ?? c.weather : null, working, c.tomorrow_plan ? `Tomorrow: ${c.tomorrow_plan}` : null]
+      detail: [c.weather ? t.weatherWord[c.weather] ?? c.weather : null, working, c.tomorrow_plan ? `${t.siteDay.tomorrow}: ${c.tomorrow_plan}` : null]
         .filter(Boolean)
         .join(' · '),
       figure: null,

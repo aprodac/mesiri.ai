@@ -43,6 +43,7 @@ export interface OutboxItem {
   body?: Record<string, unknown>
   removeId?: string | null
   photoField?: string
+  photoTo?: string
   answer?: AssistantResponse
 }
 
@@ -92,7 +93,7 @@ interface Outbox {
   sendVoice: (uri: string, contentType: string, seconds: number, place: string) => Promise<Sent>
   sendPhoto: (uri: string, caption: string, place: string) => Promise<Sent>
   sendText: (text: string, place: string) => Promise<Sent>
-  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null; /** Its name in the body when not `photo`. */ photoField?: string }) => Promise<Sent>
+  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null; /** Its name in the body when not `photo`. */ photoField?: string; /** Sent after the record instead, to this path ({id}: the record's). */ photoTo?: string }) => Promise<Sent>
   retry: (id: string) => void
   dismiss: (id: string) => void
   take: (id: string) => OutboxItem | undefined
@@ -163,8 +164,11 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         } else if (item.kind === 'text') {
           answer = await sendText(item.text as string, item.id)
         } else {
-          const photo = item.fileUri ? { [item.photoField ?? 'photo']: { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } } : {}
-          await saveRecord(item.method as string, item.path as string, { ...item.body, ...photo }, item.id)
+          const file = item.fileUri ? { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } : null
+          const body = file && !item.photoTo ? { ...item.body, [item.photoField ?? 'photo']: file } : (item.body ?? {})
+          const made = await saveRecord(item.method as string, item.path as string, body, item.id)
+          // Signal lost between the two: the record is asked for again (its key gives the same one), then the photo.
+          if (file && item.photoTo) await saveRecord('POST', item.photoTo.replace('{id}', String((made as { id?: string } | null)?.id)), file, `${item.id}-photo`)
           if (item.removeId) void sendTap(item.removeId).catch(() => undefined)
         }
         refresh()
@@ -283,7 +287,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       sendText: (text, place) => submit({ ...base('text', place, text), text }),
       saveRecord: async (r) => {
         const fileUri = r.photoUri ? await keepFile(r.photoUri, r.key, 'jpg') : undefined
-        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, photoField: r.photoField, fileUri })
+        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, photoField: r.photoField, photoTo: r.photoTo, fileUri })
       },
       retry: (id) => {
         update(id, { status: 'waiting', nextAt: 0, error: undefined })

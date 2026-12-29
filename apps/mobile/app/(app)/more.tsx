@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
-import { Building2, ChevronRight, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp } from 'lucide-react-native'
+import { useRouter, type Href } from 'expo-router'
+import { Building2, ChevronRight, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp, CalendarDays, Forklift, ReceiptIndianRupee, Ruler, type LucideIcon } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
 import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
@@ -25,6 +25,16 @@ export default function More() {
   const duty = useDuty()
   const office = isOffice(me?.role)
   const team = seesTeam(me?.role)
+  const links: { label: string; to: Href; Icon: LucideIcon }[] = [
+    office ? { label: t.work.title, to: '/work', Icon: Hammer } : { label: t.approvals, to: '/approvals', Icon: Stamp },
+    { label: t.requests, to: '/requests', Icon: LayoutGrid },
+    { label: t.machines.title, to: '/machines', Icon: Forklift },
+    { label: t.expense.title, to: '/expense', Icon: ReceiptIndianRupee },
+    { label: t.past.title, to: '/history', Icon: CalendarDays },
+    { label: t.drawings.title, to: '/drawings', Icon: Ruler },
+    ...(team ? [{ label: t.duty.team, to: '/team' as Href, Icon: MapPin }] : duty.info?.enabled ? [{ label: t.duty.title, to: '/duty' as Href, Icon: MapPin }] : []),
+  ]
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
@@ -47,27 +57,15 @@ export default function More() {
         </View>
 
         <Card>
-          <Pressable accessibilityRole="button" onPress={() => router.push(office ? '/work' : '/approvals')} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.sand }]}>
-            <SettingIcon>{office ? <Hammer size={18} color={colors.blueprint} strokeWidth={1.9} /> : <Stamp size={18} color={colors.blueprint} strokeWidth={1.9} />}</SettingIcon>
-            <Text style={[styles.big, { flex: 1 }]}>{office ? t.work.title : t.approvals}</Text>
-            <ChevronRight size={20} color={colors.ink} />
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/requests')} style={({ pressed }) => [styles.row, styles.next, pressed && { backgroundColor: colors.sand }]}>
-            <SettingIcon>
-              <LayoutGrid size={18} color={colors.blueprint} strokeWidth={1.9} />
-            </SettingIcon>
-            <Text style={[styles.big, { flex: 1 }]}>{t.requests}</Text>
-            <ChevronRight size={20} color={colors.ink} />
-          </Pressable>
-          {team || duty.info?.enabled ? (
-            <Pressable accessibilityRole="button" onPress={() => router.push(team ? '/team' : '/duty')} style={({ pressed }) => [styles.row, styles.next, pressed && { backgroundColor: colors.sand }]}>
+          {links.map((l, i) => (
+            <Pressable key={l.label} accessibilityRole="button" onPress={() => router.push(l.to)} style={({ pressed }) => [styles.row, i > 0 && styles.next, pressed && { backgroundColor: colors.sand }]}>
               <SettingIcon>
-                <MapPin size={18} color={colors.blueprint} strokeWidth={1.9} />
+                <l.Icon size={18} color={colors.blueprint} strokeWidth={1.9} />
               </SettingIcon>
-              <Text style={[styles.big, { flex: 1 }]}>{team ? t.duty.team : t.duty.title}</Text>
+              <Text style={[styles.big, { flex: 1 }]}>{l.label}</Text>
               <ChevronRight size={20} color={colors.ink} />
             </Pressable>
-          ) : null}
+          ))}
         </Card>
 
         <View style={styles.section}>

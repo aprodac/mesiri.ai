@@ -97,7 +97,7 @@ export default function DaySection() {
               ))}
             </View>
             {conditions.isError ? <Text style={{ color: colors.danger }}>{conditions.error instanceof ApiError ? conditions.error.message : t.couldNotLoad}</Text> : null}
-            {report.conditions.tomorrow_plan ? <Text style={font.small}>Tomorrow: {report.conditions.tomorrow_plan}</Text> : null}
+            {report.conditions.tomorrow_plan ? <Text style={font.small}>{t.siteDay.tomorrow}: {report.conditions.tomorrow_plan}</Text> : null}
           </Card>
         ) : null}
 
