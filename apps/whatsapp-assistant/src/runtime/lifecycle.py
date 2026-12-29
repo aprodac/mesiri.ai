@@ -405,11 +405,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # AIC-01: Mesiri in ChatGPT, Claude and Gemini (MCP + OAuth sign-in, read only); off until MESIRI_AI_CONNECTOR=on.
     try:
+        from ai_connector.entries_router import router as ai_entries_router
         from ai_connector.mcp import router as ai_connector_mcp_router
         from ai_connector.router import router as ai_connector_router
 
         app.include_router(ai_connector_router)
         app.include_router(ai_connector_mcp_router)
+        app.include_router(ai_entries_router)  # AIC-06: the office checks what AI apps sent
     except Exception as exc:
         import logging
 

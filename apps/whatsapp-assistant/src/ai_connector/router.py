@@ -34,7 +34,7 @@ router = APIRouter(tags=["ai-connector"])
 
 MODULE = "ai_apps"
 #: What a connected app can do, as the consent page and Settings say it.
-CAN = "look things up and record updates, as you (it asks you before saving)"
+CAN = "look things up and send entries, as you (it asks you first; the office may check them)"
 _ACTIVE = "active"
 
 

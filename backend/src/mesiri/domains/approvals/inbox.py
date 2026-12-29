@@ -19,6 +19,8 @@ Sources, and who they are waiting for:
 - ``stock_count``: UX-62, a stock count with something counted, still open. Those who may approve one (an admin or
   owner, D-P2-2: the count's own ``may_approve``). Urgent after ``STOCK_COUNT_STALE_DAYS`` days: the book is frozen
   at its start, so a count left open drifts from the site.
+- ``ai_entry``: AIC-06, entries the team sent from ChatGPT, Claude or Gemini, for those who may check them
+  (``ai_entries.rules``); and my own that were sent back, until I say I have seen it (``mine``).
 
 A source the person may not use is left out; a source that fails is named in ``unavailable`` so the page can say
 so, and never hides the rest.
@@ -45,14 +47,18 @@ from mesiri.authorization.roles import (
 logger = logging.getLogger(__name__)
 
 KINDS = ("site_report", "material_request", "subcontract_bill", "ra_bill", "wage_sheet", "labour_split", "task",
-         "stock_count")
+         "stock_count", "ai_entry")
 #: The module each source belongs to (``organization.settings.MODULES``); None: always on.
 MODULE_OF = {"site_report": "dpr", "material_request": "materials", "subcontract_bill": None, "ra_bill": "dpr",
-             "wage_sheet": "labour", "labour_split": "cost", "task": "tasks", "stock_count": "materials"}
+             "wage_sheet": "labour", "labour_split": "cost", "task": "tasks", "stock_count": "materials",
+             "ai_entry": None}
+#: ``ai_entry`` has no module: one sent before AI apps were switched off still has to be decided.
 #: BOQ-02c: how far back labour splits are asked about (older ones are on the Budget page, never nagged about).
 LABOUR_SPLIT_DAYS = 7
 RA_DRAFT_STALE_DAYS = 7
 STOCK_COUNT_STALE_DAYS = 3
+#: A held entry is missing from the site's day until someone accepts it.
+AI_ENTRY_STALE_DAYS = 1
 
 
 def _item(kind: str, id_: Any, title: str, detail: str | None, *, since: Any, urgent: bool,
@@ -260,9 +266,33 @@ async def stock_counts(conn: AsyncConnection, auth: AuthorizationContext, today:
     return out
 
 
+async def ai_entries(conn: AsyncConnection, auth: AuthorizationContext, today: datetime.date) -> list[dict]:
+    """AIC-06: what the team sent from an AI app and nobody has checked; and my own, sent back."""
+    from mesiri.domains.ai_entries import rules, store
+
+    out = []
+    for e in await store.others(conn, auth.organization_id, auth.user_id, rules.groups_for(auth.role), rules.WAITING):
+        if not rules.can_decide(auth, e):
+            continue
+        made = e["created_at"].date()
+        what = rules.summary(e["lines"])
+        out.append(_item("ai_entry", e["id"], f"{e['title']}: {what}" if what else e["title"],
+                         f"{e['person']}, from {e['app_name'] or 'an AI app'}", since=made,
+                         urgent=bool(e["flags"]) or (today - made).days >= AI_ENTRY_STALE_DAYS,
+                         project_id=e["project_id"], project_name=e["project_name"], site_id=e["site_id"],
+                         site_name=e["site_name"], amount=str(e["amount"]) if e["amount"] is not None else None,
+                         mine=False, status=e["status"], flags=len(e["flags"])))
+    for e in await store.sent_back_to(conn, auth.organization_id, auth.user_id):
+        out.append(_item("ai_entry", e["id"], f"Sent back: {e['title']}", e["reason"], since=e["decided_at"], urgent=True,
+                         project_id=e["project_id"], project_name=e["project_name"], site_id=e["site_id"],
+                         site_name=e["site_name"], mine=True, status=e["status"], flags=0))
+    return out
+
+
 SOURCES: dict[str, Callable[[AsyncConnection, AuthorizationContext, datetime.date], Awaitable[list[dict]]]] = {
     "site_report": site_reports, "material_request": material_requests, "subcontract_bill": subcontract_bills,
     "ra_bill": ra_bills, "wage_sheet": wage_sheets, "labour_split": labour_splits, "task": tasks, "stock_count": stock_counts,
+    "ai_entry": ai_entries,
 }
 
 

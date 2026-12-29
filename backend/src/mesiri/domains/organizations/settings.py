@@ -73,6 +73,12 @@ TOOLS_ON_DEMAND_DEFAULT = "off"
 MEMORY_AS_STATE = "memory_as_state"
 MEMORY_AS_STATE_MODES: frozenset[str] = frozenset({"off", "on"})
 MEMORY_AS_STATE_DEFAULT = "off"
+#: AIC-06 (Ilan, 29 Dec 2026: "hold until accepted", "let it be choosable"): what a team member's entry from an AI app
+#: (ChatGPT, Claude, Gemini) does before someone checks it. "hold": in no record until accepted. "count": saved at
+#: once, marked not checked. A company admin chooses it in Settings, AI apps.
+AI_APP_ENTRIES = "ai_app_entries"
+AI_APP_ENTRIES_MODES: frozenset[str] = frozenset({"hold", "count"})
+AI_APP_ENTRIES_DEFAULT = "hold"
 CAPTURE_MODE = "capture_mode"
 CAPTURE_MODE_SAVE_FIRST = "save_first"
 CAPTURE_MODE_CONFIRM_FIRST = "confirm_first"
@@ -255,6 +261,14 @@ _SPECS: dict[str, SettingSpec] = {
         description=(
             "When the company's working day starts (HH:MM, 00:00-11:59). Before it, 'today' in a WhatsApp update "
             "means the day that just ended."
+        ),
+    ),
+    AI_APP_ENTRIES: SettingSpec(
+        key=AI_APP_ENTRIES,
+        default=AI_APP_ENTRIES_DEFAULT,
+        description=(
+            "Entries from ChatGPT, Claude or Gemini by people who don't approve them: hold (counted once accepted) or "
+            "count (counted at once, checked after)."
         ),
     ),
     CARD_REVIEW: SettingSpec(
@@ -515,6 +529,11 @@ def validate(key: str, value: object) -> object:
         return validate_module_list(value)
     if key == WORKING_DAY_STARTS_AT:
         return f"{_day_start(value):%H:%M}"
+    if key == AI_APP_ENTRIES:
+        mode = str(value).strip().lower() if isinstance(value, str) else ""
+        if mode not in AI_APP_ENTRIES_MODES:
+            raise ValueError(f"ai_app_entries must be one of {sorted(AI_APP_ENTRIES_MODES)}")
+        return mode
     if key == CARD_REVIEW:
         mode = str(value).strip().lower() if isinstance(value, str) else ""
         if mode not in CARD_REVIEW_MODES:

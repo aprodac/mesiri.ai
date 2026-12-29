@@ -1,4 +1,4 @@
-# Mesiri in ChatGPT, Claude and Gemini: one MCP connector (AIC-01, AIC-02)
+# Mesiri in ChatGPT, Claude and Gemini: one MCP connector (AIC-01, AIC-02, AIC-06)
 
 > Asked 29 Nov 2026: "build a proper MCP or connector or plugin for ChatGPT, Gemini and Claude so that users can
 > update through that". Plan approved in session the same day: **"approved, build it with read-only first"**.
@@ -19,7 +19,7 @@ ChatGPT / Claude / Gemini --POST /mcp (Bearer, aud=mesiri-mcp)--> ai_connector/m
      initialize | tools/list (ALLOWED; reads readOnlyHint, writes not) | tools/call
         -> grant checked (not revoked, person active in that company, module "ai_apps" on)
         -> agent_api.client.ApiClient(person's 5-minute token, via=ai_app, app=this app)   # no network hop
-        -> the dashboard's own route (a write: Idempotency-Key, saved at once) -> JSON back as the tool's text
+        -> the dashboard's own route (a write: through the entry path below, AIC-06) -> JSON back as the tool's text
 ```
 
 ## Where it lives
@@ -86,6 +86,45 @@ person, or switching the module off.
   same as for a dashboard form), the host's approve dialog, and the instructions. Watch the first weeks' AI-app
   changes in the Activity log; a check that proves needed moves into the API so every way in gets it.
 
+## Entries and their check (AIC-06)
+
+> Ilan, 29 Dec 2026: "we need a panel for the other roles to accept or acknowledge", "Hold until accepted", "let it be
+> choosable or configurable", "build everything that is not built". This section replaces the "saved at once",
+> "Saved once" and "Not run for a host's model" points above.
+
+```
+write tool -> entries.submit: shape, scope, their words, near names -> one row in ai_app_entries
+   sender may check this kind themselves ........ saved now ............ saved
+   company setting ai_app_entries = count ....... saved now ............ unchecked -> accepted | sent_back
+   company setting ai_app_entries = hold (default) nothing saved ........ pending   -> accepted (saved now) | sent_back | withdrawn
+```
+
+- **Who checks** (`domains/ai_entries/rules.py`): site records and orders: project managers and admins; expenses: those
+  who may see expenses; payments and wages: finance and admins. Within the projects and sites they reach; one with no
+  project needs someone who reaches every project. **Nobody checks their own.** No AI app can accept: its token opens
+  only `/mcp`.
+- **Accept** makes the stored call as the person who sent it, with their role today, so every API rule runs then.
+  One reviewer can claim it; `Idempotency-Key: ai-entry-<id>`. If the API refuses, it stays waiting with the reason.
+  A blank day is filled when it is sent, and a problem keeps the time it was reported, so a late Accept moves nothing.
+- **Sent back in `count` mode does not remove the record**: its person corrects it with the normal correction.
+- **Not held** (`NOT_REVIEWED`): preferences, material requests and stock counts (already decided on their own pages),
+  sending reports. `OFFICE_ONLY` writes are refused to site roles at once instead of queued.
+- **Same entry twice** within 10 minutes answers the first one, unless the person says it is another (`is_another`).
+- **Checks** (AIC-03's, run here because only the connector gets `said`, the person's own words as the host passes them):
+  refused: a worked-out quantity, a near-duplicate new material, a wrong shape, a place not theirs. Flagged for the
+  reviewer: a number not in their words, a material they did not name, a supplier close to a listed one. The words come
+  through the host's model, so a flag helps the reviewer; it proves nothing.
+- **Card**: `ui://mesiri/entry-card-v1.html` (`card.py`, MCP Apps; ChatGPT reads the same). Hosts that draw none get the
+  same in words. Change the page: raise the number in its address.
+- **More tools**: `my_entries`, `withdraw_entry`, `add_entry_photo` (ChatGPT hands over the file; fetched only from
+  `*.oaiusercontent.com`, https, no redirects, shrunk to 700 KB). Elsewhere the card links to the entry, with Add photo.
+  An expense's photo becomes its bill on Accept; other entries keep theirs. Four ready-made prompts.
+- **Where**: `ai_connector/entries.py`, `entries_router.py` (`/ai-entries`), `card.py`, `photos.py`; backend
+  `domains/ai_entries/`, migration 0570 (one new table, RLS); inbox kind `ai_entry`; dashboard Approvals and AI apps
+  (`components/ai-entry-sheet.tsx`, `lib/ai-entries.ts`).
+- **Rollback**: set the company to "Count at once" for the old behaviour; or revert the code and `alembic downgrade
+  0569`. **First accept or send back what is pending: the downgrade drops the table, and held entries are nowhere else.**
+
 ## What a host's model is told
 
 `initialize` returns short `instructions` (in `mcp.py`): what Mesiri is, start from `list_projects`, answer in their
@@ -143,6 +182,7 @@ replaced by Antigravity CLI for free and Google One users on 18 Jun 2026 (per ge
 
 ## Next
 
-- AIC-03: v3's write checks (material named, number said, near vendor) moved into the API, so WhatsApp, the web and
-  AI apps all get them, once the first weeks' AI-app changes show which are needed.
-- Photos from an AI app (a bill, an attendance sheet): MCP has no file upload the hosts share yet.
+- AIC-04: the directory listings (company tasks above).
+- Try AIC-06 live in ChatGPT and Claude: the card and ChatGPT's file hand-over follow their documents and are tested
+  against a stand-in host only.
+- Photos from Claude: MCP has no file upload the hosts share yet, so it goes by the link.

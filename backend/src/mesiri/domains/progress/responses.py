@@ -7,7 +7,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from .validation import ISSUE_SEVERITIES, ISSUE_TYPES
 
@@ -116,6 +116,8 @@ class CreateSiteIssueRequest(BaseModel):
     severity: str = Field(json_schema_extra={"enum": sorted(ISSUE_SEVERITIES)})
     narrative: str | None = None
     delay_duration_minutes: int | None = None
+    # AIC-06: when it was reported, for one saved later than it was sent (an AI app's held entry). Default: now.
+    occurred_at: AwareDatetime | None = None
 
 
 class ResolveSiteIssueRequest(BaseModel):

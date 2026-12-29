@@ -409,7 +409,7 @@ class PostgresProgressReadRepository:
             "severity": severity,
             "narrative": payload.get("narrative"),
             "delay_duration_minutes": payload.get("delay_duration_minutes"),
-            "occurred_at": now,
+            "occurred_at": min(payload.get("occurred_at") or now, now),
             "assigned_user_id": payload.get("assigned_user_id"),
             "reported_by_user_id": user_id,
             "now": now,

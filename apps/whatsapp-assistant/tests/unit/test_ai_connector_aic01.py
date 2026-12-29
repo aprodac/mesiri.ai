@@ -206,7 +206,7 @@ async def test_consent_page_says_who_and_what(store) -> None:
                            headers={"Authorization": f"Bearer {_dashboard_token(USER_A, ORG_A)}"})
         assert r.json() | {} == {"client_name": "Claude", "redirect_host": "claude.ai", "person": "Ravi",
                                  "company": "Acme Builders", "allowed": True, "scope": "read write",
-                                 "can": "look things up and record updates, as you (it asks you before saving)"}
+                                 "can": router_module.CAN}
 
 
 @pytest.mark.parametrize("token", [
@@ -298,12 +298,14 @@ async def test_initialize_and_the_tool_list(store) -> None:
         assert "wait for the person's yes" in init["result"]["instructions"]
         listed = {t["name"]: t for t in
                   (await _rpc(http, tokens["access_token"], "tools/list")).json()["result"]["tools"]}
-        assert set(listed) == {"list_projects", "add_material_alias"}  # the two ALLOWED routes this app serves
+        # the two ALLOWED routes this app serves, and the connector's own about entries
+        assert set(listed) == {"list_projects", "add_material_alias", "my_entries", "withdraw_entry", "add_entry_photo"}
+        assert init["result"]["capabilities"].keys() == {"tools", "resources", "prompts"}
         assert listed["list_projects"]["annotations"]["readOnlyHint"] is True
         write = listed["add_material_alias"]
         assert write["annotations"]["readOnlyHint"] is False  # the host asks the person before calling it
-        assert write["description"].startswith("Remembering another name") and "Saves at once" in write["description"]
-        assert set(write["inputSchema"]["properties"]) == {"material_id", "alias"}  # no confirm_line, no material_said
+        assert write["description"].startswith("Remembering another name") and "saved or waiting" in write["description"]
+        assert set(write["inputSchema"]["properties"]) == {"material_id", "alias", "said", "is_another"}  # no confirm_line
         assert set(write["inputSchema"]["required"]) == {"material_id", "alias"}
 
 
@@ -343,17 +345,14 @@ async def test_two_companies_each_see_their_own(store) -> None:
         assert ORG_B in text_b and ORG_A not in text_b
 
 
-async def test_a_write_saves_as_the_person_marked_as_an_ai_app(store) -> None:
+async def test_a_write_with_no_place_to_keep_it_saves_nothing(store) -> None:
     app = _app(store)
     async with _client(store, app) as http:
         _, tokens = await _sign_in(http)
         r = (await _rpc(http, tokens["access_token"], "tools/call", {"name": "add_material_alias", "arguments": {
-            "material_id": "m-1", "alias": "kambi", "confirm_line": "x", "smuggled": "y"}})).json()["result"]
-        assert r["isError"] is False and '"alias": "kambi"' in r["content"][0]["text"]
-        [saved] = app.state.saved
-        assert saved["material_id"] == "m-1" and saved["alias"] == "kambi"
-        assert saved["sub"] == USER_A and saved["via"] == "ai_app"
-        assert saved["key"].startswith("ai-app-")
+            "material_id": "m-1", "alias": "kambi", "smuggled": "y"}})).json()["result"]
+        assert r["isError"] is True
+        assert app.state.saved == []  # the entry is kept first: with no database nothing is called (AIC-06)
 
 
 async def test_a_grant_made_before_writes_only_looks_up(store) -> None:
@@ -363,7 +362,7 @@ async def test_a_grant_made_before_writes_only_looks_up(store) -> None:
         for grant in store.grants.values():
             grant["scope"] = "read"
         listed = (await _rpc(http, tokens["access_token"], "tools/list")).json()["result"]["tools"]
-        assert [t["name"] for t in listed] == ["list_projects"]
+        assert [t["name"] for t in listed] == ["list_projects", "my_entries"]
         r = (await _rpc(http, tokens["access_token"], "tools/call", {"name": "add_material_alias", "arguments": {
             "material_id": "m-1", "alias": "kambi"}})).json()["result"]
         assert r["isError"] is True and "connect it again" in r["content"][0]["text"]

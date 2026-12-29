@@ -298,7 +298,8 @@ ALLOWED: tuple[Allowed, ...] = (
         hide=("source",), fixed=(("source", "whatsapp_text"),),
     ),
     Allowed("list_issues", "GET", "/progress/issues", "Site issues (problems, delays), open or closed."),
-    Allowed("report_issue", "POST", "/progress/issues", "Prepare a site issue (a problem or delay at a site)." + _WRITE),
+    Allowed("report_issue", "POST", "/progress/issues", "Prepare a site issue (a problem or delay at a site)." + _WRITE,
+            hide=("occurred_at",)),
     Allowed("resolve_issue", "POST", "/progress/issues/{issue_id}/resolve", "Prepare closing an issue as fixed." + _WRITE),
     # Expenses
     Allowed("list_expenses", "GET", "/expenses", "Expenses recorded, per project or site."),
@@ -575,7 +576,8 @@ ALLOWED: tuple[Allowed, ...] = (
             "What is waiting for this person, urgent first then oldest: site reports with entries to confirm (today, "
             "yesterday), material requests to decide, subcontractor bills flagged or sent for approval, RA bills in "
             "draft, pay weeks whose wages are to approve or pay, labour Mesiri put on BOQ lines to confirm "
-            "(labour_split), their own tasks overdue or due today, stock counts to approve (stock_count). Each item: kind, ref, "
+            "(labour_split), their own tasks overdue or due today, stock counts to approve (stock_count), "
+            "ai_entry (sent from ChatGPT or Claude, to check). Each item: kind, ref, "
             "title, detail, project_name, "
             "site_name, since, urgent; plus counts per kind and total. Read only: acting goes through each kind's own "
             "tool."),
