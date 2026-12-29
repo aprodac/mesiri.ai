@@ -1,12 +1,12 @@
 import type { LucideIcon } from 'lucide-react'
-import { ClipboardCheck, ClipboardList, FileText, HardHat, ListChecks, Package, ReceiptIndianRupee, Scale, Wallet } from 'lucide-react'
+import { Bot, ClipboardCheck, ClipboardList, FileText, HardHat, ListChecks, Package, ReceiptIndianRupee, Scale, Wallet } from 'lucide-react'
 import { api } from './api'
 import { recordUrl } from './links'
 
 // NXT-08: the approvals inbox, "what is waiting for me". Backend: domains/approvals (GET /approvals/waiting), a read
 // over each module's own list as the caller, so a row is here exactly when its page would show it to this person.
 
-export type WaitingKind = 'site_report' | 'material_request' | 'subcontract_bill' | 'ra_bill' | 'wage_sheet' | 'labour_split' | 'task' | 'stock_count'
+export type WaitingKind = 'site_report' | 'material_request' | 'subcontract_bill' | 'ra_bill' | 'wage_sheet' | 'labour_split' | 'task' | 'stock_count' | 'ai_entry'
 
 export interface WaitingItem {
   kind: WaitingKind
@@ -26,6 +26,10 @@ export interface WaitingItem {
   /** wage_sheet: the pay week's first day. */
   period_from?: string
   amount?: string | null
+  /** ai_entry: my own, sent back (the rest are the team's, to check). */
+  mine?: boolean
+  /** ai_entry: how many things to look at twice. */
+  flags?: number
 }
 
 export interface Waiting {
@@ -59,8 +63,9 @@ export const KIND_LABEL: Record<WaitingKind, string> = {
   labour_split: 'Labour on the BOQ to confirm',
   task: 'My tasks',
   stock_count: 'Stock counts to approve',
+  ai_entry: 'Entries from AI apps',
 }
-export const KIND_ORDER: WaitingKind[] = ['site_report', 'material_request', 'subcontract_bill', 'ra_bill', 'wage_sheet', 'labour_split', 'stock_count', 'task']
+export const KIND_ORDER: WaitingKind[] = ['site_report', 'material_request', 'subcontract_bill', 'ra_bill', 'wage_sheet', 'labour_split', 'stock_count', 'ai_entry', 'task']
 
 /** UX-62: each kind's short name, icon and tile colour on the Approvals page (one colour per kind, everywhere). */
 export const KIND_LOOK: Record<WaitingKind, { short: string; icon: LucideIcon; tile: string }> = {
@@ -71,6 +76,7 @@ export const KIND_LOOK: Record<WaitingKind, { short: string; icon: LucideIcon; t
   wage_sheet: { short: 'Wages', icon: Wallet, tile: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
   labour_split: { short: 'Labour', icon: HardHat, tile: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
   stock_count: { short: 'Stock counts', icon: Scale, tile: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300' },
+  ai_entry: { short: 'AI apps', icon: Bot, tile: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
   task: { short: 'My tasks', icon: ListChecks, tile: 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-200' },
 }
 export const NOTHING_ICON = ClipboardList
@@ -102,6 +108,8 @@ export function waitingUrl(item: WaitingItem): string {
       return recordUrl.task(item.id)
     case 'stock_count':
       return `/materials/counts?id=${item.id}`
+    case 'ai_entry':
+      return item.mine ? `/settings/ai-apps?entry=${item.id}` : `/site/approvals?kind=ai_entry&entry=${item.id}`
   }
 }
 
@@ -124,6 +132,8 @@ export async function confirmSiteDay(siteId: string, date: string): Promise<{ co
  *  one on purpose: each carries its own figures, a reason or a choice. */
 export function bulkApprovable(item: WaitingItem): boolean {
   if (item.kind === 'site_report') return !!(item.site_id && item.date)
+  // AIC-06: an entry with nothing to look at twice (its numbers are in the person's own words).
+  if (item.kind === 'ai_entry') return !item.mine && !item.flags
   if (item.kind === 'wage_sheet') return (item.detail ?? '').startsWith('Draft')
   return false
 }

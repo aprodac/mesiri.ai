@@ -142,12 +142,12 @@ export const PAGE_TOURS: Record<string, Tour> = {
   },
   '/site/approvals': {
     key: '/tour/approvals',
-    version: 1,
+    version: 2,
     introFromPage: true,
     steps: [
       { target: 'approvals.kinds', title: 'What is waiting', text: 'Each kind has its colour and count. A red dot: some are urgent. Tap one to show only those.', mood: 'look' },
       { target: 'approvals.urgent', title: 'Urgent first', text: 'Late requests, flagged bills, wages past pay day and overdue tasks.', mood: 'worry' },
-      { target: 'approvals.list', title: 'Decide here', text: 'Approve a bill or a week\'s wages, finish a task, or decide a material request without leaving the page. The rest open where they are checked.', mood: 'happy' },
+      { target: 'approvals.list', title: 'Decide here', text: 'Approve a bill or a week\'s wages, finish a task, decide a material request, or accept what the team sent from ChatGPT or Claude, without leaving the page. The rest open where they are checked.', mood: 'happy' },
     ],
   },
   '/reports': {
@@ -705,6 +705,16 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'bring.materials', title: 'One Excel', text: 'Items, suppliers and opening stock from the Excel you already keep.', mood: 'happy' },
       { target: 'bring.boq', title: 'Your BOQ', text: 'The estimate Excel; I read its items, units and quantities.' },
       { target: 'bring.else', title: 'Anything else', text: 'Send the file to me on WhatsApp with a line saying what it is.', mood: 'happy' },
+    ],
+  },
+  '/settings/ai-apps': {
+    key: '/tour/ai-apps',
+    version: 1,
+    introFromPage: true,
+    steps: [
+      { target: 'ai-apps.address', title: 'Connect it once', text: 'Paste this address into ChatGPT, Claude or Gemini and sign in. It works as you and sees only what you can.', mood: 'look' },
+      { target: 'ai-apps.mode', title: 'You choose', text: 'Hold the team\'s entries until someone accepts them, or count them at once and check after.', mood: 'happy' },
+      { target: 'ai-apps.entries', title: 'What happened to each', text: 'Orange is waiting, green is accepted, red was sent back. Open one to read why, or to add a photo.', mood: 'happy' },
     ],
   },
   '/settings/activity': {

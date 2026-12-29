@@ -81,6 +81,7 @@ const WAITING_VERB: Partial<Record<WaitingKind, (count: number) => string>> = {
   wage_sheet: (c) => `Approve or pay ${plural(c, 'wage week')}`,
   labour_split: (c) => `Put ${plural(c, 'labour entry', 'labour entries')} on the BOQ`,
   stock_count: (c) => `Approve ${plural(c, 'stock count')}`,
+  ai_entry: (c) => `Check ${plural(c, 'AI app entry', 'AI app entries')}`,
 }
 
 /** UX-75: `onCount` tells Home's header how many things wait and how many are urgent, once they are known. */

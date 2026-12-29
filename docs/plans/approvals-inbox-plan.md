@@ -19,6 +19,7 @@ answers from the same API (tool `waiting`).
 | `task` | mine, live, due today or before (tasks module) | the assignee | overdue | `/tasks?id=` |
 | `wage_sheet` | a past week in draft, or approved with money due | `may_view_expenses` | approved, pay day passed | `/labour/wages?week=` |
 | `labour_split` | BOQ-02c: last 7 days' labour put on lines by Mesiri, or on none | `may_view_expenses` | never | the Budget page |
+| `ai_entry` | AIC-06: sent from an AI app, not checked; or my own, sent back | `ai_entries/rules.py` | flagged, or a day old | Approvals' own panel; mine: `/settings/ai-apps?entry=` |
 | `stock_count` | UX-62: open, something counted | the count's `may_approve` (admin, owner) | open 3+ days | `/materials/counts?id=` |
 
 ## How

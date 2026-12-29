@@ -80,7 +80,7 @@ async def test_a_failing_source_is_named_and_hides_nothing_else(monkeypatch):
     monkeypatch.setattr(inbox, "SOURCES", {
         "site_report": _source(_row("site_report", "2026-11-09", False)), "material_request": broken,
         "subcontract_bill": refused, "ra_bill": odd, "wage_sheet": _source(), "labour_split": _source(), "task": _source(),
-        "stock_count": _source(),
+        "stock_count": _source(), "ai_entry": _source(),
     })
     box = await inbox.waiting(_Conn(), _Auth(), lambda m: True)
     assert box["total"] == 1 and box["unavailable"] == ["material_request", "ra_bill"]  # a 403 is "not yours", quiet
@@ -98,7 +98,8 @@ async def test_a_switched_off_module_is_not_asked(monkeypatch):
 
     monkeypatch.setattr(inbox, "SOURCES", {k: spy(k) for k in inbox.KINDS})
     await inbox.waiting(_Conn(), _Auth(), lambda m: m in ("dpr",))
-    assert asked == ["site_report", "subcontract_bill", "ra_bill"]  # materials and tasks are off
+    assert asked == ["site_report", "subcontract_bill", "ra_bill", "ai_entry"]  # materials and tasks are off;
+    # an AI app's entry still has to be decided after AI apps are switched off
 
 
 async def test_subcontract_bill_rows(monkeypatch):

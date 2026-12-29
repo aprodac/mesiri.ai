@@ -76,7 +76,7 @@ export default function ConnectPage() {
                 </li>
                 <li className="flex gap-2">
                   <PencilLine className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span>It can record updates. It asks you before saving.</span>
+                  <span>It can send entries. It asks you first.</span>
                 </li>
                 <li className="flex gap-2">
                   <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

@@ -16,7 +16,7 @@ const ROWS = [
   { title: 'WhatsApp', about: 'Messages and site groups', url: '/whatsapp', icon: MessageSquare },
   { title: 'Bring your data', about: 'Excel and files in', url: '/bring-data', icon: Upload },
   { title: 'Activity log', about: 'Who changed what, when', url: '/settings/activity', icon: History },
-  { title: 'AI apps', about: 'ChatGPT, Claude and Gemini, read only', url: '/settings/ai-apps', icon: Bot, module: 'ai_apps' as ModuleKey },
+  { title: 'AI apps', about: 'ChatGPT, Claude and Gemini', url: '/settings/ai-apps', icon: Bot, module: 'ai_apps' as ModuleKey },
   { title: 'Scheduled messages', about: 'Reminders on a timetable', url: '/whatsapp?view=automations', icon: Clock, module: 'automations' as ModuleKey },
 ]
 

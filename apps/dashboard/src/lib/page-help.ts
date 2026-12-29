@@ -67,10 +67,11 @@ export const PAGE_HELP: Record<string, PageHelp> = {
       { name: 'Waited', means: 'Grey today, amber 3 days, red a week', tone: 'attention' },
       { name: 'Approve / Done', means: 'Decided right here, with the module\'s own rule', tone: 'good' },
       { name: 'Decide', means: 'A material request: order it, send from another site, or say no' },
+      { name: 'Accept / Send back', means: 'An entry from ChatGPT, Claude or Gemini: read it beside the person\'s own words' },
       { name: 'Open / Review', means: 'Checked line by line on its own page' },
     ],
     steps: ['Start with Urgent.', 'Approve what is simple here; open the rest.'],
-    tip: 'Nothing is approved in bulk. A rejection always asks why, and the person who asked is told.',
+    tip: 'Tick rows to approve several at once; anything flagged is decided on its own. A rejection always asks why, and the person who asked is told.',
   },
   '/reports': {
     parts: [
@@ -720,6 +721,17 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   },
   '/bring-data': {
     steps: ['Projects and sites: type them.', 'Team: share contacts on WhatsApp.', 'Materials and vendors: one Excel.', 'Anything else: send the file on WhatsApp.'],
+  },
+  '/settings/ai-apps': {
+    parts: [
+      { name: 'Hold until accepted', means: 'The team\'s entries are in no stock or report until someone in the office accepts them', find: 'ai-apps.mode' },
+      { name: 'Count at once', means: 'They count straight away, marked not checked. One sent back stays until its person corrects it' },
+      { name: 'Orange', means: 'Waiting to be checked', tone: 'attention' },
+      { name: 'Green', means: 'Accepted, or saved', tone: 'good' },
+      { name: 'Red', means: 'Sent back: open it to read why', tone: 'bad' },
+    ],
+    steps: ['Copy the address into ChatGPT, Claude or Gemini and sign in.', 'Tell it what happened on site, in your words.', 'Open an entry here to add its photo or take it back.'],
+    tip: 'Managers\' own entries save at once. Payments are checked by finance or an admin.',
   },
   '/settings/activity': { parts: [{ name: 'Web / WhatsApp', means: 'Where the change was made' }], tip: 'Read only. For the owner and admins.' },
 }

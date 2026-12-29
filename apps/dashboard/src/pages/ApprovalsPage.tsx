@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Check, CheckCircle2, Clock, Flame, Stamp, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, Clock, Flame, Stamp, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -11,6 +11,8 @@ import { ModuleHeader } from '@/components/page/module-header'
 import { FilterSelect } from '@/components/filter-select'
 import { DecideDialog } from '@/components/subcontracts/dialogs'
 import { RequestDetail } from '@/components/requests/request-detail'
+import { AiEntrySheet, useDecideEntry } from '@/components/ai-entry-sheet'
+import { acceptAiEntry } from '@/lib/ai-entries'
 import {
   KIND_LABEL,
   KIND_LOOK,
@@ -45,6 +47,8 @@ import { cn } from '@/lib/utils'
 // with one tap (every entry on it), and the rows that need nothing opened (site days, draft wage weeks) can be ticked,
 // or all selected, and approved together. Bills, requests and counts stay one by one: each has figures to check.
 
+// AIC-06: what the team sent from ChatGPT, Claude or Gemini is accepted or sent back here, on the row or in its panel.
+
 type KindFilter = 'all' | WaitingKind
 
 export default function ApprovalsPage() {
@@ -53,6 +57,7 @@ export default function ApprovalsPage() {
   const [kind, setKind] = useUrlState<KindFilter>('kind', 'all')
   const [project, setProject] = useUrlState<string>('project_name', 'all')
   const [urgentOnly, setUrgentOnly] = useUrlState<'' | '1'>('urgent', '')
+  const [entry, setEntry] = useUrlState<string>('entry', '')
   const [selected, setSelected] = React.useState<Set<string>>(() => new Set())
 
   const header = (
@@ -96,6 +101,7 @@ export default function ApprovalsPage() {
   return (
     <div className="flex flex-col gap-4">
       {header}
+      <AiEntrySheet id={entry || null} onClose={() => setEntry('')} />
       {data.unavailable.length > 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           Could not check {data.unavailable.map((k) => KIND_LABEL[k].toLowerCase()).join(', ')} just now.
@@ -197,7 +203,8 @@ function BulkBar({ items, selected, setSelected }: { items: WaitingItem[] } & Se
             const n = (await confirmSiteDay(item.site_id!, item.date!)).confirmed
             if (n === 0) { failed.push(`${item.title}: nothing was left to confirm`); continue }
             entries += n
-          } else await approveWageSheet(item.id)
+          } else if (item.kind === 'ai_entry') await acceptAiEntry(item.id)
+          else await approveWageSheet(item.id)
           ok += 1
         } catch (e) {
           failed.push(`${item.title}: ${apiErrorMessage(e)}`)
@@ -209,7 +216,7 @@ function BulkBar({ items, selected, setSelected }: { items: WaitingItem[] } & Se
       if (ok) toast.success(`${ok} approved`, entries ? `${entries} site entr${entries === 1 ? 'y' : 'ies'} confirmed` : undefined)
       if (failed.length) toast.error(`${failed.length} not approved`, failed.slice(0, 3).join(' · '))
       setSelected(new Set())
-      for (const k of ['approvals', 'labour', 'dpr']) queryClient.invalidateQueries({ queryKey: [k] })
+      for (const k of ['approvals', 'labour', 'dpr', 'ai-entries']) queryClient.invalidateQueries({ queryKey: [k] })
     },
   })
   if (can.length < 2) return null
@@ -286,6 +293,11 @@ function Row({ item, today, selected, setSelected }: { item: WaitingItem; today:
           </div>
           {item.detail && <div className="truncate text-sm text-muted-foreground">{item.detail}</div>}
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            {!!item.flags && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 font-semibold text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+                <AlertTriangle className="size-3" />{item.flags} to check
+              </span>
+            )}
             {where && <span className="truncate rounded-full bg-muted px-2 py-0.5">{where}</span>}
             {item.since && (
               <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium tabular-nums',
@@ -312,6 +324,8 @@ function Actions({ item }: { item: WaitingItem }) {
   const toast = useToast()
   const [bill, setBill] = React.useState<{ bill: WoBill; decision: 'approve' | 'reject' } | null>(null)
   const [requestOpen, setRequestOpen] = React.useState(false)
+  const [entry, setEntry] = React.useState<'open' | 'send-back' | null>(null)
+  const decideEntry = useDecideEntry()
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['approvals'] })
 
   const act = useMutation({
@@ -339,7 +353,7 @@ function Actions({ item }: { item: WaitingItem }) {
       <Link to={waitingUrl(item)}>{label}<ArrowRight className="size-3.5" /></Link>
     </Button>
   )
-  const busy = act.isPending
+  const busy = act.isPending || decideEntry.isPending
 
   let buttons: React.ReactNode
   switch (item.kind) {
@@ -386,6 +400,16 @@ function Actions({ item }: { item: WaitingItem }) {
         </>
       ) : open('Confirm')
       break
+    case 'ai_entry':
+      buttons = item.mine ? open('See why') : (
+        <>
+          {/* Something to look at twice: read it first, accept inside. */}
+          {!item.flags && <Button size="sm" className="h-9 flex-1 sm:h-8 sm:flex-none" disabled={busy} onClick={() => decideEntry.mutate({ id: item.id })}><Check className="size-3.5" />Accept</Button>}
+          <Button size="sm" variant="outline" className="h-9 flex-1 text-destructive sm:h-8 sm:flex-none" disabled={busy} onClick={() => setEntry('send-back')}><X className="size-3.5" />Send back</Button>
+          <Button size="sm" variant={item.flags ? 'default' : 'outline'} className="h-9 sm:h-8" onClick={() => setEntry('open')}>Check<ArrowRight className="size-3.5" /></Button>
+        </>
+      )
+      break
     case 'labour_split':
       buttons = open('Check')
       break
@@ -397,6 +421,7 @@ function Actions({ item }: { item: WaitingItem }) {
     <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
       {buttons}
       {bill && <DecideDialog bill={bill.bill} decision={bill.decision} onOpenChange={(o) => { if (!o) { setBill(null); refresh() } }} />}
+      {item.kind === 'ai_entry' && <AiEntrySheet id={entry ? item.id : null} sendBack={entry === 'send-back'} onClose={() => setEntry(null)} />}
       {item.kind === 'material_request' && <RequestSheet id={item.id} open={requestOpen} onOpenChange={(o) => { setRequestOpen(o); if (!o) refresh() }} />}
     </div>
   )
