@@ -31,6 +31,7 @@ from mesiri.authorization.roles import (
     may_view_expenses,
 )
 from mesiri.domains.projects.router import get_auth_context
+from mesiri.domains.shared.media import require_our_photo
 from mesiri.domains.subcontracts import rules, store
 from mesiri.http.activity import saves_nothing
 from mesiri.infrastructure.postgres.dependency import get_db_conn
@@ -381,6 +382,7 @@ async def add_measurement(wo_id: uuid.UUID, body: MeasurementIn, auth_context: A
     line = next((x for x in wo["lines"] if x["id"] == str(body.line_id)), None)
     if line is None:
         raise HTTPException(status_code=404, detail="Line not found")
+    await require_our_photo(conn, auth_context.organization_id, body.photo_key)  # SEC-05
     when = body.measured_on or await _today(conn, auth_context.organization_id)
     who = await _who(conn, auth_context)
     mid = (await conn.execute(text(
@@ -633,6 +635,7 @@ async def _bill_expense(conn: AsyncConnection, org: uuid.UUID, user_id: uuid.UUI
     )
     from mesiri_contracts.application.results.execution_result import ExecutionStatus
 
+    await require_our_photo(conn, org, body.media_object_key)  # SEC-05: staff's and the subcontractor's own bills
     words = f"{wo['ref']} · {store.bill_ref(number)}" + (f" (their bill {body.their_bill_no.strip()})" if (body.their_bill_no or "").strip() else "")
     cmd = RecordExpenseCommand(
         idempotency_key=f"wo-bill:{uuid.uuid4()}", organization_id=str(org), project_id=wo["project_id"],

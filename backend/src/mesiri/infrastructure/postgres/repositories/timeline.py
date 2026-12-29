@@ -23,6 +23,10 @@ _timeline_entries = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True)),
 )
 
+#: What a timeline entry is about when it is the company's money: hidden from roles that may not see spending (SEC-02).
+#: By record, not by event name, so a new event on an expense or a transfer is hidden the day it is added.
+MONEY_AGGREGATES: frozenset[str] = frozenset({"expense", "money_transaction"})
+
 
 class PostgresTimelineReadRepository:
     """PostgreSQL read-side repository for the Timeline feed.
@@ -45,9 +49,12 @@ class PostgresTimelineReadRepository:
         date_to: datetime.date | None = None,
         limit: int = 50,
         offset: int = 0,
+        hide_money: bool = False,
     ) -> tuple[list[dict], int]:
         """List timeline entries matching parameters, with total count."""
         where_clauses = [_timeline_entries.c.organization_id == organization_id]
+        if hide_money:
+            where_clauses.append(_timeline_entries.c.source_aggregate_type.not_in(MONEY_AGGREGATES))
         if project_ids is not None:
             where_clauses.append(_timeline_entries.c.project_id.in_(project_ids))
         if site_id is not None:
@@ -80,9 +87,12 @@ class PostgresTimelineReadRepository:
         site_id: uuid.UUID | None = None,
         date_from: datetime.date | None = None,
         date_to: datetime.date | None = None,
+        hide_money: bool = False,
     ) -> list[dict]:
         """Aggregate entry counts per day per event_type, for sticky-header UI."""
         where_clauses = [_timeline_entries.c.organization_id == organization_id]
+        if hide_money:
+            where_clauses.append(_timeline_entries.c.source_aggregate_type.not_in(MONEY_AGGREGATES))
         if project_ids is not None:
             where_clauses.append(_timeline_entries.c.project_id.in_(project_ids))
         if site_id is not None:

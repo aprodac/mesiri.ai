@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from mesiri.authorization.context import AuthorizationContext
+from mesiri.authorization.roles import may_view_expenses
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
 from mesiri.domains.timeline.responses import (
@@ -21,6 +22,9 @@ router = APIRouter(
     tags=["timeline"],
     dependencies=[Depends(require_module("dpr"))],
 )
+
+#: Rupee figures an entry's raw payload may carry (an attendance report's wages): left out with the money entries.
+_MONEY_FIELDS = frozenset({"amount", "total_cost", "unit_cost", "rate", "daily_wage", "invoice_total"})
 
 
 def _resolve_project_ids(
@@ -78,13 +82,17 @@ async def list_timeline(
     auth_context: AuthorizationContext = Depends(get_auth_context),
     conn: AsyncConnection = Depends(get_db_conn),
 ):
-    """List timeline entries within the user's organization and project scope."""
+    """List timeline entries within the user's organization and project scope.
+
+    SEC-02: expenses and money transfers, and any rupee figure in the payload of the rest, only for a role that may
+    see spending (``may_view_expenses``, the rule of the Expenses page)."""
     project_ids, out_of_scope = _resolve_project_ids(auth_context, project_id)
     if out_of_scope:
         return {"items": [], "total": 0}
     if _site_filter_denied(auth_context, project_id, site_id):
         return {"items": [], "total": 0}
 
+    hide_money = not may_view_expenses(auth_context.role)
     repo = PostgresTimelineReadRepository(conn)
     items, total = await repo.list_entries(
         organization_id=auth_context.organization_id,
@@ -95,7 +103,11 @@ async def list_timeline(
         date_to=date_to,
         limit=limit,
         offset=offset,
+        hide_money=hide_money,
     )
+    if hide_money:
+        for item in items:
+            item["payload"] = {k: v for k, v in (item["payload"] or {}).items() if k not in _MONEY_FIELDS}
     return {"items": items, "total": total}
 
 
@@ -122,5 +134,6 @@ async def timeline_day_summary(
         site_id=site_id,
         date_from=date_from,
         date_to=date_to,
+        hide_money=not may_view_expenses(auth_context.role),
     )
     return {"items": items}

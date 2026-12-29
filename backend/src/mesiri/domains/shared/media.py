@@ -61,8 +61,14 @@ async def signed_media_url(object_storage: ObjectStoragePort, key: str | None) -
 async def photo_is_ours(conn: AsyncConnection, organization_id: uuid.UUID, key: str) -> bool:
     """Only a file this company's own WhatsApp received: a key names no company, so without this a caller could
     attach (and then read) another company's photo. The one check for every route that takes a WhatsApp
-    ``media_object_key`` (expenses, tasks)."""
+    ``media_object_key`` or ``photo_key`` (expenses, tasks, supplier bills, subcontract bills and measurements)."""
     owned = (await conn.execute(
         text("SELECT 1 FROM inbound_messages WHERE organization_id = :org AND media_object_key = :key LIMIT 1"),
         {"org": organization_id, "key": key})).first()
     return owned is not None
+
+
+async def require_our_photo(conn: AsyncConnection, organization_id: uuid.UUID, key: str | None) -> None:
+    """404 unless the key is left out or is this company's own (``photo_is_ours``). Call it before anything is saved."""
+    if key and not await photo_is_ours(conn, organization_id, key):
+        raise HTTPException(status_code=404, detail="Photo not found")
