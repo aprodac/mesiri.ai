@@ -111,3 +111,18 @@ async def test_with_lines_gives_each_reports_lines_and_hides_another_sites(conn)
     assert await lines(_auth(made)) is None                                                    # only when asked for
     assert await lines(_auth(made), with_lines=True) == {a: [("helper", 6), ("mason", 4)], b: [("carpenter", 2)]}
     assert await lines(_auth(made, sites=[sites[0]]), with_lines=True) == {a: [("helper", 6), ("mason", 4)]}
+
+
+async def test_the_list_says_when_each_report_was_sent(conn) -> None:  # noqa: F811
+    """MOB-16: the app's attendance form corrects the day's latest report, so the list must say which one that is (its
+    order is by day only)."""
+    from mesiri.domains.workforce.router import LabourAttendanceReportsListResponse
+
+    made = await create_company(conn, NewCompany(
+        name="Latest Builders", owner_name="Ravi Kumar", owner_phone="+919876500290", project_name="Live Check",
+        site_names=("Main Block",), auto_dpr=False), now=NOW)
+    site = made.sites[0].site_id
+    noon = await _report(conn, made, site, [("mason", 4)], minutes=240)
+    await _report(conn, made, site, [("mason", 6), ("helper", 8)], minutes=0)
+    sent = LabourAttendanceReportsListResponse(**await _list(conn, _auth(made), site_id=site)).items
+    assert max(sent, key=lambda r: r.created_at).id == noon

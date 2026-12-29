@@ -81,7 +81,7 @@ export function dayLines(day: SiteDayDetail, t: Words): DayLine[] {
 
   const labour = report.labour
   if (labour.headcount > 0) {
-    const trades = labour.trades.map((x) => `${x.headcount} ${x.trade}`).join(', ')
+    const trades = labour.trades.map((x) => `${x.headcount} ${x.trade.replace(/_/g, ' ')}`).join(', ')
     lines.push({ section: 'labour', title: t.attendance, detail: trades || t.people(labour.headcount), figure: String(labour.headcount), tone: 'done' })
   } else lines.push(todo('labour'))
 

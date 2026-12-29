@@ -56,7 +56,9 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t.speakToMesiri}
+            accessibilityHint={t.quickAdd}
             onPress={() => router.push('/speak')}
+            onLongPress={() => router.push('/quick-add')}
             style={({ pressed }) => [styles.mic, pressed && { transform: [{ scale: 0.94 }] }]}
           >
             <Mic size={24} color={colors.ink} strokeWidth={2.3} />

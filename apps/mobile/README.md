@@ -42,14 +42,23 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 - **Type:** Archivo Narrow headings (swap in `family`), Archivo text, JetBrains Mono for figures and references.
   Malayalam falls back to the phone's Noto Sans.
 
+## Attendance and quick add (MOB-16, 29 Dec 2026)
+
+- **Quick add**: hold the mic, or Add on Today. Work done, machines and photos have no form yet: they go through Speak.
+- **Attendance** opens on what was told today, else on the last crew (up to 14 days back), and saves one report that
+  restates the day and corrects the latest one. Overtime and work done are never copied from an earlier day; wages are
+  kept but not shown. A trade another of today's reports also says can't go below 1 (the server would still count it).
+- A save made with no signal is reopened from the phone and replaced, so the day is sent once.
+
 ## Where things are
 
 | | |
 |---|---|
-| `app/` | Screens (expo-router): `(app)/` the four tabs, `speak.tsx`, `switch-site.tsx`, `day/[section].tsx`, `login.tsx` |
+| `app/` | Screens (expo-router): `(app)/` the four tabs, `speak.tsx`, `switch-site.tsx`, `quick-add.tsx`, `day/[section].tsx`, `form/[kind].tsx`, `attendance.tsx`, `login.tsx` |
 | `src/lib/mesiri.ts` | The API routes the app uses, with their shapes |
 | `src/lib/session.tsx` | Who is signed in; the working site |
 | `src/lib/day.ts` | The site's day as Today's rows |
+| `src/lib/attendance.ts` | The attendance form's rules: which reports count, the last crew, what a save sends (`pnpm check`) |
 | `src/lib/i18n.tsx` | The app's words, English and Malayalam |
 | `src/lib/recorder.ts` | Voice note settings (AAC in .m4a, mono, 16 kHz, up to 60 s) |
 | `src/theme.ts` | Brand colours and sizes (48 px touch targets, 56 px main actions, 72 px mic) |

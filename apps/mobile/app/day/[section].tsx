@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
+import { tradeName } from '../../src/lib/attendance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardPen, Keyboard, Mic } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
@@ -16,7 +17,12 @@ import { colors, family, font, space } from '../../src/theme'
 // Weather is a direct tap, saved through the site day's own route (PATCH conditions).
 
 /** MOB-05: the rows with a form of their own (the rest are told by voice or typed to Mesiri). */
-const FORMS: Partial<Record<Section, 'received' | 'used' | 'problem'>> = { received: 'received', used: 'used', issues: 'problem' }
+const FORMS: Partial<Record<Section, Href>> = {
+  labour: '/attendance',
+  received: { pathname: '/form/[kind]', params: { kind: 'received' } },
+  used: { pathname: '/form/[kind]', params: { kind: 'used' } },
+  issues: { pathname: '/form/[kind]', params: { kind: 'problem' } },
+}
 
 const num = (v: string | null | undefined) => Number(v ?? 0) || 0
 const show = (n: number) => (Number.isInteger(n) ? String(n) : String(+n.toFixed(2)))
@@ -55,7 +61,7 @@ export default function DaySection() {
   if (day.data) {
     const report = reportOf(day.data)
     if (section === 'labour') {
-      for (const trade of report.labour.trades) lines.push({ title: `${trade.headcount} ${trade.trade}` })
+      for (const trade of report.labour.trades) lines.push({ title: `${trade.headcount} ${tradeName(trade.trade, lang)}` })
       for (const item of day.data.items.filter((i) => i.section === 'labour')) lines.push({ title: item.title ?? '', detail: item.detail, draft: item.review === 'draft' })
     } else if (section === 'work' || section === 'issues') {
       for (const item of day.data.items.filter((i) => i.section === section)) {
@@ -128,7 +134,7 @@ export default function DaySection() {
             kind="accent"
             label={t.fillForm}
             icon={<ClipboardPen size={20} color={colors.ink} strokeWidth={2} />}
-            onPress={() => router.push({ pathname: '/form/[kind]', params: { kind: FORMS[section] as string } })}
+            onPress={() => router.push(FORMS[section] as Href)}
           />
         ) : null}
         <Button

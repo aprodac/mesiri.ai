@@ -235,6 +235,8 @@ class LabourAttendanceReportSummaryResponse(BaseModel):
     site_id: uuid.UUID | None = None
     occurred_date: datetime.date
     recorded_via: str
+    #: MOB-16: when it was sent, so a reader can tell which of a day's reports is the latest (the one that counts).
+    created_at: datetime.datetime | None = None
     notes: str | None = None
     line_count: int
     total_headcount: int

@@ -17,7 +17,9 @@ import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Me
 import { colors } from '../src/theme'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+  // "always": with no signal a read falls back to the phone's kept copy and a save goes to the outbox (MOB-07); the
+  // library's own wait for a connection (which only the browser build does) would hold both back.
+  defaultOptions: { queries: { retry: 1, staleTime: 30_000, networkMode: 'always' }, mutations: { networkMode: 'always' } },
 })
 
 /** Signed out → the sign-in screen; signed in → the app. Nothing else decides where you are. */
@@ -37,7 +39,9 @@ function Gate() {
       <Stack.Screen name="login" />
       <Stack.Screen name="speak" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="switch-site" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+      <Stack.Screen name="quick-add" options={{ presentation: 'transparentModal', animation: 'fade' }} />
       <Stack.Screen name="day/[section]" />
+      <Stack.Screen name="attendance" />
       <Stack.Screen name="form/[kind]" />
     </Stack>
   )
