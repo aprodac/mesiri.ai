@@ -38,7 +38,7 @@ export function PhotoStrip({ photos, add, size = 92 }: { photos: SitePhoto[]; ad
             onPress={() => router.push({ pathname: '/speak', params: { photo: 'camera' } })}
             style={({ pressed }) => [styles.add, { width: size, height: size }, pressed && { opacity: 0.7 }]}
           >
-            <Camera size={26} color={colors.ink} strokeWidth={2} />
+            <Camera size={26} color={colors.onBrand} strokeWidth={2} />
           </Pressable>
         ) : null}
         {photos.map((p) => (

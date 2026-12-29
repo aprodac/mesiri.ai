@@ -1,13 +1,14 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter, type Href } from 'expo-router'
-import { Building2, ChevronRight, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp, CalendarDays, Forklift, ReceiptIndianRupee, Ruler, type LucideIcon } from 'lucide-react-native'
+import { Building2, ChevronRight, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp, CalendarDays, Forklift, ReceiptIndianRupee, Ruler, Sun, type LucideIcon } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
 import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
 import { seesTeam } from '../../src/lib/duty'
 import { useDuty } from '../../src/lib/useDuty'
 import { Button, Card, CategoryTile, Chip, Label, PageHero, Screen, SectionHead } from '../../src/components/ui'
+import { look, LOOKS, setLook } from '../../src/lib/look'
 import { colors, family, font, radius, space } from '../../src/theme'
 
 // More: the same hero as every tab, then plain grouped cards (site, language, the person). Site and language are
@@ -82,6 +83,23 @@ export default function More() {
               </View>
             </View>
             <Text style={font.small}>{t.languageNote}</Text>
+          </Card>
+        </View>
+
+        <View style={styles.section}>
+          <SectionHead label={t.look.title} />
+          <Card style={{ padding: space.md, gap: space.md }}>
+            <View style={styles.rowPlain}>
+              <SettingIcon>
+                <Sun size={18} color={colors.blueprint} strokeWidth={1.9} />
+              </SettingIcon>
+              <View style={styles.chips}>
+                {LOOKS.map((l) => (
+                  <Chip key={l} label={t.look[l]} selected={look === l} onPress={() => void setLook(l)} />
+                ))}
+              </View>
+            </View>
+            <Text style={font.small}>{t.look.note}</Text>
           </Card>
         </View>
 

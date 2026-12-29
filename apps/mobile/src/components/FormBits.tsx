@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useWords } from '../lib/i18n'
+import { buzz } from '../lib/buzz'
 import { ApiError } from '../lib/api'
 import type { Sent } from '../lib/outbox'
 import { Button, Label } from './ui'
@@ -63,7 +64,7 @@ export function SaveBar({ label, save, check, onSaved, extra }: { label?: string
     const no = check()
     setWrong(no)
     setError(null)
-    if (no) return
+    if (no) return buzz('wrong')
     setState('busy')
     try {
       const sent = await latest.current()

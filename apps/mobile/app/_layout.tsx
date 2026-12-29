@@ -15,6 +15,7 @@ import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium'
 import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold'
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium'
+import { look } from '../src/lib/look'
 import { colors } from '../src/theme'
 
 const queryClient = new QueryClient({
@@ -84,7 +85,7 @@ export default function RootLayout() {
             <SiteProvider>
               <OutboxProvider>
                 <DutyProvider>
-                  <StatusBar style="dark" />
+                  <StatusBar style={look === 'dusk' ? 'light' : 'dark'} />
                   <Gate />
                 </DutyProvider>
               </OutboxProvider>

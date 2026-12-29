@@ -10,7 +10,14 @@
 // Soft shapes: rounded cards, pill buttons and chips. Type: Archivo Narrow headings, Archivo text, JetBrains Mono for
 // figures and references. Site sizes: 48 px targets, 54 px main actions, 56 px mic in the bar.
 
-export const colors = {
+//
+// Three looks (MOB-22): day (this paper), sun (black on white, for full sunlight) and dusk (dark). The look is read
+// once as the app opens, before any style is made, and changing it reopens the app (src/lib/look.ts). So a colour used
+// as a fill under white words is `solid`, `hero` or `alarm`, and words on the yellow are `onBrand`: those keep their
+// job in every look, where `ink` and `blueprint` (words and lines) turn light at dusk.
+import { look } from './lib/look'
+
+const day = {
   // Ground and surfaces
   ground: '#f8f7f3',
   card: '#ffffff',
@@ -50,10 +57,72 @@ export const colors = {
   warn: '#b2412b',
   warnSoft: '#f6dcd4',
   danger: '#c4472f',
-} as const
+  // Fills under white words, and words on yellow: the same job in every look
+  solid: '#15233f',
+  bar: '#15233f',
+  hero: '#1e3a6e',
+  alarm: '#c4472f',
+  onBrand: '#15233f',
+}
+type Colors = typeof day
+
+const sun: Colors = {
+  ...day,
+  ground: '#ffffff',
+  sand: '#ededed',
+  ink: '#000000',
+  inkSoft: '#111111',
+  muted: '#2b2f38',
+  faint: '#555b66',
+  line: '#8d8d8d',
+  lineSoft: '#b5b5b5',
+  field: '#444444',
+  brandInk: '#4a3600',
+  blueprint: '#0f2550',
+  done: '#0c4a36',
+  todo: '#4a3600',
+  warn: '#8a1f0d',
+  danger: '#a62a14',
+  solid: '#000000',
+  bar: '#000000',
+  hero: '#0f2550',
+  night: '#0f2550',
+  alarm: '#a62a14',
+  onBrand: '#000000',
+}
+
+const dusk: Colors = {
+  ...day,
+  ground: '#0f1626',
+  card: '#1a2438',
+  sand: '#25314a',
+  ink: '#eef2fa',
+  inkSoft: '#d3dbea',
+  muted: '#a9b4c9',
+  faint: '#7f8ba3',
+  line: '#33405a',
+  lineSoft: '#2a364e',
+  field: '#46546f',
+  brandSoft: '#3b3416',
+  brandWash: '#2a2718',
+  brandInk: '#ffd97a',
+  blueprint: '#a9c0ee',
+  blueprintPale: '#22345a',
+  done: '#86d6ae',
+  doneSoft: '#1c3b30',
+  todo: '#ffd97a',
+  todoSoft: '#3b3416',
+  warn: '#ff9d88',
+  warnSoft: '#472620',
+  danger: '#ff8a72',
+  solid: '#3a5688',
+  bar: '#1f2c47',
+}
+
+export const colors: Colors = { day, sun, dusk }[look]
 
 /** What kind of thing: one tile colour and icon per kind, everywhere (Today, Needs you, TO SAVE, Quick add). */
-export const category = {
+const kinds = {
   people: { tint: '#dfe6f3', fg: '#1e3a6e', light: '#9fb8ec' },
   work: { tint: '#d9ede3', fg: '#1f6b52', light: '#7fd1a8' },
   material: { tint: '#f8ecc4', fg: '#7a5a00', light: '#ffd23f' },
@@ -62,8 +131,11 @@ export const category = {
   photo: { tint: '#ebe8e1', fg: '#3a3d41', light: '#e0dbd0' },
   money: { tint: '#e8ead0', fg: '#55601a', light: '#d3dc8a' },
   weather: { tint: '#dcecf3', fg: '#23617a', light: '#8fd0e8' },
-} as const
-export type Category = keyof typeof category
+}
+export type Category = keyof typeof kinds
+const duskTint: Record<Category, string> = { people: '#22345a', work: '#1c3b30', material: '#3b3416', machine: '#2f2a4d', problem: '#472620', photo: '#33363c', money: '#33381c', weather: '#1b3a48' }
+export const category =
+  look === 'dusk' ? (Object.fromEntries(Object.entries(kinds).map(([k, c]) => [k, { tint: duskTint[k as Category], fg: c.light, light: c.light }])) as typeof kinds) : kinds
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const
 export const radius = { sm: 10, md: 14, lg: 18, xl: 22, pill: 999 } as const

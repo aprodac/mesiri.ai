@@ -43,7 +43,7 @@ export default function Work() {
     <Screen>
       <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={all.some((q) => q.isRefetching)} onRefresh={reload} />}>
         <PageHero title={t.work.title} figure={week.length || null} figureLabel={t.work.weekWord} />
-        <Button kind="accent" label={t.work.tellDone} icon={<Plus size={20} color={colors.ink} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/form/[kind]', params: { kind: 'work' } })} />
+        <Button kind="accent" label={t.work.tellDone} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/form/[kind]', params: { kind: 'work' } })} />
         {part(t.work.thisWeek, schedule, week.length, schedule.data?.activities.length ? t.work.noPlan : t.work.noPlanAtAll, week.map((a, i) => <ActivityRow key={a.id} a={a} first={i === 0} />))}
         {part(t.work.tasks, tasks, tasks.data?.items.length ?? 0, t.work.noTasks, tasks.data?.items.map((x, i) => <TaskRow key={x.id} task={x} today={today} first={i === 0} />))}
         {part(t.work.openProblems, issues, issues.data?.length ?? 0, t.work.noProblems, issues.data?.map((x, i) => <ProblemRow key={x.id} issue={x} first={i === 0} />))}

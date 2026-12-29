@@ -26,12 +26,12 @@ import { useWords } from '../lib/i18n'
 
 export function Screen({ children, dark, style }: { children: React.ReactNode; dark?: boolean; style?: StyleProp<ViewStyle> }) {
   const insets = useSafeAreaInsets()
-  return <View style={[{ flex: 1, paddingTop: insets.top, backgroundColor: dark ? colors.blueprint : colors.ground }, style]}>{children}</View>
+  return <View style={[{ flex: 1, paddingTop: insets.top, backgroundColor: dark ? colors.hero : colors.ground }, style]}>{children}</View>
 }
 
 /** Kept for the sign-in screen's top edge: a thin blueprint line (the hazard stripe is gone in this system). */
 export function HazardStripe() {
-  return <View style={{ height: 3, backgroundColor: colors.blueprint }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+  return <View style={{ height: 3, backgroundColor: colors.hero }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
 }
 
 /** Drawing capitals: "NEEDS YOU", "PO-0005". */
@@ -216,12 +216,12 @@ export function StateMark({ state, size = 24 }: { state: State; size?: number })
   )
 }
 const MARKS: Record<State, { bg: string; border: string; fg: string; mark: string; dashed?: boolean; label: string }> = {
-  done: { bg: colors.ink, border: colors.ink, fg: '#fff', mark: '✓', label: 'done' },
+  done: { bg: colors.solid, border: colors.solid, fg: '#fff', mark: '✓', label: 'done' },
   todo: { bg: 'transparent', border: colors.faint, fg: colors.muted, mark: '', dashed: true, label: 'to tell' },
-  warn: { bg: colors.danger, border: colors.danger, fg: '#fff', mark: '!', label: 'needs attention' },
-  waiting: { bg: '#fff', border: colors.blueprint, fg: colors.blueprint, mark: '◔', label: 'waiting' },
+  warn: { bg: colors.alarm, border: colors.alarm, fg: '#fff', mark: '!', label: 'needs attention' },
+  waiting: { bg: colors.card, border: colors.blueprint, fg: colors.blueprint, mark: '◔', label: 'waiting' },
   pending: { bg: colors.brandSoft, border: colors.brandEdge, fg: colors.brandInk, mark: '', dashed: true, label: 'not saved yet' },
-  voice: { bg: colors.brand, border: colors.brand, fg: colors.ink, mark: '◉', label: 'from your voice' },
+  voice: { bg: colors.brand, border: colors.brand, fg: colors.onBrand, mark: '◉', label: 'from your voice' },
   question: { bg: colors.blueprintPale, border: colors.blueprint, fg: colors.blueprint, mark: '?', dashed: true, label: 'Mesiri asks' },
 }
 /** The old name, kept for the screens that use it. */
@@ -231,9 +231,9 @@ export const StatusMark = ({ tone }: { tone: 'done' | 'todo' | 'warn' }) => <Sta
 
 export type Urgency = 'overdue' | 'today' | 'answered' | 'tomorrow' | 'open'
 const CHIPS: Record<Urgency, { bg: string; fg: string; border: string }> = {
-  overdue: { bg: colors.danger, fg: '#fff', border: colors.danger },
-  today: { bg: colors.brand, fg: colors.ink, border: colors.brand },
-  answered: { bg: colors.blueprint, fg: '#fff', border: colors.blueprint },
+  overdue: { bg: colors.alarm, fg: '#fff', border: colors.alarm },
+  today: { bg: colors.brand, fg: colors.onBrand, border: colors.brand },
+  answered: { bg: colors.hero, fg: '#fff', border: colors.hero },
   tomorrow: { bg: 'transparent', fg: colors.blueprint, border: colors.blueprint },
   open: { bg: 'transparent', fg: colors.warn, border: colors.danger },
 }
@@ -273,7 +273,7 @@ export function Button({
   style?: StyleProp<ViewStyle>
 }) {
   const look = { accent: styles.accent, primary: styles.primary, secondary: styles.secondary, light: styles.lightBtn, text: styles.textBtn }[kind]
-  const text = kind === 'primary' || kind === 'light' ? '#fff' : kind === 'text' ? colors.blueprint : colors.ink
+  const text = kind === 'primary' || kind === 'light' ? '#fff' : kind === 'text' ? colors.blueprint : kind === 'accent' ? colors.onBrand : colors.ink
   return (
     <Pressable
       accessibilityRole="button"
@@ -411,7 +411,7 @@ export const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.md },
   heroTitle: { fontFamily: family.display, fontSize: 40, lineHeight: 42, letterSpacing: 0.5, color: '#fff', flexShrink: 1 },
   heroFigure: { fontFamily: family.display, fontSize: 28, lineHeight: 30, color: colors.brand },
-  titleBlock: { backgroundColor: colors.blueprint, borderRadius: radius.xl, padding: space.lg, gap: space.md, overflow: 'hidden' },
+  titleBlock: { backgroundColor: colors.hero, borderRadius: radius.xl, padding: space.lg, gap: space.md, overflow: 'hidden' },
   siteButton: { minHeight: TOUCH, justifyContent: 'center', gap: 2, flexShrink: 1, paddingRight: space.sm },
   siteRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   siteName: { fontFamily: family.display, fontSize: 24, lineHeight: 28, letterSpacing: 0.2, color: colors.ink, flexShrink: 1 },
@@ -420,7 +420,7 @@ export const styles = StyleSheet.create({
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 20 },
   sectionRule: { flex: 1, height: HAIRLINE, backgroundColor: colors.line },
-  countBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  countBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.solid, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   countText: { color: '#fff', fontFamily: family.semi, fontSize: 11 },
   backHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: HAIRLINE, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
@@ -437,14 +437,14 @@ export const styles = StyleSheet.create({
   button: { minHeight: MAIN_ACTION, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   buttonSmall: { minHeight: 40, paddingHorizontal: 14 },
   accent: { backgroundColor: colors.brand },
-  primary: { backgroundColor: colors.ink },
+  primary: { backgroundColor: colors.solid },
   secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.ink, minHeight: TOUCH + 2 },
   lightBtn: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', minHeight: TOUCH },
   textBtn: { backgroundColor: 'transparent', minHeight: TOUCH, paddingHorizontal: 8 },
   chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.field, backgroundColor: colors.card, justifyContent: 'center' },
-  chipOn: { borderColor: colors.ink, backgroundColor: colors.ink },
+  chipOn: { borderColor: colors.solid, backgroundColor: colors.solid },
   mesiri: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: colors.blueprintPale, borderRadius: radius.lg, padding: space.md },
-  mesiriMark: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.blueprint, alignItems: 'center', justifyContent: 'center' },
+  mesiriMark: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.hero, alignItems: 'center', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 14, borderRadius: radius.md, backgroundColor: colors.warnSoft, borderWidth: HAIRLINE, borderColor: colors.warnSoft },
   pressed: { opacity: 0.6 },
 })

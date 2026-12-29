@@ -129,7 +129,7 @@ export default function DaySection() {
         <SectionHead label={t.tellMore} />
         {section === 'photos' ? (
           <>
-            <Button kind="accent" label={t.takePhoto} icon={<Camera size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'camera' } })} />
+            <Button kind="accent" label={t.takePhoto} icon={<Camera size={20} color={colors.onBrand} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'camera' } })} />
             <Button kind="secondary" label={t.fromPhone} icon={<Images size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'library' } })} />
             <Text style={font.small}>{t.photoHelp}</Text>
           </>

@@ -96,3 +96,7 @@ uses a newer React, and a mismatch renders nothing.
 ## Today for the office (MOB-25)
 
 `app/(app)/index.tsx` shows `SiteToday` to a site role and `OfficeToday` to an owner, admin, project manager or accounts. Its figures (`src/lib/office.ts`) are the reads of the dashboard's `role-home.tsx`; keep the two in step.
+
+## Looks (MOB-22)
+
+Normal, Sunlight and Dark are three sets of the same colours in `src/theme.ts`. Use `solid`, `hero` or `alarm` for a fill under white words and `onBrand` for words on yellow; `ink` and `blueprint` are for words and lines and turn light in Dark.

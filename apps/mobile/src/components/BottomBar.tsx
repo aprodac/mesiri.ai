@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { colors, MIC, radius } from '../theme'
 import { useWords } from '../lib/i18n'
+import { buzz } from '../lib/buzz'
 import { isOffice, waitingQuery } from '../lib/approvals'
 import { useSession } from '../lib/session'
 
@@ -49,7 +50,7 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
         style={styles.slot}
       >
         <View style={[styles.tab, focused && styles.tabOn]}>
-          <Icon size={22} color={focused ? colors.ink : colors.blueprintMid} strokeWidth={2} />
+          <Icon size={22} color={focused ? colors.onBrand : colors.blueprintMid} strokeWidth={2} />
           {badge ? <View style={styles.badge} /> : null}
         </View>
       </Pressable>
@@ -65,11 +66,14 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
             accessibilityRole="button"
             accessibilityLabel={t.speakToMesiri}
             accessibilityHint={t.quickAdd}
-            onPress={() => router.push('/speak')}
+            onPress={() => {
+              buzz('mic')
+              router.push('/speak')
+            }}
             onLongPress={() => router.push('/quick-add')}
             style={({ pressed }) => [styles.mic, pressed && { transform: [{ scale: 0.94 }] }]}
           >
-            <Mic size={24} color={colors.ink} strokeWidth={2.3} />
+            <Mic size={24} color={colors.onBrand} strokeWidth={2.3} />
           </Pressable>
         </View>
         {tabs.slice(2).map(tab)}
@@ -80,10 +84,10 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
 
 const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.ground, paddingHorizontal: 14, paddingTop: 8 },
-  pill: { height: 68, borderRadius: radius.pill, backgroundColor: colors.ink, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 },
+  pill: { height: 68, borderRadius: radius.pill, backgroundColor: colors.bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 68 },
   tab: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  tabOn: { backgroundColor: colors.ground },
-  badge: { position: 'absolute', top: 8, right: 9, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.brand, borderWidth: 2, borderColor: colors.ink },
+  tabOn: { backgroundColor: '#fff' },
+  badge: { position: 'absolute', top: 8, right: 9, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.brand, borderWidth: 2, borderColor: colors.bar },
   mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
 })

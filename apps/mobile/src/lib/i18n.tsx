@@ -432,6 +432,8 @@ const en = {
     by7: 'Due by the 7th',
     onDashboard: 'Details are on the dashboard.',
   },
+  // MOB-22
+  look: { title: 'Screen', day: 'Normal', sun: 'Sunlight', dusk: 'Dark', note: 'Sunlight: black on white, easier to read outside. The app reopens when you change it.' },
   machines: {
     title: 'Machines',
     worked: 'Worked',
@@ -919,6 +921,7 @@ const ml: Words = {
     by7: '7-ാം തീയതിക്കകം',
     onDashboard: 'വിശദമായി ഡാഷ്ബോർഡിൽ കാണാം.',
   },
+  look: { title: 'സ്ക്രീൻ', day: 'സാധാരണ', sun: 'വെയിലിൽ', dusk: 'ഇരുട്ടിൽ', note: 'വെയിലിൽ: വെള്ളയിൽ കറുപ്പ്, പുറത്ത് വായിക്കാൻ എളുപ്പം. മാറ്റുമ്പോൾ ആപ്പ് വീണ്ടും തുറക്കും.' },
   machines: {
     title: 'മെഷീനുകൾ',
     worked: 'ഓടിയത്',

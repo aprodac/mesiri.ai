@@ -578,7 +578,7 @@ function Field({ label, tag, children }: { label: string; tag?: React.ReactNode;
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space.lg, paddingBottom: 32, gap: space.xl },
-  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.ink },
+  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.onBrand },
   heard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: space.md, gap: 4 },
   mesiri: { backgroundColor: colors.card, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.line },
   input: { minHeight: 54, borderRadius: radius.md, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.card, paddingHorizontal: 14, fontFamily: family.semi, fontSize: 17, color: colors.ink },

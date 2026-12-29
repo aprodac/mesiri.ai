@@ -8,6 +8,7 @@ import { newKey, saveRecord, sendPhoto, sendTap, sendText, sendVoice, type Assis
 import { getValue, setValue } from './storage'
 import { useSession } from './session'
 import { useOnline } from './online'
+import { buzz } from './buzz'
 import { stampSent } from './tracker'
 
 // MOB-07: nothing said or filled in on site is lost for want of signal. Every voice note, typed message and form
@@ -248,7 +249,11 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
   const submit = React.useCallback(
     async (item: OutboxItem): Promise<Sent> => {
       commit([...itemsRef.current, item])
-      const sent = connected.current ? await attempt(item, true) : ({ status: 'queued' } as const)
+      const sent = await (connected.current ? attempt(item, true) : Promise.resolve({ status: 'queued' } as const)).catch((e: unknown) => {
+        buzz('wrong')
+        throw e
+      })
+      if (item.kind === 'record') buzz('saved')
       // MOB-26: on duty, from where it was sent; nothing is read or kept while the mode is off.
       if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'voice' ? 'Voice note' : item.kind === 'photo' ? 'Photo' : 'Message')
       return sent

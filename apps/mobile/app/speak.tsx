@@ -361,11 +361,11 @@ export default function Speak() {
                                 (pressed || (turn.chose && !chosen)) && { opacity: 0.5 },
                               ]}
                             >
-                              <Text style={[font.button, { color: colors.ink, fontSize: main ? 17 : 15 }]}>
+                              <Text style={[font.button, { color: chosen ? '#fff' : main ? colors.onBrand : colors.ink, fontSize: main ? 17 : 15 }]}>
                                 {chosen ? '✓ ' : ''}
                                 {option.title}
                               </Text>
-                              {option.description ? <Text style={font.tiny}>{option.description}</Text> : null}
+                              {option.description ? <Text style={[font.tiny, chosen ? { color: '#fff' } : main && { color: colors.onBrand }]}>{option.description}</Text> : null}
                             </Pressable>
                           )
                         })}
@@ -406,7 +406,7 @@ export default function Speak() {
                 disabled={!draft.trim() || busy}
                 style={[styles.sendButton, (!draft.trim() || busy) && { opacity: 0.5 }]}
               >
-                <Send size={20} color={colors.ink} />
+                <Send size={20} color={colors.onBrand} />
               </Pressable>
             </View>
           ) : null}
@@ -427,7 +427,7 @@ export default function Speak() {
               onPress={phase === 'recording' ? stop : start}
               style={[styles.bigMic, phase === 'recording' && styles.bigMicOn, (phase === 'sending' || busy) && { opacity: 0.5 }]}
             >
-              {phase === 'recording' ? <View style={styles.stopSquare} /> : <Mic size={34} color={colors.ink} strokeWidth={2.2} />}
+              {phase === 'recording' ? <View style={styles.stopSquare} /> : <Mic size={34} color={colors.onBrand} strokeWidth={2.2} />}
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   close: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
   sitePill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: radius.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, flexShrink: 1 },
   siteDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  siteDotText: { fontFamily: family.display, fontSize: 12, color: colors.ink },
+  siteDotText: { fontFamily: family.display, fontSize: 12, color: colors.onBrand },
   siteText: { fontFamily: family.display, fontSize: 15, color: '#fff', flexShrink: 1 },
   body: { paddingHorizontal: 14, paddingBottom: space.lg, gap: space.lg, flexGrow: 1 },
   youSaid: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.lg, padding: 14, gap: 8 },
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   options: { gap: 8 },
   option: { minHeight: TOUCH - 4, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.ink, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
   optionMain: { minHeight: MAIN_ACTION, backgroundColor: colors.brand, borderColor: colors.brand },
-  optionChosen: { backgroundColor: colors.ink, borderColor: colors.ink },
+  optionChosen: { backgroundColor: colors.solid, borderColor: colors.solid },
   bars: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 88 },
   bar: { width: 4, borderRadius: 2, backgroundColor: colors.brand },
   bottom: { paddingHorizontal: 14, paddingTop: space.md, gap: space.md },
@@ -485,6 +485,6 @@ const styles = StyleSheet.create({
   round: { width: TOUCH + 4, height: TOUCH + 4, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
   bigMic: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   bigMicOn: { borderWidth: 8, borderColor: 'rgba(255,210,63,0.3)' },
-  stopSquare: { width: 26, height: 26, borderRadius: 6, backgroundColor: colors.ink },
+  stopSquare: { width: 26, height: 26, borderRadius: 6, backgroundColor: colors.onBrand },
   footnote: { fontFamily: family.monoMedium, color: colors.blueprintSoft, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', textAlign: 'center' },
 })

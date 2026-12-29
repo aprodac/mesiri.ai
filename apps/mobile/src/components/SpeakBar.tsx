@@ -17,7 +17,7 @@ export function SpeakBar({ voice }: { voice: { phase: VoicePhase; seconds: numbe
       onPress={() => void voice.toggle()}
       style={({ pressed }) => [styles.speak, on && styles.speakOn, pressed && { opacity: 0.8 }]}
     >
-      <View style={styles.speakIcon}>{on ? <View style={styles.stop} /> : <Mic size={18} color={colors.ink} />}</View>
+      <View style={styles.speakIcon}>{on ? <View style={styles.stop} /> : <Mic size={18} color={colors.onBrand} />}</View>
       <View style={{ flex: 1 }}>
         <Text style={[font.button, { color: '#fff' }]}>
           {on ? `${t.listening} · 0:${String(voice.seconds).padStart(2, '0')}` : voice.phase === 'sending' ? t.thinking : t.speakToFill}
@@ -29,8 +29,8 @@ export function SpeakBar({ voice }: { voice: { phase: VoicePhase; seconds: numbe
 }
 
 const styles = StyleSheet.create({
-  speak: { minHeight: 64, borderRadius: radius.xl, backgroundColor: colors.blueprint, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 14, paddingVertical: 10 },
+  speak: { minHeight: 64, borderRadius: radius.xl, backgroundColor: colors.hero, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 14, paddingVertical: 10 },
   speakOn: { borderWidth: 3, borderColor: colors.brand },
   speakIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.ink },
+  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.onBrand },
 })

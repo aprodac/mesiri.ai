@@ -71,7 +71,7 @@ export default function ActivityPage() {
                 </Card>
               </View>
             ) : null}
-            <Button kind="accent" label={w.tellDone} icon={<Plus size={20} color={colors.ink} strokeWidth={2.4} />} onPress={() => tell(a.lines.length === 1 ? a.lines[0] : undefined)} />
+            <Button kind="accent" label={w.tellDone} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => tell(a.lines.length === 1 ? a.lines[0] : undefined)} />
           </>
         ) : null}
       </ScrollView>

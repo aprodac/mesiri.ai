@@ -79,9 +79,9 @@ export function OutboxPanel() {
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: 12, borderRadius: radius.lg },
-  waiting: { backgroundColor: colors.blueprint },
+  waiting: { backgroundColor: colors.hero },
   answered: { backgroundColor: colors.blueprintPale, minHeight: TOUCH + 16 },
-  mesiriMark: { width: 28, height: 28, borderRadius: 9, backgroundColor: colors.blueprint, alignItems: 'center', justifyContent: 'center' },
+  mesiriMark: { width: 28, height: 28, borderRadius: 9, backgroundColor: colors.hero, alignItems: 'center', justifyContent: 'center' },
   mesiriM: { fontFamily: family.display, fontSize: 15, color: colors.brand },
   failed: { backgroundColor: colors.warnSoft, alignItems: 'flex-start' },
   title: { fontFamily: family.displaySemi, fontSize: 15, color: colors.ink },

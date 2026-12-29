@@ -46,7 +46,7 @@ export default function QuickAdd() {
           ))}
           <Pressable accessibilityRole="button" onPress={() => router.replace('/speak')} style={({ pressed }) => [styles.tile, styles.speak, pressed && { opacity: 0.8 }]}>
             <View style={styles.mic}>
-              <Mic size={20} color={colors.ink} strokeWidth={2.2} />
+              <Mic size={20} color={colors.onBrand} strokeWidth={2.2} />
             </View>
             <Text style={styles.name}>{t.speakToMesiri}</Text>
           </Pressable>

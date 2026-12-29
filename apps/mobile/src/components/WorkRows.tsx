@@ -114,5 +114,5 @@ const styles = StyleSheet.create({
   name: { fontFamily: family.display, fontSize: 17, lineHeight: 21, letterSpacing: 0.2, color: colors.ink, flexShrink: 1 },
   bar: { height: 6, backgroundColor: colors.lineSoft, borderRadius: 3 },
   fill: { height: 6, borderRadius: 3 },
-  tick: { position: 'absolute', top: -2, width: 2, height: 10, backgroundColor: colors.ink },
+  tick: { position: 'absolute', top: -2, width: 2, height: 10, backgroundColor: colors.solid },
 })

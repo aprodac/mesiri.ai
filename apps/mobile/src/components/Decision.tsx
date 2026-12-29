@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native'
 import { useRouter, type Href } from 'expo-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useWords } from '../lib/i18n'
+import { buzz } from '../lib/buzz'
 import { ApiError } from '../lib/api'
 import { Button, Chip, Label } from './ui'
 import { colors, family, radius, space } from '../theme'
@@ -27,7 +28,11 @@ export function Decision({ choices, stale, back }: { choices: Choice[]; /** The 
   const [words, setWords] = React.useState('')
   const decide = useMutation({
     mutationFn: (c: Choice) => c.run(words.trim()),
-    onSuccess: () => setTimeout(() => (router.canGoBack() ? router.back() : router.replace(back)), 900),
+    onError: () => buzz('wrong'),
+    onSuccess: () => {
+      buzz('saved')
+      setTimeout(() => (router.canGoBack() ? router.back() : router.replace(back)), 900)
+    },
     // Also after a refusal: someone else may have decided it.
     onSettled: () => {
       for (const k of stale) void client.invalidateQueries({ queryKey: [k] })
