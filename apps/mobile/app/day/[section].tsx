@@ -11,6 +11,8 @@ import { amount, reportOf, SECTION_CATEGORY, sectionTitle, SECTIONS, words, type
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
 import { BackHeader, Button, Card, CategoryTile, Chip, Label, Loading, Notice, Screen, SectionHead, StateMark } from '../../src/components/ui'
+import { DayPhotos } from '../../src/components/DayPhotos'
+import { OpenProblems } from '../../src/components/OpenProblems'
 import { colors, family, font, space } from '../../src/theme'
 
 // One row of Today opened: what was told for it today, and the way to tell more (speak or type).
@@ -19,6 +21,7 @@ import { colors, family, font, space } from '../../src/theme'
 /** MOB-05: the rows with a form of their own (the rest are told by voice or typed to Mesiri). */
 const FORMS: Partial<Record<Section, Href>> = {
   labour: '/attendance',
+  work: '/work',
   received: { pathname: '/form/[kind]', params: { kind: 'received' } },
   used: { pathname: '/form/[kind]', params: { kind: 'used' } },
   issues: { pathname: '/form/[kind]', params: { kind: 'problem' } },
@@ -72,9 +75,6 @@ export default function DaySection() {
       for (const m of report.materials.filter((x) => num(x[section]) > 0)) {
         lines.push({ title: `${show(num(m[section]))} ${m.unit ?? ''} ${m.material_name ?? ''}`, detail: m.closing !== null ? `Stock ${show(num(m.closing))} ${m.unit ?? ''}` : null })
       }
-    } else if (section === 'photos') {
-      const n = day.data.day?.photos ?? report.evidence_count
-      if (n) lines.push({ title: t.photosToday(n) })
     }
   }
   const report = day.data ? reportOf(day.data) : null
@@ -105,7 +105,10 @@ export default function DaySection() {
           </Card>
         ) : null}
 
-        {section !== 'conditions' && day.isSuccess ? (
+        {section === 'photos' && current && day.data ? <DayPhotos projectId={current.project.id} siteId={current.site.id} date={date} works={day.data.items.filter((i) => i.section === 'work')} /> : null}
+        {section === 'issues' && current ? <OpenProblems projectId={current.project.id} siteId={current.site.id} /> : null}
+
+        {section !== 'conditions' && section !== 'photos' && day.isSuccess ? (
           lines.length ? (
             <View style={{ gap: space.sm }}>
               <SectionHead label={t.toldToday} count={lines.length} />
@@ -138,7 +141,7 @@ export default function DaySection() {
           />
         ) : null}
         <Button
-          kind={FORMS[section] ? 'secondary' : 'accent'}
+          kind={FORMS[section] || section === 'photos' ? 'secondary' : 'accent'}
           label={t.speakToMesiri}
           icon={<Mic size={20} color={colors.ink} strokeWidth={2} />}
           onPress={() => router.push('/speak')}

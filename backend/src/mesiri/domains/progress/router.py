@@ -255,6 +255,44 @@ async def add_work_photos(
     return {"id": str(activity_id), "added": added, "total": total}
 
 
+class PhotoFile(BaseModel):
+    content_type: str = Field(max_length=100)
+    data_base64: str
+
+
+class WorkPhotoFile(BaseModel):
+    photo: PhotoFile
+
+
+@router.post("/activities/{activity_id}/photos/file", status_code=201)
+async def add_work_photo_file(
+    activity_id: uuid.UUID,
+    body: WorkPhotoFile,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    auth_context: AuthorizationContext = Depends(get_auth_context),
+    conn: AsyncConnection = Depends(get_db_conn),
+    object_storage: ObjectStoragePort = Depends(get_object_storage),
+):
+    """MOB-17: one site photo from the phone's camera, put on work already saved that this person can reach. One photo a
+    call, so a weak signal repeats only what is missing; the same ``Idempotency-Key`` again adds nothing. The file is
+    stored for this company and this work: no key is taken from the caller. ``added`` and ``total`` as above."""
+    from mesiri.domains.expenses.bill_file import decode_bill
+    from mesiri.domains.shared.execution import idempotency_uuid
+
+    await _authorized_activity_or_404(PostgresProgressReadRepository(conn), auth_context, activity_id)
+    try:
+        data, extension, content_type = decode_bill(body.photo.data_base64, body.photo.content_type, what="photo")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not content_type.startswith("image/"):
+        raise HTTPException(status_code=422, detail="Only a photo can be added here")
+    name = idempotency_uuid(auth_context.organization_id, idempotency_key)
+    key = f"org/{auth_context.organization_id}/work/{activity_id}/{name}.{extension}"
+    await object_storage.put_object(key, data, content_type=content_type)
+    added, total = await add_photos(conn, auth_context.organization_id, activity_id, [key], auth_context.user_id)
+    return {"id": str(activity_id), "added": added, "total": total}
+
+
 def boq_seen_by(role: str | None, placed: list[dict]) -> list[dict]:
     """BOQ-01b (security): what a work save tells its sender about the BOQ: everything for the roles that see the BOQ
     page (``may_view_expenses``), nothing for the others (their clear work is still put on its line)."""

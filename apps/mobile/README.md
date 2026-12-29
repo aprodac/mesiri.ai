@@ -42,9 +42,16 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 - **Type:** Archivo Narrow headings (swap in `family`), Archivo text, JetBrains Mono for figures and references.
   Malayalam falls back to the phone's Noto Sans.
 
+## Work done, photos and problems (MOB-17, part of MOB-18, 29 Dec 2026)
+
+- **Work done** (`app/work.tsx`): which work (the names this site already uses are one tap), photos, how much, where (the project's floors and rooms), finished or still going on. It posts to `/progress/activities`, as the dashboard does; no AI reads it.
+- **Photos** always belong to a piece of work. Each is made small on the phone (under 700 KB) and sent on its own to `POST /progress/activities/{id}/photos/file` after the work is saved. With no signal the work and its photos wait in the outbox; when the work is saved its photos take its place there in one step, each with its own key, so none is lost or added twice.
+- **Problems** lists everything still open at the site, from any day, with Solved. Solved needs signal.
+- The parts every form shares (field, field mic, inputs) are in `src/components/fields.tsx`.
+
 ## Attendance and quick add (MOB-16, 29 Dec 2026)
 
-- **Quick add**: hold the mic, or Add on Today. Work done, machines and photos have no form yet: they go through Speak.
+- **Quick add**: hold the mic, or Add on Today. Machines have no form yet: they go through Speak.
 - **Attendance** opens on what was told today, else on the last crew (up to 14 days back), and saves one report that
   restates the day and corrects the latest one. Overtime and work done are never copied from an earlier day; wages are
   kept but not shown. A trade another of today's reports also says can't go below 1 (the server would still count it).

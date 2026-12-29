@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import uuid
 
 import pytest
@@ -86,3 +87,41 @@ async def test_only_work_you_can_reach(client, world, test_engine):
         await _exec(test_engine, f"DELETE FROM {table} WHERE user_id = :u", u=w["arun"]["id"])  # noqa: S608
     assert (await client.post(f"/progress/activities/{mine}/photos", headers=w["arun"]["h"],
                               json={"media_object_keys": [key]})).status_code == 403
+
+
+JPEG = {"content_type": "image/jpeg", "data_base64": base64.b64encode(b"\xff\xd8\xff" + b"0" * 40).decode()}
+
+
+async def test_a_photo_from_the_phone_goes_on_the_work_once(client, world, test_engine):
+    """MOB-17: the file itself, no WhatsApp message behind it."""
+    w = world
+    h = w["admin"]["h"]
+    mine = (await client.post("/progress/activities", headers=h, json=_work(w))).json()["id"]
+    url = f"/progress/activities/{mine}/photos/file"
+    first = await client.post(url, headers={**h, "Idempotency-Key": "p-1"}, json={"photo": JPEG})
+    assert (first.status_code, first.json()) == (201, {"id": mine, "added": 1, "total": 1}), first.text
+    again = await client.post(url, headers={**h, "Idempotency-Key": "p-1"}, json={"photo": JPEG})
+    assert again.json() == {"id": mine, "added": 0, "total": 1}
+    second = await client.post(url, headers={**h, "Idempotency-Key": "p-2"}, json={"photo": JPEG})
+    assert second.json()["total"] == 2
+    shown = (await client.get("/progress/gallery", headers=h)).json()
+    prefix = f"org/{w['org']}/work/{mine}/"
+    assert shown["total"] == 2 and all(i["media_object_key"].startswith(prefix) for i in shown["items"])
+
+
+async def test_only_a_photo_and_only_on_work_you_can_reach(client, world, test_engine):
+    w = world
+    h = w["admin"]["h"]
+    mine = (await client.post("/progress/activities", headers=h, json=_work(w))).json()["id"]
+    url = f"/progress/activities/{mine}/photos/file"
+    pdf = {"content_type": "application/pdf", "data_base64": base64.b64encode(b"%PDF-1.4 x").decode()}
+    fake = {"content_type": "image/jpeg", "data_base64": base64.b64encode(b"<script>").decode()}
+    big = {"content_type": "image/jpeg", "data_base64": base64.b64encode(b"\xff\xd8\xff" + b"0" * 800_000).decode()}
+    for wrong in (pdf, fake, big):
+        assert (await client.post(url, headers=h, json={"photo": wrong})).status_code == 422
+    assert (await client.post(f"/progress/activities/{uuid.uuid4()}/photos/file", headers=h,
+                              json={"photo": JPEG})).status_code == 404
+    for table in ("site_members", "project_members"):
+        await _exec(test_engine, f"DELETE FROM {table} WHERE user_id = :u", u=w["arun"]["id"])  # noqa: S608
+    assert (await client.post(url, headers=w["arun"]["h"], json={"photo": JPEG})).status_code == 403
+    assert (await client.get("/progress/gallery", headers=h)).json()["total"] == 0

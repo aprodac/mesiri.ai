@@ -43,6 +43,7 @@ function Gate() {
       <Stack.Screen name="quick-add" options={{ presentation: 'transparentModal', animation: 'fade' }} />
       <Stack.Screen name="day/[section]" />
       <Stack.Screen name="attendance" />
+      <Stack.Screen name="work" />
       <Stack.Screen name="approval/[kind]" />
       <Stack.Screen name="duty" />
       <Stack.Screen name="team/index" />

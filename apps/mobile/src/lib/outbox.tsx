@@ -42,6 +42,8 @@ export interface OutboxItem {
   path?: string
   body?: Record<string, unknown>
   removeId?: string | null
+  /** MOB-17: photos of the work this record saves: sent one by one once it has an id (kept on the phone till then). */
+  photoUris?: string[]
   answer?: AssistantResponse
 }
 
@@ -74,6 +76,28 @@ async function keepFile(uri: string, id: string, ext = 'm4a'): Promise<string> {
   return to
 }
 
+/** The photos of a saved work, each its own send (its own key), so a weak signal repeats only what is missing. */
+function photoItems(item: OutboxItem, workId: string): OutboxItem[] {
+  return (item.photoUris ?? []).map((fileUri, i) => ({
+    ...item,
+    id: `${item.id}-photo-${i + 1}`,
+    method: 'POST',
+    path: `/progress/activities/${workId}/photos/file`,
+    body: {},
+    title: `📷 ${i + 1}/${item.photoUris?.length} · ${item.title}`,
+    fileUri,
+    photoUris: undefined,
+    removeId: null,
+    status: 'waiting',
+    attempts: 0,
+    nextAt: 0,
+  }))
+}
+
+async function dropFiles(item?: OutboxItem): Promise<void> {
+  for (const uri of [item?.fileUri, ...(item?.photoUris ?? [])]) await dropFile(uri)
+}
+
 async function dropFile(uri?: string): Promise<void> {
   if (!uri || WEB || !DIR || !uri.startsWith(DIR)) return
   await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined)
@@ -87,7 +111,9 @@ interface Outbox {
   reachable: boolean
   sendVoice: (uri: string, contentType: string, seconds: number, place: string) => Promise<Sent>
   sendText: (text: string, place: string) => Promise<Sent>
-  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null }) => Promise<Sent>
+  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null; /** Photos of the work this saves, sent after it (MOB-17). */ photoUris?: string[] }) => Promise<Sent>
+  /** MOB-17: photos for work already saved: kept, then sent one by one. */
+  addPhotos: (workId: string, uris: string[], title: string, place: string) => Promise<void>
   retry: (id: string) => void
   dismiss: (id: string) => void
   take: (id: string) => OutboxItem | undefined
@@ -136,6 +162,8 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
     void client.invalidateQueries({ queryKey: ['stock'] })
     void client.invalidateQueries({ queryKey: ['requests'] })
     void client.invalidateQueries({ queryKey: ['attendance'] })
+    void client.invalidateQueries({ queryKey: ['work-photos'] })
+    void client.invalidateQueries({ queryKey: ['issues'] })
   }, [client])
 
   /** One try at one item. Answered and saved records leave the list; a later answer stays for Today. */
@@ -150,7 +178,13 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
           answer = await sendText(item.text as string, item.id)
         } else {
           const photo = item.fileUri ? { photo: { content_type: 'image/jpeg', data_base64: await base64Of(item.fileUri) } } : {}
-          await saveRecord(item.method as string, item.path as string, { ...item.body, ...photo }, item.id)
+          const saved = await saveRecord(item.method as string, item.path as string, { ...item.body, ...photo }, item.id)
+          if (item.photoUris?.length) {
+            // The work is saved: its photos take its place in the list in one step, so closing the app here loses none.
+            const workId = (saved as { id?: string } | null)?.id
+            if (!workId) throw new ApiError('The work was saved, but its photos could not be added. Add them again.', 422)
+            commit(itemsRef.current.flatMap((x) => (x.id === item.id ? photoItems(item, workId) : [x])))
+          }
           if (item.removeId) void sendTap(item.removeId).catch(() => undefined)
         }
         refresh()
@@ -173,7 +207,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         }
         if (live) {
           // Refused while the person is on the screen: they see why there and can say it again; nothing to keep.
-          await dropFile(item.fileUri)
+          await dropFiles(item)
           update(item.id, null)
         } else {
           update(item.id, { status: 'failed', error: e instanceof Error ? e.message : String(e) })
@@ -181,7 +215,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         throw e
       }
     },
-    [update, refresh],
+    [update, refresh, commit],
   )
 
   const flush = React.useCallback(async () => {
@@ -233,9 +267,10 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       const sent = connected.current ? await attempt(item, true) : ({ status: 'queued' } as const)
       // MOB-26: on duty, from where it was sent; nothing is read or kept while the mode is off.
       if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'voice' ? 'Voice note' : 'Message')
+      if (item.photoUris?.length) void flush()
       return sent
     },
-    [attempt, commit],
+    [attempt, commit, flush],
   )
 
   const base = React.useCallback(
@@ -265,7 +300,14 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       sendText: (text, place) => submit({ ...base('text', place, text), text }),
       saveRecord: async (r) => {
         const fileUri = r.photoUri ? await keepFile(r.photoUri, r.key, 'jpg') : undefined
-        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, fileUri })
+        const photoUris = r.photoUris?.length ? await Promise.all(r.photoUris.map((uri, i) => keepFile(uri, `${r.key}-${i + 1}`, 'jpg'))) : undefined
+        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, fileUri, photoUris })
+      },
+      addPhotos: async (workId, uris, title, place) => {
+        const item = base('record', place, title)
+        const photoUris = await Promise.all(uris.map((uri, i) => keepFile(uri, `${item.id}-${i + 1}`, 'jpg')))
+        commit([...itemsRef.current, ...photoItems({ ...item, photoUris }, workId)])
+        void flush()
       },
       retry: (id) => {
         update(id, { status: 'waiting', nextAt: 0, error: undefined })
@@ -273,7 +315,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       },
       dismiss: (id) => {
         const item = itemsRef.current.find((x) => x.id === id)
-        void dropFile(item?.fileUri)
+        void dropFiles(item)
         update(id, null)
       },
       take: (id) => {
@@ -282,7 +324,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         return item
       },
     }),
-    [items, userId, reachable, base, submit, update, flush],
+    [items, userId, reachable, base, submit, update, flush, commit],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
