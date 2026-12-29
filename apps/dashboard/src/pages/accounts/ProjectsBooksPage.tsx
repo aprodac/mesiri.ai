@@ -18,7 +18,7 @@ import { useToast } from '@/components/ui/toast-notification'
 import { useAuth } from '@/lib/AuthContext'
 import { fetchProjectsBooks, mayReadBooks, mayReadProjectBooks, mayReopen, rupees, saveOverheads, short, type OverheadSettings, type ProjectRow } from '@/lib/accounts'
 import { maySeeBoq } from '@/lib/boq'
-import { fetchToBill, mayBill } from '@/lib/billing'
+import { fetchToBill, mayBill, notBilledRows } from '@/lib/billing'
 import { fetchPortfolio } from '@/lib/cost'
 import { fetchReceivables } from '@/lib/receivables'
 import { apiErrorMessage } from '@/lib/logo-upload'
@@ -165,10 +165,11 @@ export default function ProjectsBooksPage() {
   const d = q.data
   const billedToDate = new Map((toDate.data?.projects ?? []).map((p) => [p.project_id, Number(p.billed)]))
   const byPort = new Map((port.data?.projects ?? []).map((p) => [p.project_id, p]))
-  const unbilledOf = new Map((toBill.data?.projects ?? []).map((p) => [p.project_id, Number(p.amount)]))
+  const notBilled = notBilledRows(toBill.data)
+  const unbilledOf = new Map(notBilled.map((p) => [p.project_id, p.total]))
   const oldestOf = new Map<string, number>()
   for (const c of owed.data?.clients ?? []) for (const b of c.open_bills) oldestOf.set(b.project_id, Math.max(oldestOf.get(b.project_id) ?? 0, b.days))
-  const unbilledTotal = Number(toBill.data?.amount ?? 0)
+  const unbilledTotal = notBilled.reduce((t, p) => t + p.total, 0)
   const rows: Row[] = (d?.projects ?? [])
     .map((p) => {
       const real = realView(billedToDate.get(p.project_id) ?? Number(p.billed), byPort.get(p.project_id), unbilledOf.get(p.project_id) ?? 0)
@@ -222,8 +223,8 @@ export default function ProjectsBooksPage() {
             <Link to="/billing/ra-bills" className="group flex w-fit flex-wrap items-center gap-2 rounded-xl border border-draft/30 bg-draft-soft/60 px-3 py-2 text-sm hover:border-draft">
               <span className="font-semibold text-draft tabular-nums">{rupees(unbilledTotal)}</span>
               <span>of work done, not billed yet</span>
-              {(toBill.data?.projects ?? []).slice(0, 3).map((p) => (
-                <span key={p.project_id} className="rounded-full bg-card px-2 py-0.5 text-xs">{p.project} · {short(p.amount)}</span>
+              {notBilled.slice(0, 3).map((p) => (
+                <span key={p.project_id} className="rounded-full bg-card px-2 py-0.5 text-xs">{p.project} · {short(p.total)}</span>
               ))}
               <span className="inline-flex items-center gap-1 text-xs font-semibold">Raise RA bills <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
             </Link>

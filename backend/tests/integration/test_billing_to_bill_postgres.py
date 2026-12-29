@@ -15,6 +15,7 @@ from sqlalchemy import text
 
 from mesiri.application.organizations.create_company import NewCompany, create_company
 from mesiri.authorization.context import AuthorizationContext, ProjectAccessScope, SiteAccessScope
+from mesiri.domains.accounts import cashflow
 from mesiri.domains.billing import bills
 from mesiri.domains.billing import router as billing
 from mesiri.domains.dpr import board
@@ -87,6 +88,15 @@ async def test_work_counted_on_a_priced_line_is_billable_until_it_is_on_a_bill(c
     assert (Decimal(line.quantity), Decimal(line.client_rate), Decimal(line.measured_to_date),
             Decimal(line.previous_quantity)) == (Decimal(120), Decimal(400), Decimal(120), Decimal(0))
     # It is on a bill now: no longer "to bill". A cancelled bill gives it back.
-    assert (await billing.work_to_bill(project_id=None, auth=owner, conn=conn))["amount"] == "0.00"
+    on_draft = await billing.work_to_bill(project_id=None, auth=owner, conn=conn)
+    assert on_draft["amount"] == "0.00"
+    # UXA-11: but the client has not been asked for it: it is counted as on a draft, not lost between the two.
+    assert on_draft["draft_amount"] == "48000.00"
+    assert [(d["ref"], d["project"], d["amount"], d["last_billed_on"]) for d in on_draft["drafts"]] == [
+        ("RA-01", "Green Villa", "48000.00", None)]
+    assert (await billing.work_to_bill(project_id=uuid.uuid4(), auth=owner, conn=conn))["drafts"] == []
+    waiting = [i for i in await cashflow.gather(conn, org, None, TODAY, client_days=30, supplier_days=30, weeks=8)
+               if i["kind"] == "to_bill"]
+    assert [(i["title"], i["amount"]) for i in waiting] == [("RA-01 in draft, not sent", Decimal("48000.00"))]
     await conn.execute(text("UPDATE ra_bills SET status = 'cancelled' WHERE id = :b"), {"b": bill_id})
     assert (await billing.work_to_bill(project_id=None, auth=owner, conn=conn))["amount"] == "48000.00"

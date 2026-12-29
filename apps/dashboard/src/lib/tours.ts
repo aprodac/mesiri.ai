@@ -1144,6 +1144,7 @@ export const PAGE_TOURS: Record<string, Tour> = {
       { target: 'recv.stats', title: 'At a glance', text: 'What clients owe you, and how long it has waited. Tap a part of the bar to see only those clients.', mood: 'look' },
       { target: 'recv.clients', title: 'Most owed first', text: 'Each client and their bills still unpaid.' },
       { target: 'recv.record', title: 'Money received', text: 'Record a client payment against their bill.' },
+      { target: 'recv.unbilled', title: 'Work not billed', text: 'Work done that no client has been asked to pay for. Raise the bill from here.' },
       { target: 'recv.retention', title: 'Retention held', text: 'What clients hold back. Set the date it is due.' },
       { target: 'recv.received', title: 'Received so far', text: 'Every payment recorded. Take back one entered by mistake.', mood: 'think' },
       { target: 'app.whatsapp', title: 'On WhatsApp', text: '"Client paid 5 lakh for RA-03", or ask "What does the client still owe on Green Villa?"', mood: 'happy' },

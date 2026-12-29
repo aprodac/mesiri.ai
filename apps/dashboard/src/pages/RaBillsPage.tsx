@@ -73,7 +73,7 @@ function ProjectBills({ projectId }: { projectId: string }) {
   const create = useMutation({
     mutationFn: () => createRaBill(projectId),
     onSuccess: (b) => {
-      queryClient.invalidateQueries({ queryKey: ['ra-bills'] })
+      queryClient.invalidateQueries({ queryKey: ['ra-bills'] }); queryClient.invalidateQueries({ queryKey: ['billing'] })
       pick(b.id)
       toast.success(c?.contract_type === 'lump_sum' ? `${b.ref} drafted from the stages reached` : `${b.ref} drafted from the measured work`)
     },
@@ -154,7 +154,7 @@ function BillView({ billId, onRemoved }: { billId: string; onRemoved: () => void
   const [certifying, setCertifying] = React.useState(false)
   const put = (b: RaBill) => {
     queryClient.setQueryData(['ra-bill', billId], b)
-    queryClient.invalidateQueries({ queryKey: ['ra-bills'] })
+    queryClient.invalidateQueries({ queryKey: ['ra-bills'] }); queryClient.invalidateQueries({ queryKey: ['billing'] })
   }
   const fail = (title: string) => (e: unknown) => toast.error(title, apiErrorMessage(e))
   const setQty = useMutation({ mutationFn: (v: { line: RaBillLine; q: string }) => setRaBillQuantity(billId, v.line.id, v.q), onSuccess: put, onError: fail('Could not change the quantity') })
@@ -165,7 +165,7 @@ function BillView({ billId, onRemoved }: { billId: string; onRemoved: () => void
   })
   const remove = useMutation({
     mutationFn: () => deleteRaBill(billId),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['ra-bills'] }); onRemoved(); toast.success('Draft removed') },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['ra-bills'] }); queryClient.invalidateQueries({ queryKey: ['billing'] }); onRemoved(); toast.success('Draft removed') },
     onError: fail('Could not remove the draft'),
   })
   const b = query.data

@@ -564,7 +564,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
       { name: 'Direct cost', means: 'Site cost: materials, labour, subcontract' },
       { name: 'Indirect cost', means: 'Office costs on the project, with any head-office share' },
       { name: 'Real margin', means: 'Work done at client rates less the full cost so far' },
-      { name: 'Not billed', means: 'Measured work on no RA bill yet: raise it', tone: 'attention' },
+      { name: 'Not billed', means: 'Measured work on no RA bill sent: raise it', tone: 'attention' },
       { name: '7d', means: 'Age of the oldest unpaid bill: amber after 30, red after 60' },
       { name: 'Finish vs budget', means: 'Forecast at completion against the BOQ budget', tone: 'bad' },
       { name: 'At risk', means: 'Losing money or 10% over budget', tone: 'bad' },
@@ -598,7 +598,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     ],
     steps: ['Record what the client asked, with its price.', 'Mark it sent, then approved: it goes on the BOQ.', 'The site does it; the next RA bill bills it.'],
   },
-  '/accounts/receivables': { parts: [{ name: 'Clients owe', means: 'RA bills sent, not paid', tone: 'attention' }, { name: 'Overdue', means: 'Past the due day', tone: 'bad' }, { name: 'Retention held', means: 'Held back until the defects period ends' }] },
+  '/accounts/receivables': { parts: [{ name: 'Clients owe', means: 'RA bills sent, not paid', tone: 'attention' }, { name: 'Overdue', means: 'Past the due day', tone: 'bad' }, { name: 'Work not billed', means: 'Work done on no bill, or on a draft', tone: 'attention' }, { name: 'Retention held', means: 'Held back until the defects period ends' }] },
   '/accounts/cash-bank': {
     tip: 'The same balances as Finance › Money. Tap an account for its book, day by day.', parts: [{ name: 'Opening / Closing', means: 'Balance at the start and end' }, { name: 'Money in', means: 'Received', tone: 'good' }, { name: 'Money out', means: 'Paid', tone: 'bad' }] },
   '/accounts/day-book': { parts: [{ name: 'Vouchers', means: 'Every entry of the day' }, { name: 'Total moved', means: 'All money in and out' }] },

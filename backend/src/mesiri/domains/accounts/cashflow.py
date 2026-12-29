@@ -6,7 +6,7 @@ Money in:
   ``client_days`` after the bill's date (the contract has no payment term yet: 30 by default, changeable on the page).
 - ``retention`` (UXA-12): what clients held back and have not released, on the day the contract's defects period ends;
   left out while nobody has set that day.
-- ``to_bill``: measured work on no bill yet (``billing/bills.unbilled_lines``), as if billed today: expected
+- ``to_bill``: measured work on no bill yet (``billing/bills.unbilled_lines``) or on a draft not sent, as if billed today: expected
   ``client_days`` from today. Off by default on the page ("if you bill it now").
 
 Money out:
@@ -250,6 +250,10 @@ async def gather(conn: AsyncConnection, org: uuid.UUID, project_ids: set | None,
                           "title": _to_bill_title(lines),
                           "who": None, "project_id": str(p.id), "project": p.name,
                           "link": f"/billing/ra-bills?project={p.id}"})
+    for d in await bill_store.drafts(conn, org, project_ids):
+        items.append({"kind": "to_bill", "date": today + days(days=client_days), "amount": money(d["amount"]),
+                      "title": f"{d['ref']} in draft, not sent", "who": None, "project_id": str(d["project_id"]),
+                      "project": d["project"], "link": f"/billing/ra-bills?bill={d['bill_id']}&project={d['project_id']}"})
 
     # Out: suppliers and subcontractors (bills, then deliveries not billed), less money paid ahead.
     entries, state = await ledger.fetch_entries(conn, org, vendor_id=None, projects=project_ids)

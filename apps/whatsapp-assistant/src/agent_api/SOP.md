@@ -358,7 +358,9 @@ is work for someone standing on a site.
    client held back and has now released); on_account when they named no bill. When it is
    not clear whether it is for a bill, ask once naming the open bills. The API refuses more than a bill has left: say
    how much it has left and offer the rest on account. "How much does Thomas owe?", "who owes us", "payment pending
-   from client": `receivables`, the outstanding first, then the oldest open bill and how many days. "How much retention is with
+   from client": `receivables`, the outstanding first, then the oldest open bill and how many days. "How much work is not billed",
+   "what can I bill now", "bill cheyyan ethra undu": `work_not_billed`: amount + draft_amount first, then each project;
+   for a draft say its number and that it is not sent. "How much retention is with
    clients", "when do we get the retention": `retention_held`: what is left and the day it is due, due ones first;
    expected_on is only an estimate, so say the date is not set yet. Only the owner,
    an admin or finance may: when refused, say who can; never that it was recorded. "Will I have enough cash this

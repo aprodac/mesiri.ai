@@ -181,7 +181,40 @@ export function billDay(d: string | null | undefined): string {
 /** WEB-91 / UX-60: measured work on no client bill yet, at the client rate (before retention and GST), per project. */
 export interface ToBill {
   amount: string
-  projects: { project_id: string; project: string; lines: number; amount: string; /** FB-01: lump sum: the lines are payment stages reached. */ stages?: boolean }[]
+  projects: { project_id: string; project: string; lines: number; amount: string; /** FB-01: lump sum: the lines are payment stages reached. */ stages?: boolean; last_billed_on: string | null }[]
+  /** UXA-11: work on a draft bill: not in `amount`, and the client has not been asked for it. */
+  draft_amount: string
+  drafts: { bill_id: string; ref: string; project_id: string; project: string; amount: string; last_billed_on: string | null }[]
+}
+
+export interface NotBilledRow {
+  project_id: string
+  project: string
+  /** Measured, on no bill. */
+  open: number
+  draft: number
+  draft_ref: string | null
+  total: number
+  last_billed_on: string | null
+  /** The draft to send, or the project's bills to raise one. */
+  to: string
+}
+
+/** Work the client has not been asked to pay for, per project, most first: on no bill, and on a draft. */
+export function notBilledRows(t: ToBill | undefined): NotBilledRow[] {
+  const rows = new Map<string, NotBilledRow>()
+  const row = (r: { project_id: string; project: string; last_billed_on: string | null }) => {
+    if (!rows.has(r.project_id)) rows.set(r.project_id, { project_id: r.project_id, project: r.project, open: 0, draft: 0, draft_ref: null, total: 0, last_billed_on: r.last_billed_on, to: `/billing/ra-bills?project=${r.project_id}` })
+    return rows.get(r.project_id)!
+  }
+  for (const p of t?.projects ?? []) row(p).open += Number(p.amount)
+  for (const d of t?.drafts ?? []) {
+    const r = row(d)
+    r.draft += Number(d.amount)
+    r.draft_ref ??= d.ref
+    r.to = `/billing/ra-bills?project=${d.project_id}&bill=${d.bill_id}`
+  }
+  return [...rows.values()].map((r) => ({ ...r, total: r.open + r.draft })).sort((a, b) => b.total - a.total)
 }
 export async function fetchToBill(): Promise<ToBill> {
   return (await api.get<ToBill>('/billing/to-bill')).data

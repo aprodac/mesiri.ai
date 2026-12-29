@@ -456,7 +456,10 @@ async def work_to_bill(project_id: uuid.UUID | None = None, auth: AuthorizationC
                        conn: AsyncConnection = Depends(get_db_conn)):
     """WEB-91: measured work that is on no client bill yet, at the client rate, per project (most first) and in
     total: what a new RA bill would start from (``bills.unbilled_lines``, the same working). Before retention,
-    advance recovery and GST. Read-only; the same people as the bills themselves."""
+    advance recovery and GST. Read-only; the same people as the bills themselves.
+
+    ``drafts`` / ``draft_amount`` (UXA-11): work on a draft bill, not in ``amount`` (it is on a bill) but not asked for
+    either. ``last_billed_on``: per project with either, its latest bill sent."""
 
     from mesiri.domains.billing import bills, ra
 
@@ -474,7 +477,12 @@ async def work_to_bill(project_id: uuid.UUID | None = None, auth: AuthorizationC
                              # FB-01: a lump-sum project's lines are payment stages reached, not BOQ work.
                              "stages": lines[0]["line"].get("payment_stage_id") is not None})
     projects.sort(key=lambda x: -x["amount"])
-    return _out({"amount": ra.money(sum((x["amount"] for x in projects), Decimal(0))), "projects": projects})
+    drafts = await bills.drafts(conn, auth.organization_id, scope)
+    sent = await bills.last_sent(conn, auth.organization_id)
+    for row in (*projects, *drafts):
+        row["last_billed_on"] = sent.get(row["project_id"])
+    return _out({"amount": ra.money(sum((x["amount"] for x in projects), Decimal(0))), "projects": projects,
+                 "draft_amount": ra.money(sum((x["amount"] for x in drafts), Decimal(0))), "drafts": drafts})
 
 
 @router.get("/billing/receivables")

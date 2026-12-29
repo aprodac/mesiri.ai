@@ -4,6 +4,7 @@ import { NoAccess } from '@/components/page/page-kit'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, HandCoins, ReceiptText, Search } from 'lucide-react'
 import { BooksLink } from '@/components/accounts/books'
+import { WorkNotBilled } from '@/components/billing/work-not-billed'
 import { RetentionHeld } from '@/components/billing/retention-held'
 import { ReceiveMoneyDialog } from '@/components/billing/receive-money-dialog'
 import { PaymentAlertsCallout } from '@/components/billing/payment-stages'
@@ -262,6 +263,7 @@ export default function ReceivablesPage() {
           </section>
         </>
       )}
+      <WorkNotBilled />
       <RetentionHeld onReceive={(projectId) => setDialog({ open: true, bill: null, retention: projectId })} />
       <DprSection icon={HandCoins} title="Money received" meta={receipts.data?.length || undefined}>
         {receipts.isLoading ? (

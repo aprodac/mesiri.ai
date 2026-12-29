@@ -108,3 +108,15 @@ keep the table (the pages and routes go with the revert; BOQ lines made by appro
   page (a payment marked retention, outside "received", which is set against the bills), WhatsApp (`retention_held`).
 - **Limits:** one day per project: retention released in two halves (at handover, then at the end of the period) is
   recorded as two receipts, but only one day is tracked. Retention held before the company used Mesiri is not counted.
+
+## Work not billed (UXA-11, 29 Dec 2026)
+
+Work done that the client has not been asked to pay for, at the BOQ's client rates, before retention, advance recovery
+and GST. Two parts, kept apart in `GET /billing/to-bill` and added up on the pages:
+
+- **On no bill** (`amount`, `projects`): measured work or payment stages a new RA bill would start from.
+- **On a draft** (`draft_amount`, `drafts`): a draft takes its work out of the first part, but nobody has sent it.
+
+Shown on Receivables (per project, with the last bill sent and the way to bill it), the projects list and a project's
+books (where the real margin counts both), and the cash forecast's "Work not billed" kind, off by default. Home's line is
+the first part only: drafts are in its approvals. On WhatsApp: `work_not_billed`. Owner, admin and finance only.

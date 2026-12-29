@@ -63,6 +63,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "material_plan": ("/planning/materials?project={project_id}", "what to order and by when, from the BOQ and schedule"),
     "hire_check": ("/equipment/hire", "hire bills checked against the hours recorded"),
     "receivables": ("/accounts/receivables", "what each client owes, by age, and money received"),
+    "work_not_billed": ("/accounts/receivables", "work done and not billed yet, per project"),
     "retention_held": ("/accounts/receivables", "retention each client holds, and when it is due"),
     "cash_ahead": ("/accounts/cash-flow", "money expected in and out, week by week, and the cash it leaves"),
     # CC-11: cost control.

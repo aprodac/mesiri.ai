@@ -423,6 +423,10 @@ ALLOWED: tuple[Allowed, ...] = (
             "What each client owes, most first: outstanding, by age (buckets 0_30, 31_60, 61_90, 90_plus), open_bills "
             "(ref, bill_date, due, received, left, days), unapplied (money received not on a bill yet), "
             "advance_received, last_received_on."),
+    Allowed("work_not_billed", "GET", "/billing/to-bill",
+            "Work done on site that nobody has been asked to pay for yet, at the BOQ's rates before deductions "
+            "(project_id to narrow): amount and projects (most first) are work on no RA bill; draft_amount and drafts "
+            "(ref) are work on a draft not sent yet, counted apart; last_billed_on. Add the two for the whole."),
     Allowed("retention_held", "GET", "/billing/retention",
             "Retention held back on the company's contracts, per project (project_id to narrow), due first: held, "
             "received, left, due_on (the day the defects period ends) or expected_on (only an estimate, nobody set the "
