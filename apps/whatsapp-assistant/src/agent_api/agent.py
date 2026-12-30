@@ -878,6 +878,7 @@ class ApiAgent:
         link_held: set[str] = set()  # WA-277: pages whose link was held back once this turn (links.IN_CHAT)
         changed: list[int] = []  # [205]: waiting entries corrected in place this turn
         repeat_asked: list[str] = []  # WA-154: creates asked about this turn
+        dropped_with_figure: dict[str, Any] = {}  # WA-293: entries removed by a message that gives a new number
         code_told: list[dict[str, Any]] = []  # WA-155: passed to the team by the code
         site_ask: list[str] = []  # [213]: site names to ask about when the code cannot tell the site
         exists: list[str] = []  # [219]: what the code says about a project that already exists
@@ -1191,6 +1192,10 @@ class ApiAgent:
                      **({} if r.ok else {"refused": _detail(r.body)})} for n, r in zip(numbers, results, strict=True)]})
             if name == DROP_READY and waiting:
                 numbers = chosen(arguments)
+                if not dropped_with_figure and (figure := new_figure(
+                        text, [waiting[n - 1] for n in numbers], len(waiting))):  # type: ignore[misc]
+                    # WA-293: checked when the turn is done; the model may be about to prepare the corrected line.
+                    dropped_with_figure.update(figure=figure, entries={n: waiting[n - 1] for n in numbers})
                 for n in numbers:
                     waiting[n - 1] = None
                 return ToolOutcome(content={"dropped": numbers})
@@ -2045,6 +2050,20 @@ class ApiAgent:
                     result = again.model_copy(update={"calls": [c for c in result.calls if c.name != TELL_THE_TEAM] + again.calls})
                 else:  # nothing read: the team stays told once, not twice
                     result = again.model_copy(update={"calls": [*result.calls, *[c for c in again.calls if c.name != TELL_THE_TEAM]]})
+        if dropped_with_figure and not (new or changed or saved or asked or held_lines or site_ask):
+            # WA-293 (live, 13 Nov: "athu 25 aakku", make that 25, removed the 20 bags of cement and nothing took its
+            # place). A number the entry does not have reads as a correction: the entry is put back and the model
+            # asked once more. A real cancel it repeats goes through.
+            for n, entry in dropped_with_figure["entries"].items():
+                waiting[n - 1] = entry
+            again = await ask_model([*messages, check_note(text=(
+                f"(You removed entry {', '.join(str(n) for n in dropped_with_figure['entries'])}, but my message says "
+                f"{dropped_with_figure['figure']}, which is not on it, so it reads as a correction. The entry is back "
+                "in the list. Correct it with change_ready_entry, only what changes; call drop_ready_entries again "
+                "only if my message clearly asks to cancel it.)"))])
+            result = again.model_copy(update={"calls": [*result.calls, *again.calls]})
+            again_asked = True
+
         def lost_now() -> list[str]:
             return left_over(own_words(text), " ".join([
                 kept_texts(result.calls, [e for e in waiting if e is not None] + new, asked, result.text),
@@ -2606,6 +2625,17 @@ def _word_number(token: str) -> float | None:
 def said_words(text: str) -> list[tuple[str, float]]:
     """WA-198: the numbers said as words in ``text``, as said, with their value ("randu" -> 2)."""
     return [(t, value) for t in _WORD_TOKEN.findall(text or "") if (value := _word_number(t)) is not None]
+
+
+def new_figure(text: str, entries: list[PendingWrite], listed: int) -> str:
+    """WA-293: a number in ``text`` that is on none of ``entries`` ("athu 25 aakku" for the 20 bags), as said, or "".
+    An entry's own number ("cancel the 20 bags") and, with several listed, a place in the list ("2 venda") are not
+    new figures."""
+    known: set[float] = set(range(1, listed + 1)) if listed > 1 else set()
+    for e in entries:
+        known |= {float(n) for n in _NUMBER.findall(f"{e.summary} {json.dumps(e.body, default=str)}")}
+    said = [*((n, float(n)) for n in _NUMBER.findall(text or "")), *said_words(text)]
+    return next((words for words, value in said if value not in known), "")
 
 
 def said_phrase(text: str, said: str) -> str:

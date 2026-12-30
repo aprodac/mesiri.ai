@@ -75,8 +75,10 @@ ALLOWED: tuple[Allowed, ...] = (
     # What happened (any module)
     Allowed(
         "day_summary", "GET", "/timeline/day-summary",
-        "What was reported on a day or date range, per site: work, labour, materials, issues, "
-        "conditions, and who reported. Use for 'what happened today' and 'did anyone report X'.",
+        "How many ENTRIES of each kind came in per day (labour 3 = three attendance messages, not three workers). Use "
+        "for 'did anyone report X' only. For what happened on a day, or to show a site's report, use site_day (its "
+        "`day.workers` is the workers on site, `report` the work, materials and issues). Never tell a count of "
+        "entries as an amount or as \"3 reports\".",
     ),
     Allowed("timeline", "GET", "/timeline", "The detailed list of events (who reported what, when), filterable by type."),
     # Materials
@@ -323,7 +325,9 @@ ALLOWED: tuple[Allowed, ...] = (
         hide=("data_base64", "content_type", "media_object_key"),
     ),
     # Site day: weather and conditions, the DPR
-    Allowed("site_day", "GET", "/dpr/site-days/{site_id}", "One site's day: conditions (weather, hours lost), plan, what is reported."),
+    Allowed("site_day", "GET", "/dpr/site-days/{site_id}", "One site's day, the report as it stands: day.workers (the workers on site), report (labour by trade, work, "
+            "materials, issues), conditions (weather, hours lost), plan. Use for 'what happened today at X' and to show a "
+            "day's report."),
     Allowed(
         "set_site_conditions", "PATCH", "/dpr/site-days/{site_id}/conditions",
         "Prepare a site's conditions for a day: weather, hours lost, whether the site worked, tomorrow's plan." + _WRITE,
