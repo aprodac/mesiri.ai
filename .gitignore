@@ -30,6 +30,9 @@ uv.lock
 # Build artifacts
 build/
 .expo/
+# Made by "expo prebuild"
+apps/mobile/android/
+apps/mobile/ios/
 
 # IDE
 .vscode/
