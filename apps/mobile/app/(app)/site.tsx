@@ -127,7 +127,7 @@ export default function SiteStock() {
             </Card>
           </View>
         ) : null}
-        <Button kind="accent" label={t.askForMaterial} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push('/speak')} />
+        <Button kind="accent" label={t.askForMaterial} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push('/ask')} />
         {rows.length ? <Button kind="secondary" label={t.count.open} icon={<ClipboardCheck size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/count')} /> : null}
         {rows.length ? <Button kind="secondary" label={t.move.open} icon={<ArrowRightLeft size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/move')} /> : null}
         {isOffice(me?.role) ? <Button kind="secondary" label={t.returns.title} icon={<Undo2 size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/return-new')} /> : null}

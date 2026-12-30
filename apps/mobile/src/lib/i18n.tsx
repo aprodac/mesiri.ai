@@ -307,6 +307,7 @@ const en = {
   check: 'Check',
   notSent: 'Not sent',
   sendAgain: 'Try again',
+  sendAnyway: 'Send anyway',
   discard: 'Discard',
   // more
   switchSite: 'Which site are you on?',
@@ -549,6 +550,19 @@ const en = {
     youOwe: (a: string) => `You owe ${a}`,
     advance: (a: string) => `${a} more than you owe: it stays with them as an advance.`,
     paidAlready: 'This bill has nothing left to collect.',
+  },
+  // MOB-44
+  ask: {
+    what: 'What do you need?',
+    more: 'Something else too?',
+    why: 'What is it for? (optional)',
+    speak: 'Speak instead',
+    go: 'Ask',
+    anyway: 'Ask anyway',
+    notFound: 'No such material in the list. Say it to Mesiri instead.',
+    takeOff: (n: string) => `Take off ${n}`,
+    sayWhat: 'Pick what you need.',
+    sayHow: 'Say how much of each.',
   },
   // MOB-41
   returns: {
@@ -1027,6 +1041,7 @@ const ml: Words = {
   check: 'നോക്കുക',
   notSent: 'അയച്ചില്ല',
   sendAgain: 'വീണ്ടും ശ്രമിക്കുക',
+  sendAnyway: 'എന്നാലും അയയ്ക്കുക',
   discard: 'കളയുക',
   switchSite: 'നിങ്ങൾ ഏത് സൈറ്റിലാണ്?',
   language: 'മെസിരി നിങ്ങളോട് സംസാരിക്കുന്ന ഭാഷ',
@@ -1257,6 +1272,18 @@ const ml: Words = {
     youOwe: (a: string) => `കൊടുക്കാനുള്ളത് ${a}`,
     advance: (a: string) => `${a} കൂടുതലാണ്: അത് അവരുടെ പക്കൽ അഡ്വാൻസായി നിൽക്കും.`,
     paidAlready: 'ഈ ബില്ലിൽ ഇനി കിട്ടാനില്ല.',
+  },
+  ask: {
+    what: 'എന്താണ് വേണ്ടത്?',
+    more: 'വേറെ എന്തെങ്കിലും വേണോ?',
+    why: 'എന്തിനാണ്? (വേണമെങ്കിൽ)',
+    speak: 'പറഞ്ഞ് ചോദിക്കുക',
+    go: 'ചോദിക്കുക',
+    anyway: 'എന്നാലും ചോദിക്കുക',
+    notFound: 'ഈ സാധനം ലിസ്റ്റിലില്ല. മെസിരിയോട് പറയുക.',
+    takeOff: (n: string) => `${n} ഒഴിവാക്കുക`,
+    sayWhat: 'വേണ്ടത് തിരഞ്ഞെടുക്കുക.',
+    sayHow: 'ഓരോന്നും എത്ര വേണമെന്ന് പറയുക.',
   },
   returns: {
     title: 'സപ്ലയർക്ക് തിരിച്ചയക്കുക',

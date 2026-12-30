@@ -36,6 +36,8 @@ export interface OutboxItem {
   attempts: number
   nextAt: number
   error?: string
+  /** Refused with a question the person can answer yes to (asked already, more than ordered): the field that says so. */
+  confirm?: string
   fileUri?: string
   contentType?: string
   text?: string
@@ -64,6 +66,9 @@ function later(e: unknown): boolean {
   if (e.status === 409) return /being (saved|worked on|processed)/i.test(e.message)
   return e.status === 0 || e.status >= 500 || e.status === 401 || e.status === 429 || e.status === 408
 }
+
+/** MOB-44: the server's questions, and the field that answers each with yes. */
+const CONFIRM: Record<string, string> = { possible_duplicate: 'confirm_duplicate', more_than_ordered: 'confirm_extra' }
 
 /** An earlier one for the same path is still on its way. */
 const behind = (items: OutboxItem[], x: OutboxItem) =>
@@ -203,7 +208,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
           await dropFile(item.fileUri)
           update(item.id, null)
         } else {
-          update(item.id, { status: 'failed', error: e instanceof Error ? e.message : String(e) })
+          update(item.id, { status: 'failed', error: e instanceof Error ? e.message : String(e), confirm: (e instanceof ApiError && e.code && CONFIRM[e.code]) || undefined })
         }
         throw e
       }
@@ -304,7 +309,9 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
         return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, photoField: r.photoField, photoTo: r.photoTo, inOrder: r.inOrder, fileUri })
       },
       retry: (id) => {
-        update(id, { status: 'waiting', nextAt: 0, error: undefined })
+        const item = itemsRef.current.find((x) => x.id === id)
+        // Asked a question: sending it again is the yes.
+        update(id, { status: 'waiting', nextAt: 0, error: undefined, confirm: undefined, ...(item?.confirm ? { body: { ...item.body, [item.confirm]: true } } : {}) })
         void flush()
       },
       dismiss: (id) => {

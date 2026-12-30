@@ -11,7 +11,8 @@ import { kept } from '../../src/lib/kept'
 import { Button, Card, CategoryTile, Label, Loading, Notice, PageHero, Screen, SectionHead, StateMark, TimeChip } from '../../src/components/ui'
 import { colors, family, font, space } from '../../src/theme'
 
-// What this site asked for, and the office's answer; a tap opens one (MOB-40). Asking is by voice (Mesiri's ask_for_material).
+// What this site asked for, and the office's answer; a tap opens one (MOB-40). Asking is a form
+// (MOB-44) or by voice.
 
 /** A request's status in the cue system: waiting = the waiting mark; ordered / sent = ANSWERED (solid blueprint);
  * received = done; not approved = brick; cancelled = outlined. */
@@ -80,7 +81,7 @@ export default function Requests() {
             </Card>
           </View>
         ) : null}
-        <Button kind="accent" label={t.askForMaterial} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push('/speak')} />
+        <Button kind="accent" label={t.askForMaterial} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push('/ask')} />
       </ScrollView>
     </Screen>
   )
