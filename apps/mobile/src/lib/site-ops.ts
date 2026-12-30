@@ -147,12 +147,13 @@ export const documentsQuery = (projectId: string) => ({
 })
 /** MOB-45: a file or a photo of a paper, kept with the project. Live: a file can be 25 MB, too big to keep waiting.
  *  Sent twice, the server says it is kept already. What is left out (folder, number) it reads from the file. */
-export async function addDocument(projectId: string, f: { uri: string; name: string; type: string }, title: string, folder: string | null) {
+export async function addDocument(projectId: string, f: { uri: string; name: string; type: string }, title: string, folder: string | null, validUntil: string | null) {
   const form = new FormData()
   if (isWeb) form.append('file', await fileBody(f.uri), f.name)
   else form.append('file', { uri: f.uri, name: f.name, type: f.type } as unknown as Blob)
   if (title.trim()) form.append('title', title.trim())
   if (folder) form.append('folder', folder)
+  if (validUntil) form.append('valid_until', validUntil)
   return request<ProjectDocument>('POST', `/projects/${projectId}/documents`, { body: form as unknown as BodyInit, timeoutMs: 180_000 })
 }
 /** A short-lived link to the file itself. */

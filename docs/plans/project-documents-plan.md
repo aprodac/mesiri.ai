@@ -180,7 +180,7 @@ Nothing in Labour, Attendance, Workforce or Payroll changes. Labour sheets and t
 2. **DOC-02** revisions (supersede, history, the revision alert).
 3. **DOC-03** connections (schedule panel, project start step, BOQ source file, work orders).
 4. **DOC-05** WhatsApp out (find and send), then **DOC-04** WhatsApp in (after D-DOC3).
-5. **DOC-06** expiry reminders.
+5. **DOC-06** expiry reminders (done 30 Dec 2026).
 6. **DOC-07** handover pack: built 29 Dec ([closeout-plan.md](closeout-plan.md)). Later, **DOC-08** search inside documents, DRW-03+ (AI reads the
    drawings).
 

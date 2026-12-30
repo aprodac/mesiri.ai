@@ -214,6 +214,11 @@ async def queue_reminders(conn: AsyncConnection, organization_id: uuid.UUID, *, 
 
     async with conn.begin_nested():
         queued += await queue_duty_summary(conn, organization_id, today, now)
+    # DOC-06: a permit, insurance or guarantee that runs out in 15 or 3 days, to the owner and admins.
+    from mesiri.domains.documents.reminders import queue_document_reminders
+
+    async with conn.begin_nested():
+        queued += await queue_document_reminders(conn, organization_id, today)
     return queued
 
 

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, FileText } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { ApiError } from '../src/lib/api'
+import { dayTyped } from '../src/lib/numbers'
 import { takePhoto } from '../src/lib/photo'
 import { addDocument, documentsQuery } from '../src/lib/site-ops'
 import { useSite } from '../src/lib/session'
@@ -29,6 +30,7 @@ export default function PaperNew() {
   const [file, setFile] = React.useState<{ uri: string; name: string; type: string; photo: boolean } | null>(null)
   const [title, setTitle] = React.useState('')
   const [folder, setFolder] = React.useState<string | null>(null)
+  const [until, setUntil] = React.useState('')
   const [problem, setProblem] = React.useState<string | null>(null)
   const folders = list.data?.sees_restricted ? [...OPEN, ...OFFICE] : OPEN
 
@@ -51,7 +53,7 @@ export default function PaperNew() {
   const send = useMutation({
     mutationFn: () => {
       const f = file as NonNullable<typeof file>
-      return addDocument(current?.project.id as string, f.photo ? { ...f, name: `${title.trim()}.jpg` } : f, title, folder)
+      return addDocument(current?.project.id as string, f.photo ? { ...f, name: `${title.trim()}.jpg` } : f, title, folder, dayTyped(until))
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['documents'] })
@@ -62,7 +64,7 @@ export default function PaperNew() {
   })
   const save = () => {
     // A photo has no name of its own to go by.
-    const missing = !file ? d.sayFile : file.photo && !title.trim() ? d.sayName : null
+    const missing = !file ? d.sayFile : file.photo && !title.trim() ? d.sayName : until.trim() && !dayTyped(until) ? d.sayDay : null
     setProblem(missing)
     if (!missing) send.mutate()
   }
@@ -89,6 +91,9 @@ export default function PaperNew() {
                 <Chip key={f} label={d.folders[f] ?? f} selected={folder === f} onPress={() => setFolder(folder === f ? null : f)} />
               ))}
             </View>
+          </Field>
+          <Field label={d.until}>
+            <Input accessibilityLabel={d.until} placeholder="31/12/2027" keyboardType="numbers-and-punctuation" value={until} onChangeText={setUntil} maxLength={10} />
           </Field>
         </ScrollView>
         <View style={styles.bar}>

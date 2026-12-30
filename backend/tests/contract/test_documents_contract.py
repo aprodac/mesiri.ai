@@ -253,3 +253,37 @@ async def test_a_set_kept_before_under_its_first_sheet_gets_its_new_revision(cli
     new = await _up(client, ctx, "set B.pdf", kit.read_bytes() + b"\n%b\n", revision="B")
     assert new.status_code == 201, new.text
     assert new.json()["superseded"]["id"] == old["id"] and new.json()["number"] == "A-101 to P-101"
+
+
+async def test_the_owner_hears_twice_before_a_permit_runs_out(client, ctx, test_engine):
+    """DOC-06: 15 and 3 days before, once each; again when the date changes; not once archived; owner and admins only."""
+    import datetime as dt
+
+    from mesiri.domains.documents.reminders import RULE, queue_document_reminders
+
+    await _user(test_engine, ctx["org"], "owner")
+    today = dt.date(2026, 11, 18)
+    doc = (await _up(client, ctx, "Building permit.pdf", _drawing(number="", title="x"), folder="approval",
+                     title="Building permit", valid_until="2026-12-03")).json()
+
+    async def run(day):
+        async with test_engine.begin() as conn:
+            return await queue_document_reminders(conn, ctx["org"], day)
+
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE users SET whatsapp_number = '+91' || (9000000000 + floor(random() * 999999999))::text "
+                                   "WHERE organization_id = :org"), {"org": ctx["org"]})
+    days = [today - dt.timedelta(days=1), today, today, today + dt.timedelta(days=5), dt.date(2026, 11, 30),
+            dt.date(2026, 12, 1), dt.date(2026, 12, 4)]
+    assert [await run(d) for d in days] == [0, 1, 0, 0, 1, 0, 0]
+    async with test_engine.begin() as conn:
+        told = (await conn.execute(sa.text("SELECT DISTINCT u.role FROM notifications n JOIN users u ON u.id = n.recipient_user_id "
+                                           "WHERE n.organization_id = :org AND n.rule_key = :rule"),
+                                   {"org": ctx["org"], "rule": RULE})).scalars().all()
+    assert told == ["owner"]
+
+    r = await client.patch(f"/documents/{doc['id']}", headers=_h(ctx["pm"]), json={"valid_until": "2026-12-10"})
+    assert r.status_code == 200, r.text
+    assert await run(dt.date(2026, 11, 30)) == 1
+    await client.delete(f"/documents/{doc['id']}", headers=_h(ctx["pm"]))
+    assert await run(dt.date(2026, 12, 8)) == 0
