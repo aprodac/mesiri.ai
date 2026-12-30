@@ -11,7 +11,7 @@ import { qty } from '@/lib/requests'
 import { fetchGrns, type GoodsReceipt } from '@/lib/orders'
 import { ProjectDot } from '@/components/requests/parts'
 import { VendorTile } from '@/components/orders/order-detail'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 import { VendorLink } from '@/components/vendors/vendor-parts'
 import { GrnCertificates } from '@/components/orders/grn-certificates'
 import { ModuleTitle } from '@/components/page/page-kit'
@@ -19,7 +19,6 @@ import { NewReturnDialog } from '@/components/returns/new-return-dialog'
 import { useAuth } from '@/lib/AuthContext'
 import { mayReturn, seesMoney } from '@/lib/returns'
 import { ActionIcon } from '@/components/page/action-button'
-import { appNow } from '@/lib/clock'
 import { Pager } from '@/components/page/pager'
 import { usePagedUrl } from '@/lib/paging'
 
@@ -36,7 +35,7 @@ function exportGrns(items: GoodsReceipt[]): void {
     g.ref, g.received_on, g.order_ref, g.vendor_name, g.project_name, g.site_name, l.material, Number(l.accepted),
     Number(l.rejected), l.unit, l.rejected_reason ?? '', g.challan_no ?? '', g.received_by_name ?? '', g.created_by_name ?? '',
   ]))
-  exportCsv(`goods-received-${appNow().toISOString().slice(0, 10)}.csv`,
+  exportCsv(`goods-received-${toLocalISODate()}.csv`,
     ['GRN', 'Date', 'Order', 'Supplier', 'Project', 'Site', 'Item', 'Accepted', 'Rejected', 'Unit', 'Why rejected',
       'Challan no.', 'Received by', 'Recorded by'], rows)
 }

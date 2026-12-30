@@ -64,7 +64,7 @@ export function useDue(today: string): (task: Task) => { urgency: Urgency; label
         : { urgency: 'tomorrow', label: (task.due_date ? t.work.due(date(task.due_date)) : t.work.noDue).toUpperCase() }
 }
 
-export function TaskRow({ task, today, first }: { task: Task; today: string; first?: boolean }) {
+export function TaskRow({ task, today, first, given }: { task: Task; today: string; first?: boolean; /** One the person gave: says who has it. */ given?: boolean }) {
   const { t } = useWords()
   const router = useRouter()
   const due = useDue(today)(task)
@@ -77,7 +77,7 @@ export function TaskRow({ task, today, first }: { task: Task; today: string; fir
           {task.title}
         </Text>
         <Text style={font.tiny} numberOfLines={1}>
-          {[task.kind === 'snag' ? t.work.snag : null, state, task.site_name ?? task.project_name, task.place_name].filter(Boolean).join(' · ')}
+          {[task.kind === 'snag' ? t.work.snag : null, given ? task.assigned_to ?? t.work.nobody : null, state, task.site_name ?? task.project_name, task.place_name].filter(Boolean).join(' · ')}
         </Text>
       </View>
       <TimeChip urgency={due.urgency} label={due.label} />

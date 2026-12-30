@@ -46,7 +46,7 @@ export function BoqImportDialog({
   const run = useMutation({
     mutationFn: (f: File) => runBoqImport(projectId, f),
     onSuccess: () => {
-      for (const key of ['boq', 'schedule', 'project-start', 'lifecycle']) queryClient.invalidateQueries({ queryKey: [key] })
+      for (const key of ['boq', 'schedule', 'project-start', 'lifecycle', 'documents']) queryClient.invalidateQueries({ queryKey: [key] })
     },
     onError: (err) => setError(detail(err, 'The import did not go through. Nothing was saved.')),
   })
@@ -151,6 +151,7 @@ export function BoqImportDialog({
                 <div className="flex flex-wrap gap-2">
                   <Button asChild size="sm" className="gap-1.5"><Link to={`/planning/schedule?project=${projectId}`} onClick={() => onOpenChange(false)}><CalendarRange className="size-4" /> Plan the schedule <ArrowRight className="size-3.5" /></Link></Button>
                   <Button asChild size="sm" variant="outline" className="gap-1.5"><Link to={`/projects/${projectId}/boq`} onClick={() => onOpenChange(false)}><Calculator className="size-4" /> Open the BOQ</Link></Button>
+                  {report.source_document_id && <Button asChild size="sm" variant="ghost" className="gap-1.5"><Link to={`/planning/documents?project=${projectId}`} onClick={() => onOpenChange(false)}><FileSpreadsheet className="size-4" /> Your Excel is kept in Documents</Link></Button>}
                 </div>
               </div>
             ) : (

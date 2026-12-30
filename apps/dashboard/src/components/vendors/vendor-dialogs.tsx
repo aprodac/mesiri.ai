@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/toast-notification'
 import { fetchAccountsApi } from '@/lib/api'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { rupees } from '@/lib/expenses'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 import {
   KINDS,
   PAY_METHODS,
@@ -31,14 +31,13 @@ import {
   type Vendor,
   type VendorKind,
 } from '@/lib/vendors'
-import { appNow } from '@/lib/clock'
 import { DatePicker } from '@/components/ui/date-picker'
 
 // CC-09 / CC-10: the supplier dialogs. Add or edit a supplier (kind, credit days, contact, opening balance), pay one
 // (oldest bills first, the rest as an advance, with a preview of what it pays), bill deliveries already recorded, put
 // deliveries on a bill typed earlier, merge two records of the same supplier.
 
-const todayIso = () => appNow().toISOString().slice(0, 10)
+const todayIso = () => toLocalISODate()
 
 function Field({ label, htmlFor, hint, children, className }: { label: string; htmlFor?: string; hint?: string; children: React.ReactNode; className?: string }) {
   return (

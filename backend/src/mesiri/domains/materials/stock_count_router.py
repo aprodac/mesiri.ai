@@ -41,6 +41,7 @@ from mesiri.domains.materials.router import (
 )
 from mesiri.domains.materials.valuation import average_rates, money
 from mesiri.domains.projects.router import get_auth_context
+from mesiri.domains.shared import clock
 from mesiri.domains.shared.modules import require_module
 from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
@@ -209,10 +210,10 @@ async def start_count(body: CountStart, auth_context: AuthorizationContext = Dep
         async with conn.begin_nested():
             await conn.execute(text(
                 "INSERT INTO stock_counts (id, organization_id, number, project_id, site_id, scope, category_id, notes, "
-                "created_by) VALUES (:id, :org, :n, :p, :s, :scope, :cat, :notes, :by)"),
+                "created_by, created_at) VALUES (:id, :org, :n, :p, :s, :scope, :cat, :notes, :by, :at)"),
                 {"id": count_id, "org": org, "n": number, "p": site["project_id"], "s": body.site_id, "scope": body.scope,
                  "cat": body.category_id if body.scope == "category" else None,
-                 "notes": (body.notes or "").strip() or None, "by": auth_context.user_id})
+                 "notes": (body.notes or "").strip() or None, "by": auth_context.user_id, "at": clock.stamp()})
     except IntegrityError as exc:
         raise HTTPException(status_code=409, detail="A count is already open for this site: finish or cancel it first.") from exc
     unit_of = {str(r.id): r.default_unit_id for r in (await conn.execute(text(
@@ -259,8 +260,9 @@ async def count_lines(count_id: uuid.UUID, body: CountLines, auth_context: Autho
             counted = Decimal(str(said.quantity))
         await conn.execute(text(
             "UPDATE stock_count_lines SET counted_qty = :q, reason = COALESCE(:r, reason), counted_by = :by, "
-            "counted_at = now() WHERE count_id = :c AND material_id = :m"),
-            {"q": counted, "r": line.reason, "by": auth_context.user_id, "c": count_id, "m": line.material_id})
+            "counted_at = :at WHERE count_id = :c AND material_id = :m"),
+            {"q": counted, "r": line.reason, "by": auth_context.user_id, "c": count_id, "m": line.material_id,
+             "at": clock.stamp()})
     return _out(auth_context, await _one(conn, auth_context, count_id))
 
 
@@ -299,8 +301,8 @@ async def approve(count_id: uuid.UUID, auth_context: AuthorizationContext = Depe
             column = "usage_id"
         await conn.execute(text(f"UPDATE stock_count_lines SET {column} = :id WHERE id = :line"),  # noqa: S608
                            {"id": got["id"], "line": x["id"]})
-    await conn.execute(text("UPDATE stock_counts SET status = 'approved', approved_by = :by, approved_at = now() "
-                            "WHERE id = :id"), {"by": auth_context.user_id, "id": count_id})
+    await conn.execute(text("UPDATE stock_counts SET status = 'approved', approved_by = :by, approved_at = :at "
+                            "WHERE id = :id"), {"by": auth_context.user_id, "id": count_id, "at": clock.stamp()})
     return _out(auth_context, await _one(conn, auth_context, count_id))
 
 

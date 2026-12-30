@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-CLIENT_FIELDS = ("name", "contact_person", "phone", "email", "gstin", "address", "notes")
+CLIENT_FIELDS = ("name", "contact_person", "phone", "email", "gstin", "address", "notes", "active")
 TERM_FIELDS = ("contract_no", "contract_value", "signed_on", "retention_pct", "mobilisation_advance",
                "advance_recovery_pct", "gst_pct", "tds_pct", "defect_liability_months", "payment_terms", "notes",
                "contract_type", "defects_end_on")
@@ -23,8 +23,8 @@ TERM_FIELDS = ("contract_no", "contract_value", "signed_on", "retention_pct", "m
 async def list_clients(conn: AsyncConnection, org: uuid.UUID) -> list[dict[str, Any]]:
     """The company's clients, each with its projects and their contract value."""
     clients = [dict(r) for r in (await conn.execute(text(
-        "SELECT id, name, contact_person, phone, email, gstin, address, notes FROM clients "
-        "WHERE organization_id = :org ORDER BY lower(name)"), {"org": org})).mappings()]
+        "SELECT id, name, contact_person, phone, email, gstin, address, notes, active FROM clients "
+        "WHERE organization_id = :org ORDER BY active DESC, lower(name)"), {"org": org})).mappings()]
     projects = (await conn.execute(text(
         "SELECT c.client_id, p.id, p.name, c.contract_value FROM project_contracts c "
         "JOIN projects p ON p.id = c.project_id WHERE c.organization_id = :org AND c.client_id IS NOT NULL "
@@ -40,7 +40,7 @@ async def list_clients(conn: AsyncConnection, org: uuid.UUID) -> list[dict[str, 
 
 async def get_client(conn: AsyncConnection, org: uuid.UUID, client_id: uuid.UUID) -> dict[str, Any] | None:
     row = (await conn.execute(text(
-        "SELECT id, name, contact_person, phone, email, gstin, address, notes FROM clients "
+        "SELECT id, name, contact_person, phone, email, gstin, address, notes, active FROM clients "
         "WHERE organization_id = :org AND id = :id"), {"org": org, "id": client_id})).mappings().first()
     return dict(row) if row else None
 

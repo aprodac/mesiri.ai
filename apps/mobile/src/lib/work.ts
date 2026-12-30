@@ -1,4 +1,4 @@
-import { get, post } from './api'
+import { get, patch, post } from './api'
 import { kept } from './kept'
 
 // MOB-18: the site's work, from the dashboard's own routes: the schedule (GET /projects/{id}/schedule), the person's
@@ -35,6 +35,18 @@ export interface Schedule {
   today: string
   activities: Activity[]
 }
+
+/** Whom a task can be for (GET /tasks/options). The server says who may give one. */
+export interface TaskOptions {
+  people: { id: string; name: string }[]
+  subcontractors: { id: string; name: string }[]
+  may_create: boolean
+}
+export const taskOptionsQuery = (projectId: string) => ({
+  queryKey: ['task-options', projectId],
+  queryFn: kept(`task-options:${projectId}`, () => get<TaskOptions>('/tasks/options', { project_id: projectId })),
+  staleTime: 10 * 60_000,
+})
 
 export const scheduleQuery = (projectId: string) => ({
   queryKey: ['schedule', projectId],
@@ -77,6 +89,9 @@ export interface Task {
   days_late: number
   blocked_reason: string | null
   created_by_name: string | null
+  /** Who it is for: a person, a subcontractor or a team. */
+  assigned_to?: string | null
+  assignee_user_id?: string | null
 }
 
 /** The person's own tasks still to do, over all their sites, late first. */
@@ -85,7 +100,33 @@ export const myTasksQuery = {
   queryFn: kept('tasks', () => get<{ items: Task[]; today: string }>('/tasks', { assignee: 'me' })),
 }
 
-export const moveTask = (id: string, status: 'doing' | 'blocked' | 'done', note?: string) => post<Task>(`/tasks/${id}/status`, { status, note: note || null })
+/** MOB-38: what this person gave to others and is not done yet, late first. */
+export const givenTasksQuery = {
+  queryKey: ['tasks', 'given'],
+  queryFn: kept('tasks:given', () => get<{ items: Task[]; today: string }>('/tasks', { given_by: 'me' })),
+}
+
+/** One line of a task's history: given, started, stuck, done, a comment, a photo. */
+export interface TaskEvent {
+  id: string
+  kind: string
+  to_status: Task['status'] | null
+  text: string | null
+  photo_url: string | null
+  photo_is_pdf: boolean
+  created_at: string
+  actor_name: string | null
+}
+
+export interface TaskDetail extends Task {
+  history: TaskEvent[]
+  may: { move: boolean; cancel: boolean; comment: boolean }
+}
+
+/** MOB-37: one task with its history and what this person may do with it. */
+export const taskQuery = (id: string) => ({ queryKey: ['tasks', id], queryFn: kept(`task:${id}`, () => get<TaskDetail>(`/tasks/${id}`)) })
+
+export const moveTask = (id: string, status: 'doing' | 'blocked' | 'done' | 'cancelled', note?: string) => post<Task>(`/tasks/${id}/status`, { status, note: note || null })
 
 export interface Issue {
   id: string
@@ -107,4 +148,8 @@ export const openIssuesQuery = (projectId: string, siteId: string) => ({
   }),
 })
 
+export const correctIssue = (id: string, change: { issue_type: string; severity: string; narrative: string }) => patch<Issue>(`/progress/issues/${id}`, change)
+/** MOB-39: the office has seen it (it stays open), or closes it without fixing it. */
+export const seeIssue = (id: string) => post<unknown>(`/progress/issues/${id}/acknowledge`, {})
+export const leaveIssue = (id: string, why: string) => post<unknown>(`/progress/issues/${id}/wont-fix`, { resolution_notes: why })
 export const resolveIssue = (id: string, notes: string) => post<unknown>(`/progress/issues/${id}/resolve`, { resolution_notes: notes || null })

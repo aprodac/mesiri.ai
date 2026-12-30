@@ -304,6 +304,7 @@ function ScheduleView({ projectId }: { projectId: string }) {
         onOpenChange={setQuick}
         activities={s.activities}
         defaultStart={s.project.start_date ?? today}
+        handover={s.project.planned_finish}
         saving={sequence.isPending}
         onSubmit={(start, items) => sequence.mutate({ start, items })}
       />

@@ -16,8 +16,7 @@ def _quote(material=CEMENT, *, valid_until=None, quoted_days_ago=1, name="Cement
     return {"material_id": material, "material_name": name, "unit": "bags", "quote_line_id": uuid.uuid4(),
             "rate": Decimal("472"), "gst_percent": Decimal("28"), "rate_includes_gst": True, "brand": None,
             "vendor_gstin": "32ABCDE1234F1Z5", "valid_until": valid_until,
-            "quoted_at": datetime.datetime.combine(TODAY - datetime.timedelta(days=quoted_days_ago), datetime.time(9),
-                                                   tzinfo=datetime.UTC),
+            "quoted_day": TODAY - datetime.timedelta(days=quoted_days_ago),
             "rfq_id": uuid.uuid4(), "rfq_number": 3, "project_id": uuid.uuid4(), "site_id": uuid.uuid4()}
 
 

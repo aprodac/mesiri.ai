@@ -20,6 +20,7 @@ import { useDictation } from '../../src/lib/useDictation'
 import { spokenNumber } from '../../src/lib/numbers'
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
+import { ISSUE_TYPES, SEVERITIES } from '../../src/lib/issue-kinds'
 import { scheduleQuery, weekPlan } from '../../src/lib/work'
 import { BackHeader, Button, Chip, Label, MesiriPanel, Screen, StateMark } from '../../src/components/ui'
 import { SpeakBar } from '../../src/components/SpeakBar'
@@ -38,25 +39,6 @@ const KINDS: Record<Kind, { tool: string; method: string; path: string }> = {
   problem: { tool: 'report_issue', method: 'POST', path: '/progress/issues' },
   work: { tool: 'record_work', method: 'POST', path: '/progress/activities' },
 }
-
-const ISSUE_TYPES: { id: string; en: string; ml: string }[] = [
-  { id: 'MATERIAL_SHORTAGE', en: 'Material short', ml: 'സാധനം കുറവ്' },
-  { id: 'LABOUR_SHORTAGE', en: 'Labour short', ml: 'പണിക്കാർ കുറവ്' },
-  { id: 'EQUIPMENT_BREAKDOWN', en: 'Machine broke', ml: 'മെഷീൻ കേടായി' },
-  { id: 'WEATHER', en: 'Weather', ml: 'കാലാവസ്ഥ' },
-  { id: 'DRAWING_PENDING', en: 'Drawing pending', ml: 'ഡ്രോയിംഗ് കിട്ടിയില്ല' },
-  { id: 'INSPECTION_WAITING', en: 'Waiting for inspection', ml: 'പരിശോധന കാത്ത്' },
-  { id: 'QUALITY', en: 'Quality', ml: 'ഗുണനിലവാരം' },
-  { id: 'SAFETY', en: 'Safety', ml: 'സുരക്ഷ' },
-  { id: 'ACCESS', en: 'Access', ml: 'വഴി' },
-  { id: 'OTHER', en: 'Other', ml: 'മറ്റുള്ളവ' },
-]
-const SEVERITIES: { id: string; en: string; ml: string }[] = [
-  { id: 'LOW', en: 'Low', ml: 'കുറവ്' },
-  { id: 'MEDIUM', en: 'Medium', ml: 'ഇടത്തരം' },
-  { id: 'HIGH', en: 'High', ml: 'കൂടുതൽ' },
-  { id: 'CRITICAL', en: 'Work stopped', ml: 'പണി നിന്നു' },
-]
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 const qty = (v: unknown) => {

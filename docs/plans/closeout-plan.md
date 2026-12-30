@@ -36,7 +36,7 @@ page put them together and nothing gathered the client's papers.
   (over 20) and in `Not included.txt` (both).
 - **Gap found and closed (WA-317, 29 Dec):** production had no photo on any work entry and no work entry at a room (293
   entries). The v3 assistant attached a photo only to an expense. A site photo sent on WhatsApp now goes on its work,
-  so the folders fill as site teams send photos; earlier work stays without. The dashboard adds them too (WEB-106), and takes a wrong one off (WEB-107).
+  so the folders fill as site teams send photos; earlier work stays without. The dashboard adds them too (WEB-106), and takes a wrong one off (WEB-108).
 
 ## Limits
 

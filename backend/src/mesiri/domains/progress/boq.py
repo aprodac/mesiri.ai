@@ -25,6 +25,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 BUDGET_RATES = ("labour_rate", "material_rate", "subcontract_rate")
+
+#: UX-80: a BOQ line (``i``) is priced when it has the client's rate and a rate of our own: ``totals``'
+#: ``lines_priced`` for a query that only counts.
+PRICED_SQL = f"(i.client_rate IS NOT NULL AND coalesce({', '.join('i.' + r for r in BUDGET_RATES)}) IS NOT NULL)"
 _CENT = Decimal("0.01")
 
 
@@ -85,6 +89,7 @@ def totals(lines: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         "margin": contract_value - budget_cost if complete else None,
         "margin_priced": sum((ln["contract_value"] - ln["budget_cost"] for ln in priced), Decimal(0)) if priced else None,
         "priced_contract_value": sum((ln["contract_value"] for ln in priced), Decimal(0)) if priced else None,
+        "lines_priced": len(priced),
         "lines_without_client_rate": missing_client,
         "lines_without_budget_rate": missing_budget,
     }

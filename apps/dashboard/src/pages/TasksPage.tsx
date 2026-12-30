@@ -15,8 +15,7 @@ import { useScope } from '@/lib/ScopeContext'
 import { CREATE_ROLES, dueWords, fetchTasks, PRIORITY_LABEL, type Task, type TaskKind } from '@/lib/tasks'
 import { useReadOnly } from '@/lib/trial'
 import { useUrlState } from '@/lib/url-state'
-import { cn } from '@/lib/utils'
-import { appNow } from '@/lib/clock'
+import { cn, toLocalISODate } from '@/lib/utils'
 import { Pager } from '@/components/page/pager'
 import { usePagedUrl } from '@/lib/paging'
 
@@ -73,7 +72,7 @@ export default function TasksPage({ kind }: { kind?: TaskKind }) {
     refetchInterval: 60_000,
   })
   const all = React.useMemo(() => data?.items ?? [], [data])
-  const today = data?.today ?? appNow().toISOString().slice(0, 10)
+  const today = data?.today ?? toLocalISODate()
 
   // Two projects can both have a "Bedroom 1": the project's name goes first when more than one is shown.
   const manyProjects = React.useMemo(() => new Set(all.map((t) => t.project_id)).size > 1, [all])

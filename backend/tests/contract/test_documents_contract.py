@@ -220,3 +220,198 @@ async def test_the_file_route_names_the_revision_and_keeps_money_papers_in(clien
     contract = (await _up(client, ctx, "Agreement.pdf", _drawing(number="", title="", extra="agreement"))).json()
     assert (await client.get(f"/documents/{contract['id']}/file", headers=_h(ctx["engineer"]))).status_code == 404
     assert (await client.get(f"/documents/{contract['id']}/file", headers=_h(ctx["pm"]))).status_code == 200
+
+
+async def test_a_drawing_set_is_kept_as_a_set_and_found_by_any_sheet(client, ctx):
+    """UX-82, with the Learn kit's own 8-sheet set."""
+    from pathlib import Path
+
+    kit = Path(__file__).resolve().parents[3] / "apps/dashboard/public/learn/kit/Green Villa - drawing set rev A.pdf"
+    data = kit.read_bytes()
+    doc = (await _up(client, ctx, kit.name, data)).json()
+    assert (doc["number"], doc["title"], doc["revision"]) == ("A-101 to P-101", "Drawing set, 8 sheets", "A")
+    assert [s["number"] for s in doc["sheets"]][:4] == ["A-101", "A-102", "A-201", "A-301"]
+
+    h = _h(ctx["engineer"])
+    found = (await client.get(f"/projects/{ctx['project']}/documents/find", params={"q": "send me A-301"}, headers=h)).json()
+    assert found["documents"][0]["id"] == doc["id"]
+    assert found["documents"][0]["sheet"] == {"page": 4, "number": "A-301", "title": "Section A-A"}
+    for q, n in (("A-301", 1), ("plumbing", 1), ("S-999", 0)):
+        got = (await client.get(f"/projects/{ctx['project']}/documents", params={"q": q}, headers=h)).json()
+        assert len(got["documents"]) == n, q
+
+    # A sheet on its own is another drawing, not a new revision of the set.
+    single = await _up(client, ctx, "ground.pdf", _drawing(number="A-101", rev="B"))
+    assert single.status_code == 201 and single.json()["superseded"] is None
+
+
+async def test_a_set_kept_before_under_its_first_sheet_gets_its_new_revision(client, ctx):
+    from pathlib import Path
+
+    kit = Path(__file__).resolve().parents[3] / "apps/dashboard/public/learn/kit/Green Villa - drawing set rev A.pdf"
+    old = (await _up(client, ctx, "set.pdf", kit.read_bytes(), number="A-101", title="Ground Floor Plan")).json()
+    new = await _up(client, ctx, "set B.pdf", kit.read_bytes() + b"\n%b\n", revision="B")
+    assert new.status_code == 201, new.text
+    assert new.json()["superseded"]["id"] == old["id"] and new.json()["number"] == "A-101 to P-101"
+
+
+async def test_the_owner_hears_twice_before_a_permit_runs_out(client, ctx, test_engine):
+    """DOC-06: 15 and 3 days before, once each; again when the date changes; not once archived; owner and admins only."""
+    import datetime as dt
+
+    from mesiri.domains.documents.reminders import RULE, queue_document_reminders
+
+    await _user(test_engine, ctx["org"], "owner")
+    today = dt.date(2026, 11, 18)
+    doc = (await _up(client, ctx, "Building permit.pdf", _drawing(number="", title="x"), folder="approval",
+                     title="Building permit", valid_until="2026-12-03")).json()
+
+    async def run(day):
+        async with test_engine.begin() as conn:
+            return await queue_document_reminders(conn, ctx["org"], day)
+
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE users SET whatsapp_number = '+91' || (9000000000 + floor(random() * 999999999))::text "
+                                   "WHERE organization_id = :org"), {"org": ctx["org"]})
+    days = [today - dt.timedelta(days=1), today, today, today + dt.timedelta(days=5), dt.date(2026, 11, 30),
+            dt.date(2026, 12, 1), dt.date(2026, 12, 4)]
+    assert [await run(d) for d in days] == [0, 1, 0, 0, 1, 0, 0]
+    async with test_engine.begin() as conn:
+        told = (await conn.execute(sa.text("SELECT DISTINCT u.role FROM notifications n JOIN users u ON u.id = n.recipient_user_id "
+                                           "WHERE n.organization_id = :org AND n.rule_key = :rule"),
+                                   {"org": ctx["org"], "rule": RULE})).scalars().all()
+    assert told == ["owner"]
+
+    r = await client.patch(f"/documents/{doc['id']}", headers=_h(ctx["pm"]), json={"valid_until": "2026-12-10"})
+    assert r.status_code == 200, r.text
+    assert await run(dt.date(2026, 11, 30)) == 1
+    await client.delete(f"/documents/{doc['id']}", headers=_h(ctx["pm"]))
+    assert await run(dt.date(2026, 12, 8)) == 0
+
+
+async def test_the_site_hears_of_a_new_revision_and_never_gets_an_old_one(client, ctx, test_engine):
+    """DOC-02: the project's engineers and managers, not the uploader, with the PDF; a message still waiting when the
+    drawing is replaced again or archived is dropped; other papers say nothing."""
+    from mesiri.domains.documents.revisions import RULE
+
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE users SET whatsapp_number = '+91' || (9000000000 + floor(random() * 999999999))::text "
+                                   "WHERE organization_id = :org"), {"org": ctx["org"]})
+        await conn.execute(sa.text("INSERT INTO project_members (id, project_id, user_id) "
+                                   "SELECT gen_random_uuid(), :p, id FROM users WHERE organization_id = :org"),
+                           {"org": ctx["org"], "p": ctx["project"]})
+
+    async def told():
+        async with test_engine.begin() as conn:
+            return (await conn.execute(sa.text(
+                "SELECT u.role, n.status, n.payload FROM notifications n JOIN users u ON u.id = n.recipient_user_id "
+                "WHERE n.organization_id = :org AND n.rule_key = :rule ORDER BY n.created_at"),
+                {"org": ctx["org"], "rule": RULE})).all()
+
+    assert (await _up(client, ctx, "S-101 B.pdf", _drawing(rev="B"))).status_code == 201
+    assert await told() == []  # the first one replaces nothing
+
+    c = (await _up(client, ctx, "S-101 C.pdf", _drawing(rev="C"))).json()
+    [(role, status, payload)] = await told()
+    assert (role, status) == ("site_engineer", "pending")
+    assert "S-101" in payload["message"] and "Rev B is out of date: use rev C." in payload["message"]
+    assert payload["document_filename"] == "S-101 rev C.pdf" and c["id"] in payload["document_object_key"]
+
+    d = (await _up(client, ctx, "S-101 D.pdf", _drawing(rev="D"))).json()
+    assert [r.status for r in await told()] == ["skipped", "pending"]
+    await client.delete(f"/documents/{d['id']}", headers=_h(ctx["pm"]))
+    assert [r.status for r in await told()] == ["skipped", "skipped"]
+
+    a = (await _up(client, ctx, "Permit.pdf", _drawing(number="", title="x"), folder="approval", number="BP-1", revision="1")).json()
+    r = await client.post(f"/documents/{a['id']}/revisions", headers=_h(ctx["pm"]), data={"revision": "2"},
+                          files={"file": ("Permit 2.pdf", _drawing(number="", title="y"), "application/pdf")})
+    assert r.status_code == 201, r.text
+    assert len(await told()) == 2
+
+
+async def _activity(test_engine, ctx, project=None):
+    wp = uuid.uuid4()
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("INSERT INTO work_packages (id, organization_id, project_id, name, created_at, updated_at) "
+                                   "VALUES (:id, :org, :p, 'Columns', now(), now())"),
+                           {"id": wp, "org": ctx["org"], "p": project or ctx["project"]})
+    return wp
+
+
+async def test_a_paper_sits_on_its_activity_through_a_new_revision(client, ctx, test_engine):
+    """DOC-03: listed on the activity, kept there by the next revision, taken off, and never on another project's."""
+    wp, other = await _activity(test_engine, ctx), uuid.uuid4()
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("INSERT INTO projects (id, organization_id, name, created_at, updated_at) "
+                                   "VALUES (:id, :org, 'Other', now(), now())"), {"id": other, "org": ctx["org"]})
+    theirs = await _activity(test_engine, ctx, other)
+
+    async def on_it():
+        r = await client.get(f"/projects/{ctx['project']}/documents", headers=_h(ctx["engineer"]), params={"work_package_id": str(wp)})
+        return [d["revision"] for d in r.json()["documents"]]
+
+    assert (await _up(client, ctx, "S-101 B.pdf", _drawing(rev="B"), work_package_id=wp)).status_code == 201
+    assert await on_it() == ["B"]
+    c = (await _up(client, ctx, "S-101 C.pdf", _drawing(rev="C"))).json()
+    assert await on_it() == ["C"]
+
+    r = await client.patch(f"/documents/{c['id']}", headers=_h(ctx["pm"]), json={"work_package_id": str(theirs)})
+    assert r.status_code == 422, r.text
+    r = await client.patch(f"/documents/{c['id']}", headers=_h(ctx["pm"]), json={"work_order_id": str(uuid.uuid4())})
+    assert r.status_code == 422, r.text
+    assert (await _up(client, ctx, "S-102.pdf", _drawing(number="S-102"), work_package_id=theirs)).status_code == 422
+    r = await client.patch(f"/documents/{c['id']}", headers=_h(ctx["pm"]), json={"work_package_id": None})
+    assert r.status_code == 200 and await on_it() == []
+
+
+async def test_the_estimate_behind_the_boq_is_kept_once(client, ctx, storage, monkeypatch):
+    """DOC-03: importing keeps the Excel (office only), a second import of the same file keeps no copy, a preview keeps
+    nothing, and storage being down does not stop the import."""
+    import base64
+    import io
+
+    from openpyxl import Workbook
+
+    def sheet(work):
+        book, out = Workbook(), io.BytesIO()
+        for row in (["Work", "Unit", "Qty"], [work, "cum", 10]):
+            book.active.append(row)
+        book.save(out)
+        return {"file_base64": base64.b64encode(out.getvalue()).decode(), "file_name": "Villa estimate.xlsx"}
+
+    async def kept(who="pm"):
+        r = await client.get(f"/projects/{ctx['project']}/documents", headers=_h(ctx[who]), params={"folder": "boq"})
+        return [d["title"] for d in r.json()["documents"]]
+
+    url, body = f"/projects/{ctx['project']}/boq/import", sheet("PCC")
+    assert (await client.post(f"{url}/preview", json=body, headers=_h(ctx["pm"]))).status_code == 200
+    assert await kept() == []
+    first = (await client.post(url, json=body, headers=_h(ctx["pm"]))).json()
+    again = (await client.post(url, json=body, headers=_h(ctx["pm"]))).json()
+    assert first["source_document_id"] and first["source_document_id"] == again["source_document_id"]
+    assert await kept() == ["Villa estimate"] and await kept("engineer") == []
+
+    async def down(*a, **k):
+        raise OSError("storage is down")
+
+    monkeypatch.setattr(storage, "put_object", down)
+    r = await client.post(url, json=sheet("Brickwork"), headers=_h(ctx["pm"]))
+    assert r.status_code == 200 and r.json()["lines_added"] == 1 and r.json()["source_document_id"] is None
+
+
+async def test_project_start_asks_for_the_contract_and_drawings(client, ctx):
+    """DOC-03: done with both; an engineer hears of the drawings only."""
+    async def step(who="pm"):
+        r = (await client.get(f"/projects/{ctx['project']}/start", headers=_h(ctx[who]))).json()
+        assert ("contract_papers" in r["counts"]) is (who == "pm")
+        return next(s for s in r["steps"] if s["key"] == "documents")
+
+    s = await step()
+    assert s["done"] is False and s["optional"] is True and "signed contract and the drawings" in s["detail"]
+    await _up(client, ctx, "S-101.pdf", _drawing())
+    assert (await step())["detail"] == "1 drawing kept; still to add: the signed contract"
+    eng = await step("engineer")
+    assert eng["done"] is True and "contract" not in (eng["title"] + eng["detail"]).lower()
+    await _up(client, ctx, "Agreement.pdf", _drawing(number="", title="x"), folder="contract", number="AG-1")
+    s = await step()
+    assert s["done"] is True and s["detail"] == "The contract and 1 drawing kept"

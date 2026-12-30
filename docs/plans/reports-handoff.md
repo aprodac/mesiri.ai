@@ -74,8 +74,8 @@ Variations (module 25). PRC-19 (weekly / monthly report) is a **Must** still `to
 - The activity log (ADM-01, `mesiri/http/activity.py`) records every 2xx write. A POST that saves nothing (a
   preview, a "generate PDF" that stores nothing) must be marked `@saves_nothing` or call `mark_saved_nothing(response)`.
 - `scripts/allow_route.py` adds a WhatsApp v3 tool in one step (fixed 9 Nov to keep apostrophes).
-- The dashboard's UX-10 check: `node apps/dashboard/scripts/screens.mjs` (stubbed API). `/today` fails there
-  already on main (role-home reads `buckets['61_90']` of an empty reply): known, not yet fixed.
+- The dashboard's UX-10 check: `node apps/dashboard/scripts/screens.mjs` (stubbed API; since
+  UX-17 the stub answers as a company with no data, so every page passes).
 - Run the real app for a look: uvicorn `mesiri.http.app:create_app --factory` with
   `MESIRI_OBJECT_STORAGE__PROVIDER=local` (+ `LOCAL_ROOT`, `SIGNING_SECRET`, `PUBLIC_BASE_URL`), and
   `VITE_API_URL=http://localhost:8000 npx vite` in `apps/dashboard`.

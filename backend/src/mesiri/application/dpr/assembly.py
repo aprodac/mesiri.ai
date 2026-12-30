@@ -385,6 +385,15 @@ def saved_rows_only(
     }
 
 
+def _said(used: bool, reason: str | None) -> str:
+    """What one movement was, in words: material sent to another site was not used up (MOB-35)."""
+    if reason == "TRANSFER_OUT":
+        return "sent to another site"
+    if reason == "TRANSFER_IN":
+        return "came from another site"
+    return "used" if used else "received"
+
+
 def build_review_items(
     *,
     payload: dict[str, Any],
@@ -468,7 +477,7 @@ def build_review_items(
                 "section": "materials",
                 "title": row.get("material_name"),
                 "detail": f"{Decimal(str(row['quantity'])).normalize():f} {row.get('unit') or ''} "
-                f"{'used' if used else 'received'}".replace("  ", " "),
+                f"{_said(used, row.get('movement_reason'))}".replace("  ", " "),
                 "review": review_of(fact_type, row["source_id"]),
                 "flags": flags,
             }

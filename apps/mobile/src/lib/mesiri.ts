@@ -1,4 +1,5 @@
 import { get, patch, post, request, saveToken } from './api'
+import type { EntryType } from './entries'
 import type { AttendanceLine, AttendanceReport } from './attendance'
 export { newKey } from './keys'
 
@@ -105,6 +106,7 @@ export interface SiteDayReport {
 
 export interface ReviewItem {
   id: string
+  fact_type: EntryType
   section: 'work' | 'labour' | 'materials' | 'issues'
   title: string | null
   detail: string | null
@@ -170,6 +172,7 @@ export type RequestStatus = 'waiting' | 'ordered' | 'sent' | 'done' | 'rejected'
 export interface MaterialRequest {
   id: string
   ref: string
+  project_id: string
   site_id: string
   site_name: string
   requested_by_name: string | null
@@ -178,12 +181,22 @@ export interface MaterialRequest {
   status: RequestStatus
   decision_note: string | null
   created_at: string
-  lines: { id: string; material: string; quantity: string; unit_name: string; unit: string }[]
+  lines: { id: string; material_id: string; unit_id: string; material: string; quantity: string; unit_name: string; unit: string }[]
+  may_cancel?: boolean
+  may_edit?: boolean
+  may_reopen?: boolean
   orders: { id: string; ref: string; vendor_name: string; status: string }[]
 }
 
 export const fetchRequests = (projectId: string, siteId: string) =>
   get<{ items: MaterialRequest[] }>('/procurement/requests', { status: 'all', project_id: projectId, site_id: siteId })
+
+/** MOB-40: one request, and what the person who asked may still do with it. */
+export const requestQuery = (id: string) => ({ queryKey: ['requests', 'one', id], queryFn: () => get<MaterialRequest & { project_name: string }>(`/procurement/requests/${id}`) })
+export const takeBackRequest = (id: string) => request<unknown>('POST', `/procurement/requests/${id}/cancel`, { json: {} })
+export const bringBackRequest = (id: string) => request<unknown>('POST', `/procurement/requests/${id}/reopen`, { json: {} })
+/** The lines replace the ones there: a line left out is taken off. */
+export const changeRequest = (id: string, change: { lines: { id?: string; material_id: string; unit_id: string; quantity: string }[]; needed_by?: string }) => request<unknown>('PATCH', `/procurement/requests/${id}`, { json: change })
 
 // ── Mesiri: the same assistant as WhatsApp (the dashboard's Tell Mesiri door) ──
 

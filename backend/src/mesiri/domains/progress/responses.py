@@ -122,6 +122,14 @@ class CreateSiteIssueRequest(BaseModel):
     occurred_at: AwareDatetime | None = None
 
 
+class UpdateSiteIssueRequest(BaseModel):
+    """WEB-98: what was reported wrongly. Only the fields sent change."""
+    issue_type: str | None = Field(default=None, json_schema_extra={"enum": sorted(ISSUE_TYPES)})
+    severity: str | None = Field(default=None, json_schema_extra={"enum": sorted(ISSUE_SEVERITIES)})
+    narrative: str | None = Field(default=None, max_length=4000)
+    delay_duration_minutes: int | None = Field(default=None, ge=0)
+
+
 class ResolveSiteIssueRequest(BaseModel):
     resolution_notes: str | None = None
 
@@ -164,6 +172,11 @@ class CorrectActivityRequest(BaseModel):
     contractor: str | None = None
     narrative: str | None = None
     activity_date: datetime.date | None = None
+    # MOB-35: the amount the work was saved with ("180 sqm", then "that was 150"). The unit stays unless one is sent.
+    # `quantity_id` only when the entry has several amounts.
+    quantity: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=3)
+    unit_id: uuid.UUID | None = None
+    quantity_id: uuid.UUID | None = None
     reason: str | None = None
 
 

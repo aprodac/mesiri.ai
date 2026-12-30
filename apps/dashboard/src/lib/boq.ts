@@ -12,6 +12,8 @@ export interface BoqTotals {
    *  have no rate (`margin` waits for every line). */
   margin_priced?: string | null
   priced_contract_value?: string | null
+  /** UX-80: lines with both the client rate and a cost rate: what every page calls "priced". */
+  lines_priced?: number
   lines_without_client_rate: number
   lines_without_budget_rate: number
   /** CC-04: budget earned by the work done; null when no priced line has work. */

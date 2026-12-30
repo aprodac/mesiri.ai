@@ -532,3 +532,15 @@ async def test_a_drawings_draft_schedule_is_added_in_order_and_never_overwrites(
     _, engineer = await _user(test_engine, ctx["org"], "site_engineer")
     assert (await client.post(f"{url}/from-drawing", json={"start": "2026-12-01", "activities": [
         {"name": "X", "days": 1}]}, headers=_h(engineer))).status_code == 403
+
+
+async def test_the_planner_gets_each_sections_share_of_the_work_and_the_site_does_not(client, ctx, test_engine):
+    """UX-83: Quick plan gives each section days by its share of the BOQ's value; a share is money, so only planners."""
+    big, small, bare = [await _section(client, ctx, n) for n in ("Structure", "Painting", "Cleaning")]
+    await _line(client, ctx, big, "RCC", "10", rate="9000")
+    await _line(client, ctx, small, "Painting", "100", unit="sqm", rate="100")
+    await _line(client, ctx, bare, "Cleaning", "1", unit="nos")
+    sched = await _schedule(client, ctx)
+    assert [_act(sched, a)["work_share"] for a in (big, small, bare)] == [0.9, 0.1, None]
+    _, engineer = await _user(test_engine, ctx["org"], "SITE_ENGINEER")
+    assert all("work_share" not in a for a in (await _schedule(client, ctx, engineer))["activities"])

@@ -461,6 +461,15 @@ export async function createSiteIssueApi(payload: {
   return res.data
 }
 
+/** WEB-98: correct an open issue; only the fields sent change. */
+export async function updateSiteIssueApi(
+  issueId: string,
+  payload: { issue_type?: string; severity?: string; narrative?: string; delay_duration_minutes?: number }
+): Promise<SiteIssueItem> {
+  const res = await api.patch<SiteIssueItem>(`/progress/issues/${issueId}`, payload)
+  return res.data
+}
+
 export async function resolveSiteIssueApi(
   issueId: string,
   resolutionNotes?: string
@@ -1694,6 +1703,8 @@ export interface CorrectActivityPayload {
   contractor?: string | null
   narrative?: string | null
   activity_date?: string | null
+  /** The amount the work was saved with; its unit stays. */
+  quantity?: string
   reason?: string | null
 }
 

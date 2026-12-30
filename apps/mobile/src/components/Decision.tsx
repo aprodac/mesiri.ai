@@ -61,7 +61,7 @@ export function Decision({ choices, stale, back }: { choices: Choice[]; /** The 
           <View style={styles.wrap}>
             {asking.words?.ready.map((w) => <Chip key={w} label={w} selected={words === w} onPress={() => setWords(w)} />)}
           </View>
-          <TextInput accessibilityLabel={asking.words?.ask} value={words} onChangeText={setWords} placeholder={t.orTypeIt} placeholderTextColor={colors.faint} style={styles.input} multiline />
+          <TextInput accessibilityLabel={asking.words?.ask} value={words} onChangeText={setWords} placeholder={asking.words?.ready.length ? t.orTypeIt : undefined} placeholderTextColor={colors.faint} style={styles.input} multiline />
           <View style={styles.wrap}>
             <Button kind="secondary" label={t.back} disabled={busy} onPress={() => setAsking(null)} style={{ flex: 1 }} />
             <Button kind="accent" label={asking.label} busy={decide.isPending} disabled={busy || (asking.words?.need && words.trim().length < 2)} onPress={() => decide.mutate(asking)} style={{ flex: 2 }} />

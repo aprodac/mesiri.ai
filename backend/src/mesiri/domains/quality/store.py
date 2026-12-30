@@ -9,8 +9,10 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-_CHECK = """
-SELECT c.*, p.name AS project_name, s.name AS site_name, NULLIF(concat_ws(' / ', lp.name, ln.name), '') AS place_name,
+from mesiri.application.dpr.project_day import local_date_sql
+
+_CHECK = f"""
+SELECT c.*, {local_date_sql('c.passed_at', 'c.organization_id')} AS passed_day, p.name AS project_name, s.name AS site_name, NULLIF(concat_ws(' / ', lp.name, ln.name), '') AS place_name,
        cu.full_name AS created_by_name, pu.full_name AS passed_by_name,
        (SELECT count(*) FROM tasks t WHERE t.quality_check_id = c.id AND t.status IN ('open', 'doing', 'blocked')) AS snags_open
   FROM quality_checks c

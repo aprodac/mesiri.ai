@@ -14,7 +14,6 @@ import { FilterPill, type FilterOption } from '@/components/requests/parts'
 import { Button } from '@/components/ui/button'
 import { useUrlState } from '@/lib/url-state'
 import { exportCsv } from '@/lib/export'
-import { appNow } from '@/lib/clock'
 import { CostExportButton } from '@/components/cost/export-button'
 import { LineDetailSheet } from '@/components/cost/line-detail'
 import { LabourGroupRow } from '@/components/cost/labour-to-lines'
@@ -27,7 +26,7 @@ import { compact } from '@/lib/expenses'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { usePageTitle } from '@/lib/page-title'
 import { useScope } from '@/lib/ScopeContext'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 import { ProjectPickList } from '@/components/schedule/project-picker'
 
 // CC-04: budget against actual for a project, to date. Per kind (labour, materials, subcontract): the BOQ's budget,
@@ -263,7 +262,7 @@ function BoqLinesTable({ lines, projectId }: { lines: Line[]; projectId: string 
   const bands = !sorter && sections.length > 1
   const exportShown = () =>
     exportCsv(
-      `boq-budget-${appNow().toISOString().slice(0, 10)}.csv`,
+      `boq-budget-${toLocalISODate()}.csv`,
       ['Code', 'Work', 'Section', 'Unit', 'Planned', 'Done', '% done', 'Budget', 'Earned', 'Labour man-days', 'Labour spent', 'Labour vs earned'],
       rows.map((l) => [
         l.boq_code ?? '', l.work, l.section, l.unit, l.planned_quantity, l.done_quantity, l.percent_done ?? '', l.budget_cost ?? '',

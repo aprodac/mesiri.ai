@@ -48,6 +48,8 @@ export interface Activity {
   work_orders: { id: string; ref: string; vendor: string }[]
   lines: ScheduleLine[]
   sort_order: number
+  /** Its share of the priced work, 0 to 1; only for those who plan, null with no price. */
+  work_share?: number | null
 }
 
 export interface ScheduleProject {
@@ -155,7 +157,7 @@ export async function sequenceActivities(
 // -- project start ----------------------------------------------------------------------------------------------
 
 export interface StartStep {
-  key: 'dates' | 'contract' | 'boq' | 'schedule' | 'sites' | 'team' | 'suppliers' | 'work_orders'
+  key: 'dates' | 'contract' | 'documents' | 'boq' | 'schedule' | 'sites' | 'team' | 'suppliers' | 'work_orders'
   title: string
   done: boolean
   detail: string
@@ -224,6 +226,8 @@ export interface BoqImportReport {
   materials_sheet?: string | null
   material_lines_set?: number
   material_lines_kept?: number
+  /** DOC-03: the sheet itself, kept in Documents (null: it could not be kept). */
+  source_document_id?: string | null
   /** `sheet` is set on the rows of the materials sheet (their row numbers are that sheet's). */
   rows: { row: number; result: 'added' | 'kept' | 'section' | 'problem'; what: string; section: string | null; message: string | null; sheet?: string | null }[]
 }
@@ -237,7 +241,7 @@ export async function previewBoqImport(projectId: string, file: File): Promise<B
 }
 
 export async function runBoqImport(projectId: string, file: File): Promise<BoqImportReport> {
-  return (await api.post<BoqImportReport>(`/projects/${projectId}/boq/import`, { file_base64: await fileBase64(file) })).data
+  return (await api.post<BoqImportReport>(`/projects/${projectId}/boq/import`, { file_base64: await fileBase64(file), file_name: file.name })).data
 }
 
 // -- dates --------------------------------------------------------------------------------------------------------
@@ -273,4 +277,32 @@ export function shortDay(iso: string | null | undefined, today?: string): string
 export function plural(n: number, word: string): string {
   if (n === 1) return `${n} ${word}`
   return `${n} ${/[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`}`
+}
+
+const USUAL_DAYS = 7
+
+/** UX-83: Quick plan's first days. Sections that have a length keep it; the rest share the time left to the handover by
+ *  their share of the priced work (one with no price gets a week). No handover, or no time left: a week each on average. */
+export function quickPlanDays(activities: Activity[], start: string, handover: string | null): Record<string, number> {
+  const fixed = (a: Activity) => a.duration ?? (a.milestone ? 0 : a.work_share ? null : USUAL_DAYS)
+  const days: Record<string, number> = {}
+  const open = activities.filter((a) => {
+    const n = fixed(a)
+    if (n !== null) days[a.id] = n
+    return n === null
+  })
+  const taken = activities.filter((a) => !a.start).reduce((n, a) => n + (days[a.id] ?? 0), 0)
+  const left = handover ? daysBetween(start, handover) + 1 - taken : 0
+  const pool = left >= open.length ? left : open.length * USUAL_DAYS
+  const sum = open.reduce((n, a) => n + (a.work_share ?? 0), 0)
+  // Rounded on the running total, so the days add up to the pool exactly and each has at least one.
+  let share = 0
+  let used = 0
+  open.forEach((a, i) => {
+    share += (a.work_share ?? 0) / sum
+    const upTo = Math.min(pool - (open.length - 1 - i), Math.max(used + 1, Math.round(pool * share)))
+    days[a.id] = upTo - used
+    used = upTo
+  })
+  return days
 }

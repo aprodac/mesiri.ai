@@ -114,7 +114,7 @@ def quality_record(project: str, found: dict[str, Any], company: dict[str, Any],
     look._table(doc, ["No.", "Check", "Place", "Result", "Passed by", "On"],
                 [[quality.ref(c["number"]), c["title"], c["place_name"] or c["site_name"] or "",
                   "Passed" if c["passed_at"] else "Not passed yet", c["passed_by_name"] or "",
-                  c["passed_at"].date().isoformat() if c["passed_at"] else ""] for c in found["checks"]],
+                  c["passed_day"].isoformat() if c["passed_day"] else ""] for c in found["checks"]],
                 [14, 56, 40, 26, 26, 18], "No checks recorded.")
     look._heading(doc, "Concrete cube tests", "Average strength of each set in N/mm2, as the lab reported it.")
     look._table(doc, ["Concrete", "Grade", "Cast on", "7 days", "28 days", "Result"],

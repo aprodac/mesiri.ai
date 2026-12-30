@@ -56,7 +56,7 @@ async def add_photos(conn: AsyncConnection, organization_id: uuid.UUID, activity
 
 async def remove_photo(conn: AsyncConnection, organization_id: uuid.UUID, activity_id: uuid.UUID, photo_id: uuid.UUID,
                        user_id: uuid.UUID, reason: str | None = None) -> bool:
-    """WEB-107: take one photo off the work, and so off every page that reads ``progress_attachments``. What it was goes
+    """WEB-108: take one photo off the work, and so off every page that reads ``progress_attachments``. What it was goes
     into the work's change history (``activity_corrections``); the stored file is kept, so a mistake can be put right.
     An approved day's report gets a new version without the photo, still approved and not sent again. False when the
     photo is not on this work."""

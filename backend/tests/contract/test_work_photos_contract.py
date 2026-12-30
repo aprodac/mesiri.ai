@@ -144,7 +144,7 @@ async def test_only_a_photo_and_only_on_work_you_can_reach(client, world, store,
 
 
 async def test_a_wrong_photo_comes_off_the_work_and_its_approved_report(client, world, store, test_engine):
-    """WEB-107: gone from every page, kept in the change history; the approved day stays approved, less that photo."""
+    """WEB-108: gone from every page, kept in the change history; the approved day stays approved, less that photo."""
     import json
 
     from sqlalchemy import text

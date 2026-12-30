@@ -36,7 +36,7 @@ def _row(status: str = "waiting", **extra) -> dict:
             "notes": None, "photo_keys": [], "source": "web", "sent_on": None, "collected_by": None,
             "settled_how": None, "settled_receipt_id": None, "settled_expense_id": None, "settled_expense_number": None,
             "settled_payment_id": None, "settled_note": None, "settled_on": None, "cancel_reason": None,
-            "status_at": now, "status_by_name": "Meera", "created_by_name": "Meera", "created_at": now,
+            "status_at": now, "status_day": now.date(), "status_by_name": "Meera", "created_by_name": "Meera", "created_at": now,
             "lines": [line, unpriced], **extra}
 
 

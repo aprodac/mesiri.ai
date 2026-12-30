@@ -36,6 +36,8 @@ export interface OutboxItem {
   attempts: number
   nextAt: number
   error?: string
+  /** Refused with a question the person can answer yes to (asked already, more than ordered): the field that says so. */
+  confirm?: string
   fileUri?: string
   contentType?: string
   text?: string
@@ -45,6 +47,8 @@ export interface OutboxItem {
   removeId?: string | null
   photoField?: string
   photoTo?: string
+  /** Goes only after an earlier one for the same path (MOB-36: a point answered twice keeps its last answer). */
+  inOrder?: boolean
   answer?: AssistantResponse
 }
 
@@ -62,6 +66,13 @@ function later(e: unknown): boolean {
   if (e.status === 409) return /being (saved|worked on|processed)/i.test(e.message)
   return e.status === 0 || e.status >= 500 || e.status === 401 || e.status === 429 || e.status === 408
 }
+
+/** MOB-44: the server's questions, and the field that answers each with yes. */
+const CONFIRM: Record<string, string> = { possible_duplicate: 'confirm_duplicate', more_than_ordered: 'confirm_extra' }
+
+/** An earlier one for the same path is still on its way. */
+const behind = (items: OutboxItem[], x: OutboxItem) =>
+  !!x.inOrder && items.slice(0, items.findIndex((y) => y.id === x.id)).some((y) => y.path === x.path && y.userId === x.userId && (y.status === 'waiting' || y.status === 'sending'))
 
 /** No connection: try again soon (the next chance is usually the signal coming back). */
 const NO_SIGNAL_RETRY_MS = 15_000
@@ -94,7 +105,7 @@ interface Outbox {
   sendVoice: (uri: string, contentType: string, seconds: number, place: string) => Promise<Sent>
   sendPhoto: (uri: string, caption: string, place: string) => Promise<Sent>
   sendText: (text: string, place: string) => Promise<Sent>
-  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null; /** Its name in the body when not `photo`. */ photoField?: string; /** Sent after the record instead, to this path ({id}: the record's). */ photoTo?: string }) => Promise<Sent>
+  saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null; /** Its name in the body when not `photo`. */ photoField?: string; /** Sent after the record instead, to this path ({id}: the record's). */ photoTo?: string; inOrder?: boolean }) => Promise<Sent>
   retry: (id: string) => void
   dismiss: (id: string) => void
   take: (id: string) => OutboxItem | undefined
@@ -147,9 +158,11 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
     void client.invalidateQueries({ queryKey: ['schedule'] })
     void client.invalidateQueries({ queryKey: ['issues'] })
     void client.invalidateQueries({ queryKey: ['orders'] })
+    void client.invalidateQueries({ queryKey: ['tasks'] })
     void client.invalidateQueries({ queryKey: ['machines'] })
     void client.invalidateQueries({ queryKey: ['stock-count'] })
     void client.invalidateQueries({ queryKey: ['expenses'] })
+    void client.invalidateQueries({ queryKey: ['quality'] })
   }, [client])
 
   /** One try at one item. Answered and saved records leave the list; a later answer stays for Today. */
@@ -195,7 +208,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
           await dropFile(item.fileUri)
           update(item.id, null)
         } else {
-          update(item.id, { status: 'failed', error: e instanceof Error ? e.message : String(e) })
+          update(item.id, { status: 'failed', error: e instanceof Error ? e.message : String(e), confirm: (e instanceof ApiError && e.code && CONFIRM[e.code]) || undefined })
         }
         throw e
       }
@@ -211,7 +224,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
     busy.current = true
     try {
       for (;;) {
-        const next = itemsRef.current.find((x) => x.userId === userId && x.status === 'waiting' && x.nextAt <= Date.now())
+        const next = itemsRef.current.find((x) => x.userId === userId && x.status === 'waiting' && x.nextAt <= Date.now() && !behind(itemsRef.current, x))
         if (!next) break
         const sent = await attempt(next, false).catch(() => ({ status: 'failed' as const }))
         if (sent.status === 'queued') break // still no way through: wait for the next chance
@@ -249,16 +262,17 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
   const submit = React.useCallback(
     async (item: OutboxItem): Promise<Sent> => {
       commit([...itemsRef.current, item])
-      const sent = await (connected.current ? attempt(item, true) : Promise.resolve({ status: 'queued' } as const)).catch((e: unknown) => {
+      const sent = await (connected.current && !behind(itemsRef.current, item) ? attempt(item, true) : Promise.resolve({ status: 'queued' } as const)).catch((e: unknown) => {
         buzz('wrong')
         throw e
       })
       if (item.kind === 'record') buzz('saved')
+      if (item.inOrder && sent.status !== 'queued') void flush() // one that waited behind it
       // MOB-26: on duty, from where it was sent; nothing is read or kept while the mode is off.
       if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'voice' ? 'Voice note' : item.kind === 'photo' ? 'Photo' : 'Message')
       return sent
     },
-    [attempt, commit],
+    [attempt, commit, flush],
   )
 
   const base = React.useCallback(
@@ -292,10 +306,12 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       sendText: (text, place) => submit({ ...base('text', place, text), text }),
       saveRecord: async (r) => {
         const fileUri = r.photoUri ? await keepFile(r.photoUri, r.key, 'jpg') : undefined
-        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, photoField: r.photoField, photoTo: r.photoTo, fileUri })
+        return submit({ ...base('record', r.place, r.title, r.key), method: r.method, path: r.path, body: r.body, removeId: r.removeId, photoField: r.photoField, photoTo: r.photoTo, inOrder: r.inOrder, fileUri })
       },
       retry: (id) => {
-        update(id, { status: 'waiting', nextAt: 0, error: undefined })
+        const item = itemsRef.current.find((x) => x.id === id)
+        // Asked a question: sending it again is the yes.
+        update(id, { status: 'waiting', nextAt: 0, error: undefined, confirm: undefined, ...(item?.confirm ? { body: { ...item.body, [item.confirm]: true } } : {}) })
         void flush()
       },
       dismiss: (id) => {

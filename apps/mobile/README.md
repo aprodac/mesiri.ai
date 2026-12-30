@@ -97,6 +97,29 @@ uses a newer React, and a mismatch renders nothing.
 
 `app/(app)/index.tsx` shows `SiteToday` to a site role and `OfficeToday` to an owner, admin, project manager or accounts. Its figures (`src/lib/office.ts`) are the reads of the dashboard's `role-home.tsx`; keep the two in step.
 
+## The rest of Approvals, and Money (MOB-29, MOB-30)
+
+A client bill and a week's labour on the BOQ are decided on the phone too. Labour is saved group by group exactly as the
+page shows it (`placeOf` in `src/lib/approvals.ts`); a trade with no matching work is left for the dashboard.
+
+`app/money.tsx` (More, for owner, admin and accounts) lists what clients owe and what suppliers are owed.
+`app/receipt.tsx` records a client's money on one bill, live and never queued. A second try sends the same
+`Idempotency-Key`, so a lost answer never records it twice. A supplier in the list opens the same page to record what was paid (MOB-31).
+
+`app/give-task.tsx` (MOB-32: a task or a snag, with a photo) and `app/move.tsx` (MOB-33: material to another site) go through the
+outbox like the other site forms.
+
+`app/problem/[id].tsx` also corrects an open problem's words, kind or how bad it is (WEB-98).
+
+`app/quality/` (MOB-36) is quality checks and cube tests. An answer goes through the outbox with `inOrder`, so a point
+answered twice with no signal keeps its last answer; starting and passing a check are live.
+
+`app/entry/[id].tsx` (MOB-35) opens one thing told today: work is corrected (what, how much, note) or taken back; a delivery
+or a use is taken back and told again, by the office once it is in the books. Live, never queued.
+
+`app/place-order.tsx` (MOB-34) makes a purchase order from a site's request, live. If something is already ordered or asked
+for, the server says so and the person decides.
+
 ## Looks (MOB-22)
 
 Normal, Sunlight and Dark are three sets of the same colours in `src/theme.ts`. Use `solid`, `hero` or `alarm` for a fill under white words and `onBrand` for words on yellow; `ink` and `blueprint` are for words and lines and turn light in Dark.

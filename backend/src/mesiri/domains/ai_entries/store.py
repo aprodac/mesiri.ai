@@ -12,11 +12,14 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
+
 #: Everything but the photo's bytes.
-_SELECT = """
+_SELECT = f"""
     SELECT e.id, e.organization_id, e.user_id, e.app_name, e.tool, e.title, e.method, e.path, e.params, e.body,
            e.project_id, e.site_id, e.review_group, e.mode, e.status, e.lines, e.said, e.flags, e.amount, e.record_id,
            e.error, e.photo IS NOT NULL AS has_photo, e.decided_by, e.decided_at, e.reason, e.seen_at, e.created_at,
+           {local_date_sql('e.created_at', 'e.organization_id')} AS created_day,
            u.full_name AS person, u.role::text AS person_role, d.full_name AS decided_by_name,
            p.name AS project_name, s.name AS site_name
       FROM ai_app_entries e

@@ -1,13 +1,14 @@
 import * as React from 'react'
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ExternalLink } from 'lucide-react-native'
+import { ExternalLink, Plus } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { ApiError } from '../src/lib/api'
-import { documentLink, documentsQuery } from '../src/lib/site-ops'
+import { documentLink, documentsQuery, type ProjectDocument } from '../src/lib/site-ops'
 import { useSite } from '../src/lib/session'
 import { Input } from '../src/components/FormBits'
-import { BackHeader, Card, Chip, Loading, Notice, Screen } from '../src/components/ui'
+import { BackHeader, Button, Card, Chip, Loading, Notice, Screen } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
 
 // MOB-21: the project's current drawings and papers. A tap opens the file in the phone's own viewer; the server
@@ -16,6 +17,7 @@ import { colors, font, space } from '../src/theme'
 export default function Drawings() {
   const { t } = useWords()
   const d = t.drawings
+  const router = useRouter()
   const { current } = useSite()
   const list = useQuery({ ...documentsQuery(current?.project.id ?? ''), enabled: !!current })
   const [q, setQ] = React.useState('')
@@ -30,16 +32,20 @@ export default function Drawings() {
   const docs = list.data?.documents ?? []
   const folders = [...new Set(docs.map((x) => x.folder))]
   const find = q.trim().toLowerCase()
-  const shown = docs.filter((x) => (!folder || x.folder === folder) && (!find || `${x.title} ${x.number ?? ''}`.toLowerCase().includes(find)))
+  const words = (x: ProjectDocument) => [x.title, x.number, ...(x.sheets ?? []).flatMap((s) => [s.number, s.title])].join(' ').toLowerCase()
+  // The sheets of a set that fit the search, so A-301 says which page to turn to.
+  const hits = (x: ProjectDocument) => (find ? (x.sheets ?? []).filter((s) => `${s.number} ${s.title}`.toLowerCase().includes(find)).slice(0, 3) : [])
+  const shown = docs.filter((x) => (!folder || x.folder === folder) && (!find || words(x).includes(find)))
 
   return (
     <Screen>
       <BackHeader title={d.title} subtitle={current?.project.name} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}>
+        <Button small kind="secondary" label={d.add} icon={<Plus size={18} color={colors.ink} strokeWidth={2.4} />} onPress={() => router.push('/paper-new')} style={{ alignSelf: 'flex-start' }} />
         {list.isLoading ? <Loading label={t.loading} /> : null}
         {list.isError ? <Notice text={list.error instanceof ApiError ? list.error.message : t.couldNotLoad} /> : null}
         {list.isSuccess && !docs.length ? <Notice tone="info" text={d.none} /> : null}
-        {docs.length > 5 ? <Input accessibilityLabel={d.search} placeholder={d.search} value={q} onChangeText={setQ} /> : null}
+        {docs.length > 5 || docs.some((x) => x.sheets?.length) ? <Input accessibilityLabel={d.search} placeholder={d.search} value={q} onChangeText={setQ} /> : null}
         {folders.length > 1 ? (
           <View style={styles.wrap}>
             {folders.map((f) => (
@@ -57,6 +63,11 @@ export default function Drawings() {
                     {x.title}
                   </Text>
                   <Text style={font.tiny}>{[x.number, x.revision ? `Rev ${x.revision}` : null, d.folders[x.folder] ?? x.folder].filter(Boolean).join(' · ')}</Text>
+                  {hits(x).map((s) => (
+                    <Text key={s.page} style={font.small}>
+                      {s.number} {s.title} · {d.page(s.page)}
+                    </Text>
+                  ))}
                 </View>
                 {open.isPending && open.variables === x.id ? <Text style={font.tiny}>{t.loading}</Text> : <ExternalLink size={18} color={colors.muted} />}
               </Pressable>

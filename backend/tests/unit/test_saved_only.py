@@ -96,6 +96,14 @@ def test_the_report_is_saved_entries_while_the_review_list_still_shows_drafts():
     assert {str(A_DRAFT), str(L_DRAFT), str(I_DRAFT)} <= drafts
 
 
+def test_a_transfer_is_not_said_as_used_or_received():
+    """MOB-35: 2 cum sent to another site read "2 cum used" on the day's list."""
+    from mesiri.application.dpr.assembly import _said
+
+    assert _said(True, "TRANSFER_OUT") == "sent to another site" and _said(False, "TRANSFER_IN") == "came from another site"
+    assert (_said(True, "CONSUMED"), _said(False, "RECEIVED"), _said(True, None)) == ("used", "received", "used")
+
+
 def test_counted_sql_takes_known_fact_types_only():
     sql = fact_review.counted_sql(fact_review.MATERIAL_USAGE, "mu.id")
     assert "fr_c.fact_type = 'material_usage'" in sql and "fr_c.fact_id = mu.id" in sql

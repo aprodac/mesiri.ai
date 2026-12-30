@@ -64,6 +64,11 @@ def _continued_activity_row(row: Any) -> dict[str, Any]:
     }
 
 
+#: BE-43: how the stored PDF of a version ends when it was made while the report was a draft. Once the report is
+#: confirmed it is made again (with its AI summary); until then the draft's PDF still answers.
+DRAFT_PDF_SUFFIX = "-draft.pdf"
+
+
 class PostgresDprRepository:
     def __init__(self, conn: AsyncConnection) -> None:
         self._conn = conn
@@ -2037,7 +2042,8 @@ class PostgresDprRepository:
         )
 
     async def list_unrendered_versions(self, *, limit: int = 20) -> list[dict[str, Any]]:
-        """Versions with a payload but no PDF yet -- what the assistant-side
+        """Versions with a payload but no PDF yet, and confirmed ones whose PDF is
+        still the draft's (BE-43) -- what the assistant-side
         render script (runtime/render_pending_dpr_pdfs.py) drains. Crosses
         the same backend/assistant boundary #9 Notifications' queue does:
         this repository (backend) only ever writes rows and the object key
@@ -2056,11 +2062,14 @@ class PostgresDprRepository:
                     FROM daily_report_versions v
                     JOIN daily_reports dr ON dr.id = v.daily_report_id
                     WHERE v.rendered_object_key IS NULL
+                       OR (v.rendered_object_key LIKE :draft
+                           AND dr.status::text IN ('APPROVED', 'PUBLISHED')
+                           AND v.id = dr.current_version_id)
                     ORDER BY v.created_at
                     LIMIT :limit
                     """
                 ),
-                {"limit": limit},
+                {"limit": limit, "draft": f"%{DRAFT_PDF_SUFFIX}"},
             )
         ).mappings().all()
         return [dict(r) for r in rows]

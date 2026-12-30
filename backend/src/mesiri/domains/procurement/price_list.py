@@ -16,6 +16,7 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
 from mesiri.domains.procurement import gst
 from mesiri.domains.procurement import rates as rate_store
 from mesiri.domains.procurement.orders import ref as order_ref
@@ -24,11 +25,11 @@ from mesiri.domains.procurement.rfqs import ref as rfq_ref
 #: A quote without a "valid until" is taken as live this many days after it was recorded.
 UNDATED_DAYS = 30
 
-_QUOTES = """
+_QUOTES = f"""
     SELECT DISTINCT ON (l.material_id)
            l.material_id, m.name AS material_name, un.code AS unit, ql.id AS quote_line_id,
            ql.rate, ql.gst_percent, ql.rate_includes_gst, ql.brand, v.gstin AS vendor_gstin,
-           rv.valid_until, rv.quoted_at, q.id AS rfq_id, q.number AS rfq_number, q.project_id, q.site_id
+           rv.valid_until, {local_date_sql('rv.quoted_at', ':org')} AS quoted_day, q.id AS rfq_id, q.number AS rfq_number, q.project_id, q.site_id
       FROM rfq_quote_lines ql
       JOIN rfq_vendors rv ON rv.id = ql.rfq_vendor_id
       JOIN rfq_lines l ON l.id = ql.rfq_line_id
@@ -50,8 +51,8 @@ async def fetch_quotes(conn: AsyncConnection, org: uuid.UUID, vendor_id: uuid.UU
 def is_live(quote: dict, today: datetime.date) -> bool:
     if quote["valid_until"] is not None:
         return quote["valid_until"] >= today
-    quoted = quote["quoted_at"]
-    return quoted is not None and (today - quoted.date()).days <= UNDATED_DAYS
+    quoted = quote["quoted_day"]
+    return quoted is not None and (today - quoted).days <= UNDATED_DAYS
 
 
 def quote_out(quote: dict, today: datetime.date) -> dict:
@@ -61,7 +62,7 @@ def quote_out(quote: dict, today: datetime.date) -> dict:
         "rate": gst.money(g.cost), **gst.out(g),
         "brand": quote["brand"],
         "valid_until": valid.isoformat() if valid else None,
-        "quoted_on": quote["quoted_at"].date().isoformat() if quote["quoted_at"] else None,
+        "quoted_on": quote["quoted_day"].isoformat() if quote["quoted_day"] else None,
         "live": is_live(quote, today),
         "rfq_id": str(quote["rfq_id"]), "rfq_ref": rfq_ref(quote["rfq_number"]),
         "quote_line_id": str(quote["quote_line_id"]),

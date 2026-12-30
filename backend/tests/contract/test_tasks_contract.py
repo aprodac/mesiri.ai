@@ -393,3 +393,27 @@ async def test_a_boq_line_under_a_task_can_still_be_deleted(client, co):
     assert gone.status_code in (200, 204), gone.text
     after = (await client.get(f"/tasks/{task['id']}", headers=co["pm"])).json()
     assert after["line"] is None and after["progress"] is None and after["status"] == "open"
+
+
+async def test_an_answer_sent_twice_from_the_phone_is_kept_once(client, co):
+    """MOB-37: the phone sends again when the reply never arrived."""
+    tid = (await _give(client, co, assignee="arun")).json()["id"]
+    twice = {**co["arun"], "Idempotency-Key": uuid.uuid4().hex}
+    codes = [(await client.post(f"/tasks/{tid}/comments", json={"text": "Tiles are short"}, headers=twice)).status_code
+             for _ in range(2)]
+    history = (await client.get(f"/tasks/{tid}", headers=co["arun"])).json()["history"]
+    assert codes == [201, 200] and [e["text"] for e in history].count("Tiles are short") == 1
+
+
+async def test_the_tasks_i_gave_to_others(client, co):
+    """MOB-38: what I gave and is still open; not my own, not what others gave, not what is done."""
+    async def given(who):
+        return {t["id"] for t in (await client.get("/tasks?given_by=me", headers=co[who])).json()["items"]}
+
+    to_arun = (await _give(client, co, assignee="arun")).json()["id"]
+    own = (await _give(client, co, assignee="pm")).json()["id"]
+    done = (await _give(client, co, assignee="arun")).json()["id"]
+    assert (await client.post(f"/tasks/{done}/status", json={"status": "done"}, headers=co["arun"])).status_code == 200
+    mine = await given("pm")
+    assert to_arun in mine and own not in mine and done not in mine
+    assert to_arun not in await given("arun")

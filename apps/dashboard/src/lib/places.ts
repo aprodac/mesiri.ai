@@ -47,7 +47,7 @@ export interface PlaceWork {
   place: string
   reported_by: string | null
   photos: string[]
-  /** The photos' ids, one for one with `photos` (WEB-107). */
+  /** The photos' ids, one for one with `photos` (WEB-108). */
   photo_ids: string[]
 }
 

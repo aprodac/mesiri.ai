@@ -492,7 +492,7 @@ ALLOWED: tuple[Allowed, ...] = (
     Allowed("find_documents", "GET", "/projects/{project_id}/documents/find",
             "Find a project document by what they call it (q: their words, e.g. 'S-101', 'column drawing', 'building "
             "permit'): current revisions only, best first, each with id, number, title, revision, folder, "
-            "valid_until. Empty documents: nothing fits (folders says what the project has)."),
+            "valid_until; sheet (number, title, page) when it is one sheet of a set: say the page. Empty documents: nothing fits (folders says what the project has)."),
     Allowed("drawing_facts", "GET", "/projects/{project_id}/drawing-facts",
             "What the project's current drawings say (q narrows: 'slab', 'first floor', 'kitchen'): levels (text as "
             "written on the drawing; value in the drawing's own units; sheet), rooms (label, size_text, area as "

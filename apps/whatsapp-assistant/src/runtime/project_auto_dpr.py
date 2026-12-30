@@ -317,7 +317,7 @@ async def send_due_project_dprs(
         finalize_project_dpr,
         mark_project_dpr_sent,
     )
-    from mesiri.infrastructure.postgres.repositories.dpr import PostgresDprRepository
+    from mesiri.infrastructure.postgres.repositories.dpr import DRAFT_PDF_SUFFIX, PostgresDprRepository
     from mesiri.infrastructure.postgres.repositories.notifications import (
         PostgresNotificationRepository,
     )
@@ -373,7 +373,10 @@ async def send_due_project_dprs(
                     # gets carries the summary (stored, so never again).
                     object_key = report["rendered_object_key"]
                     summary = report.get("narrative_summary")
-                    if report.get("workflow_status") in ("APPROVED", "PUBLISHED") and not summary:
+                    frozen = report.get("workflow_status") in ("APPROVED", "PUBLISHED")
+                    if frozen and (object_key or "").endswith(DRAFT_PDF_SUFFIX):
+                        object_key = None  # BE-43: made before it was confirmed
+                    if frozen and not summary:
                         summary = await ensure_summary(
                             summary_writer,
                             repo.set_narrative_summary,
@@ -396,6 +399,7 @@ async def send_due_project_dprs(
                                 conn, object_storage, target["daily_report_id"]
                             ),
                             summary=summary,
+                            draft=not frozen,
                         )
                         await repo.set_rendered_object_key(
                             version_id=report["version_id"], object_key=object_key

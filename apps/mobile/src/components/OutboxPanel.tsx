@@ -64,7 +64,7 @@ export function OutboxPanel() {
             <Text style={[font.tiny, { color: colors.warn }]}>{x.error}</Text>
             <View style={{ flexDirection: 'row', gap: space.lg, marginTop: 4 }}>
               <Pressable accessibilityRole="button" onPress={() => retry(x.id)} style={styles.textButton}>
-                <Text style={styles.link}>{t.sendAgain}</Text>
+                <Text style={styles.link}>{x.confirm ? t.sendAnyway : t.sendAgain}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => dismiss(x.id)} style={styles.textButton}>
                 <Text style={[styles.link, { color: colors.muted }]}>{t.discard}</Text>

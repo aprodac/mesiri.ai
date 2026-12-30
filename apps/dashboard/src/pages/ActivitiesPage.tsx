@@ -138,7 +138,7 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
   const [correctionsLoading, setCorrectionsLoading] = React.useState<boolean>(false)
   const [editOpen, setEditOpen] = React.useState<boolean>(false)
   const [editForm, setEditForm] = React.useState({
-    work_type: '', contractor: '', narrative: '', activity_date: '', reason: '',
+    work_type: '', contractor: '', narrative: '', activity_date: '', quantity: '', reason: '',
   })
   const [editSaving, setEditSaving] = React.useState<boolean>(false)
   const [editError, setEditError] = React.useState<string | null>(null)
@@ -172,6 +172,9 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
     }
   }, [])
 
+  // MOB-35: the amount the work was saved with, when it has just one (several are told apart on its updates).
+  const ownAmount = detailData?.quantities?.length === 1 ? detailData.quantities[0] : null
+
   const openEdit = () => {
     if (!detailData) return
     setEditForm({
@@ -179,6 +182,7 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
       contractor: detailData.contractor || '',
       narrative: detailData.narrative || '',
       activity_date: detailData.activity_date || '',
+      quantity: ownAmount ? String(Number(ownAmount.quantity)) : '',
       reason: '',
     })
     setEditError(null)
@@ -195,6 +199,7 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
         contractor: editForm.contractor || null,
         narrative: editForm.narrative || null,
         activity_date: editForm.activity_date || null,
+        ...(ownAmount && Number(editForm.quantity) > 0 && Number(editForm.quantity) !== Number(ownAmount.quantity) ? { quantity: editForm.quantity } : {}),
         reason: editForm.reason || null,
       })
       await refreshDetail(selectedActivityId)
@@ -857,6 +862,12 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
                 className="h-8 text-xs"
               />
             </div>
+            {ownAmount && (
+              <div className="space-y-1">
+                <Label className="text-xs" htmlFor="edit-amount">Quantity{ownAmount.unit ? ` (${ownAmount.unit})` : ''}</Label>
+                <Input id="edit-amount" inputMode="decimal" value={editForm.quantity} onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value.replace(/[^0-9.]/g, '') }))} className="h-8 text-xs" />
+              </div>
+            )}
             <div className="space-y-1">
               <Label className="text-xs">Contractor</Label>
               <Input

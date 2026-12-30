@@ -41,7 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from mesiri.authorization.context import AuthorizationContext
 from mesiri.authorization.roles import may_view_expenses
-from mesiri.domains.documents import live, naming, store
+from mesiri.domains.documents import live, naming, revisions, store
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.media import signed_media_url
 from mesiri.domains.shared.modules import require_module
@@ -103,6 +103,7 @@ def _out(value: Any) -> Any:
 
 def _row(doc: dict[str, Any]) -> dict[str, Any]:
     out = _out({k: v for k, v in doc.items() if k != "object_key"})
+    out["sheets"] = naming.sheet_list(doc.get("sheets"))
     out["restricted_by_folder"] = doc.get("folder") in naming.RESTRICTED_FOLDERS
     return out
 
@@ -181,7 +182,7 @@ async def _save_file(object_storage: ObjectStoragePort, org: uuid.UUID, project_
 async def list_documents(project_id: uuid.UUID, folder: str | None = None,
                          status: str = Query(default="current", pattern="^(current|superseded|archived|all)$"),
                          q: str | None = Query(default=None, max_length=120),
-                         work_package_id: uuid.UUID | None = None,
+                         work_package_id: uuid.UUID | None = None, work_order_id: uuid.UUID | None = None,
                          auth: AuthorizationContext = Depends(get_auth_context),
                          conn: AsyncConnection = Depends(get_db_conn)):
     name = await _project(conn, auth, project_id)
@@ -189,7 +190,7 @@ async def list_documents(project_id: uuid.UUID, folder: str | None = None,
     if folder and folder not in naming.FOLDERS:
         raise HTTPException(status_code=422, detail=f"folder is one of {', '.join(naming.FOLDERS)}")
     rows = await store.listing(conn, auth.organization_id, project_id, see_restricted=see, folder=folder,
-                               status=status, q=q, work_package_id=work_package_id)
+                               status=status, q=q, work_package_id=work_package_id, work_order_id=work_order_id)
     return {"project": {"id": str(project_id), "name": name}, "documents": [_row(r) for r in rows],
             "counts": await store.counts(conn, auth.organization_id, project_id, see_restricted=see),
             "expiring": _out(await store.expiring(conn, auth.organization_id, project_id, see_restricted=see)),
@@ -202,6 +203,7 @@ async def upload_document(project_id: uuid.UUID, file: UploadFile = File(...),
                           title: str | None = Form(default=None), revision: str | None = Form(default=None),
                           discipline: str | None = Form(default=None), valid_until: str | None = Form(default=None),
                           restricted: bool = Form(default=False), work_package_id: uuid.UUID | None = Form(default=None),
+                          work_order_id: uuid.UUID | None = Form(default=None),
                           auth: AuthorizationContext = Depends(get_auth_context),
                           conn: AsyncConnection = Depends(get_db_conn),
                           object_storage: ObjectStoragePort = Depends(get_object_storage)):
@@ -211,7 +213,41 @@ async def upload_document(project_id: uuid.UUID, file: UploadFile = File(...),
     await _project(conn, auth, project_id)
     return await _keep(conn, auth, object_storage, project_id, file, supersede=None, given={
         "folder": folder, "number": number, "title": title, "revision": revision, "discipline": discipline,
-        "valid_until": valid_until, "restricted": restricted, "work_package_id": work_package_id})
+        "valid_until": valid_until, "restricted": restricted, "work_package_id": work_package_id,
+        "work_order_id": work_order_id})
+
+
+async def _check_links(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, values: dict[str, Any]) -> None:
+    """DOC-03: a paper is only put on this project's own activity or work order."""
+    for key, table, what in (("work_package_id", "work_packages", "activity"), ("work_order_id", "work_orders", "work order")):
+        if values.get(key) and not await store.linked_here(conn, org, project_id, table, values[key]):
+            raise HTTPException(status_code=422, detail=f"That {what} is not in this project")
+
+
+async def keep_source(conn: AsyncConnection, auth: AuthorizationContext, object_storage: ObjectStoragePort,
+                      project_id: uuid.UUID, data: bytes, file_name: str | None, folder: str) -> uuid.UUID | None:
+    """DOC-03: the file something was imported from (the estimate behind the BOQ), kept once. Returns its id, or None
+    when it could not be kept: the import itself never fails for this."""
+    name = (file_name or "").replace("\\", "/").rsplit("/", 1)[-1].strip() or "Estimate.xlsx"
+    kind = naming.content_type(name)
+    if kind is None:
+        return None
+    sha = hashlib.sha256(data).hexdigest()
+    try:
+        async with conn.begin_nested():
+            dup = await store.same_file(conn, auth.organization_id, project_id, sha)
+            if dup is not None:
+                return dup["id"]
+            doc_id = uuid.uuid4()
+            key = await asyncio.wait_for(
+                _save_file(object_storage, auth.organization_id, project_id, doc_id, name, data, kind), 20)
+            return await store.insert(conn, auth.organization_id, project_id, {
+                "id": doc_id, "folder": folder, "title": name.rsplit(".", 1)[0][:200] or name[:200], "status": "current",
+                "restricted": False, "object_key": key, "file_name": name, "content_type": kind,
+                "size_bytes": len(data), "sha256": sha, "source": "web", "uploaded_by": auth.user_id})
+    except Exception:  # noqa: BLE001 -- the import went in; the copy of its file is a courtesy
+        _log.warning("documents.source_not_kept", exc_info=True)
+        return None
 
 
 async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storage: ObjectStoragePort,
@@ -220,6 +256,7 @@ async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storag
     """``guess`` False (PRC-52 delivery certificates): what is not given stays empty -- nothing read from the file or
     its name, so a certificate never takes another document's number and becomes its revision."""
     org = auth.organization_id
+    await _check_links(conn, org, project_id, given)
     data, name, kind = await _read(file)
     sha = hashlib.sha256(data).hexdigest()
     dup = await store.same_file(conn, org, project_id, sha)
@@ -229,7 +266,8 @@ async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storag
                                                      "document_id": str(dup["id"])})
     read = await _read_drawing(data) if kind == "application/pdf" and guess else None
     first = next((s for s in (read or {}).get("sheets") or [] if s.get("has_text")), None)
-    hints = naming.guess(name, first) if guess else {}
+    sheets = (read or {}).get("sheets") or []
+    hints = naming.guess(name, first, sheets) if guess else {}
     values: dict[str, Any] = {}
     guessed: list[str] = []
     for key in ("folder", "number", "title", "revision", "discipline"):
@@ -254,6 +292,11 @@ async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storag
                                                     "document")
 
     old = supersede or await store.current_by_number(conn, org, project_id, values["number"])
+    in_set = naming.sheet_list(sheets) if "number" in guessed else []
+    if old is None and in_set and values["folder"] == "drawing":
+        # UX-82: a set kept before under its first sheet's number is the same set.
+        kept = await store.current_by_number(conn, org, project_id, in_set[0]["number"])
+        old = kept if kept and (kept["pages"] or 0) > 1 else None
     if old is not None:
         if not may_manage(auth.role):
             raise HTTPException(status_code=403, detail=f"{values['number']} rev {old['revision'] or '-'} is current; "
@@ -288,12 +331,15 @@ async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storag
         "valid_until": _date(given.get("valid_until"), "valid_until"), "restricted": restricted,
         "object_key": key, "file_name": name, "content_type": kind, "size_bytes": len(data), "sha256": sha,
         "pages": (read or {}).get("pages"), "facts": facts, "source": "web",
-        "work_package_id": given.get("work_package_id"), "uploaded_by": auth.user_id,
+        # DOC-03: a new revision stays on the activity and work order the old one was on.
+        **{k: given.get(k) or (old or {}).get(k) for k in ("work_package_id", "work_order_id")}, "uploaded_by": auth.user_id,
         # PRC-52: a delivery certificate's supplier and GRN.
         "vendor_id": given.get("vendor_id"), "goods_receipt_id": given.get("goods_receipt_id"),
         "notes": _clean(given.get("notes")),
     })
     doc = await store.one(conn, org, doc_id)
+    if doc and old:
+        await revisions.tell_the_site(conn, org, doc, old, by=auth.user_id, today=store.today())
     out = _row(doc or {})
     out["guessed"] = guessed
     out["superseded"] = {"id": str(old["id"]), "revision": old.get("revision")} if old else None
@@ -313,8 +359,10 @@ async def find_documents(project_id: uuid.UUID, q: str = Query(min_length=1, max
     rows = await store.listing(conn, auth.organization_id, project_id, see_restricted=see, folder=folder)
     scored = sorted(((naming.find_score(q, r), r) for r in rows), key=lambda x: -x[0])
     best = [r for s, r in scored if s > 0][:5]
-    return {"documents": [{k: _row(r)[k] for k in ("id", "folder", "discipline", "number", "title", "revision",
-                                                   "file_name", "created_at", "valid_until")} for r in best],
+    return {"documents": [{**{k: _row(r)[k] for k in ("id", "folder", "discipline", "number", "title", "revision",
+                                                      "file_name", "created_at", "valid_until")},
+                           # UX-82: a set found by one of its sheets says which, and on what page.
+                           **({"sheet": hit} if (hit := naming.sheet_asked(q, r)) else {})} for r in best],
             "folders": await store.counts(conn, auth.organization_id, project_id, see_restricted=see)}
 
 
@@ -456,6 +504,7 @@ class DocumentChange(BaseModel):
     valid_until: datetime.date | None = None
     restricted: bool | None = None
     work_package_id: uuid.UUID | None = None
+    work_order_id: uuid.UUID | None = None
     notes: str | None = Field(default=None, max_length=1000)
 
     _c = field_validator("number", "title", "revision", "notes")(_clean)
@@ -483,6 +532,7 @@ async def change_document(doc_id: uuid.UUID, body: DocumentChange,
             raise HTTPException(status_code=409, detail=f"{values['number']} is already another current document")
     if "title" in values and not values["title"]:
         raise HTTPException(status_code=422, detail="A document needs a title")
+    await _check_links(conn, auth.organization_id, doc["project_id"], values)
     await store.update(conn, auth.organization_id, doc_id, values)
     return _row(await store.one(conn, auth.organization_id, doc_id) or {})
 
@@ -513,6 +563,7 @@ async def archive_document(doc_id: uuid.UUID, auth: AuthorizationContext = Depen
         raise HTTPException(status_code=403, detail="Only the owner, an admin or a project manager can archive a "
                                                     "document")
     await store.archive(conn, auth.organization_id, doc_id)
+    await revisions.drop_waiting(conn, auth.organization_id, doc_id)
     return {"id": str(doc_id), "status": "archived"}
 
 
