@@ -1,4 +1,4 @@
-import { get, post } from './api'
+import { fileBody, get, isWeb, post, request } from './api'
 import { kept } from './kept'
 
 // The site's day-to-day beyond the report, from the dashboard's own routes: orders to come (MOB-20), the stock count
@@ -143,7 +143,17 @@ export interface ProjectDocument {
 /** MOB-21: the project's papers, the current revision of each. */
 export const documentsQuery = (projectId: string) => ({
   queryKey: ['documents', projectId],
-  queryFn: kept(`documents:${projectId}`, () => get<{ documents: ProjectDocument[] }>(`/projects/${projectId}/documents`, { status: 'current' })),
+  queryFn: kept(`documents:${projectId}`, () => get<{ documents: ProjectDocument[]; sees_restricted?: boolean }>(`/projects/${projectId}/documents`, { status: 'current' })),
 })
+/** MOB-45: a file or a photo of a paper, kept with the project. Live: a file can be 25 MB, too big to keep waiting.
+ *  Sent twice, the server says it is kept already. What is left out (folder, number) it reads from the file. */
+export async function addDocument(projectId: string, f: { uri: string; name: string; type: string }, title: string, folder: string | null) {
+  const form = new FormData()
+  if (isWeb) form.append('file', await fileBody(f.uri), f.name)
+  else form.append('file', { uri: f.uri, name: f.name, type: f.type } as unknown as Blob)
+  if (title.trim()) form.append('title', title.trim())
+  if (folder) form.append('folder', folder)
+  return request<ProjectDocument>('POST', `/projects/${projectId}/documents`, { body: form as unknown as BodyInit, timeoutMs: 180_000 })
+}
 /** A short-lived link to the file itself. */
 export const documentLink = async (id: string) => (await get<{ url: string | null }>(`/documents/${id}`)).url
