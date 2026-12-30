@@ -26,6 +26,18 @@ export async function takePhoto(from: 'camera' | 'library'): Promise<string | nu
   const got = from === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options)
   const photo = got.canceled ? undefined : got.assets[0]
   if (!photo) return null
+  return small(photo)
+}
+
+/** Several photos chosen on the phone, each made small (MOB-49). Empty when the person closed it. */
+export async function choosePhotos(most: number): Promise<string[]> {
+  const got = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, exif: false, allowsMultipleSelection: true, selectionLimit: most })
+  const out: string[] = []
+  for (const photo of got.canceled ? [] : got.assets.slice(0, most)) out.push(await small(photo))
+  return out
+}
+
+async function small(photo: { uri: string; width: number; height: number }): Promise<string> {
   const edit = ImageManipulator.manipulate(photo.uri)
   if (Math.max(photo.width, photo.height) > LONG_SIDE) edit.resize(photo.width >= photo.height ? { width: LONG_SIDE } : { height: LONG_SIDE })
   const image = await edit.renderAsync()

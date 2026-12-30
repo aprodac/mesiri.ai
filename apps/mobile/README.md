@@ -46,6 +46,8 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 
 - **Quick add**: hold the mic, or Add on Today. Machines have no form yet: they go through Speak.
 - **Camera** (MOB-17): Photo on Quick add, the camera on Speak (hold it to choose from the phone), Photos and Today. The photo is shrunk to 1600 px, sent through the outbox to `POST /assistant/messages/photo`, and Mesiri shows what it read, to Save.
+- **Photos by hand** (MOB-49): on the Work done form, or on today's work from the Photos page (`app/work-photos.tsx`). No AI reads
+  them. The outbox saves the work, then sends each photo by itself (`photoUris`) to `/progress/activities/{id}/photos`.
 - **Attendance** opens on what was told today, else on the last crew (up to 14 days back), and saves one report that
   restates the day and corrects the latest one. Overtime and work done are never copied from an earlier day; wages are
   kept but not shown. A trade another of today's reports also says can't go below 1 (the server would still count it).

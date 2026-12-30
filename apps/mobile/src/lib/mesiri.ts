@@ -310,7 +310,12 @@ export const fetchUnits = () => get<{ items: Unit[] }>('/materials/units-of-meas
 /** Save one record as the dashboard does; the key makes a second send (a retry, or the assistant's Save of the
  * same entry) answer with the first instead of recording it again. */
 export const saveRecord = (method: string, path: string, body: Record<string, unknown>, key: string) =>
-  request<unknown>(method, path, { json: body, headers: { 'Idempotency-Key': key } })
+  request<unknown>(method, path, {
+    json: body,
+    headers: { 'Idempotency-Key': key },
+    // A photo inside takes longer than a form on a weak signal.
+    timeoutMs: 'photo' in body || 'file' in body || 'data_base64' in body ? 120_000 : undefined,
+  })
 
 // ── One field, spoken into (MOB-06) ─────────────────────────────────────────
 

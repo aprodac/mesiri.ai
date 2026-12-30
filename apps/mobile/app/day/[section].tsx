@@ -78,6 +78,7 @@ export default function DaySection() {
     }
   }
   const report = day.data ? reportOf(day.data) : null
+  const workToday = (day.data?.items ?? []).filter((i) => i.section === 'work')
 
   return (
     <Screen>
@@ -130,6 +131,30 @@ export default function DaySection() {
         ) : null}
 
         {photos.data?.length ? <PhotoStrip photos={photos.data} size={148} /> : null}
+
+        {section === 'photos' && workToday.length ? (
+          <View style={{ gap: space.sm }}>
+            <SectionHead label={t.workPhotos.toToday} />
+            <Card>
+              {workToday.map((w, i) => {
+                const name = words(w.title) || t.workDone
+                return (
+                  <Pressable
+                    key={w.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.workPhotos.add}: ${name}`}
+                    onPress={() => router.push({ pathname: '/work-photos', params: { work: w.id, name } })}
+                    style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}
+                  >
+                    <CategoryTile cat="work" size={34} />
+                    <Text style={[styles.title, { flex: 1 }]}>{name}</Text>
+                    <Camera size={22} color={colors.ink} strokeWidth={1.9} />
+                  </Pressable>
+                )
+              })}
+            </Card>
+          </View>
+        ) : null}
 
         <SectionHead label={t.tellMore} />
         {section === 'photos' ? (

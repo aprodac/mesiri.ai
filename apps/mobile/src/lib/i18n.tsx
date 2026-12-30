@@ -296,6 +296,15 @@ const en = {
   givenBy: (name: string) => `Given by ${name}`,
   theirWords: 'In their words',
   nWaiting: (n: number) => `${n} waiting for you`,
+  // photos put on the work by hand (no AI reads them)
+  workPhotos: {
+    add: 'Add photos',
+    toToday: 'Add photos to today’s work',
+    most: (n: number) => `${n} photos at most at a time.`,
+    remove: 'Remove photo',
+    failed: 'The photo could not be read. Try another.',
+    none: 'Take or choose a photo first.',
+  },
   // no signal (MOB-07)
   keptOnPhone: 'No signal. Kept on the phone: it goes to Mesiri by itself when there is signal, and the answer shows on Today.',
   savedOnPhone: 'No signal. Saved on the phone: it goes by itself when there is signal.',
@@ -1044,6 +1053,14 @@ const ml: Words = {
   givenBy: (name) => `തന്നത്: ${name}`,
   theirWords: 'അവരുടെ വാക്കുകളിൽ',
   nWaiting: (n) => `${n} എണ്ണം കാത്തിരിക്കുന്നു`,
+  workPhotos: {
+    add: 'ഫോട്ടോ ചേർക്കുക',
+    toToday: 'ഇന്നത്തെ പണിയിൽ ഫോട്ടോ ചേർക്കുക',
+    most: (n) => `ഒരു തവണ പരമാവധി ${n} ഫോട്ടോ.`,
+    remove: 'ഫോട്ടോ മാറ്റുക',
+    failed: 'ഫോട്ടോ തുറക്കാനായില്ല. മറ്റൊന്ന് നോക്കുക.',
+    none: 'ആദ്യം ഒരു ഫോട്ടോ എടുക്കുക, അല്ലെങ്കിൽ തിരഞ്ഞെടുക്കുക.',
+  },
   keptOnPhone: 'സിഗ്നൽ ഇല്ല. ഫോണിൽ സൂക്ഷിച്ചു: സിഗ്നൽ വരുമ്പോൾ തനിയെ മെസിരിക്ക് പോകും, മറുപടി ഇന്ന് പേജിൽ കാണാം.',
   savedOnPhone: 'സിഗ്നൽ ഇല്ല. ഫോണിൽ സേവ് ചെയ്തു: സിഗ്നൽ വരുമ്പോൾ തനിയെ പോകും.',
   voiceNote: 'വോയ്സ് നോട്ട്',

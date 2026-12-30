@@ -23,6 +23,7 @@ import { kept } from '../../src/lib/kept'
 import { ISSUE_TYPES, SEVERITIES } from '../../src/lib/issue-kinds'
 import { scheduleQuery, weekPlan } from '../../src/lib/work'
 import { BackHeader, Button, Chip, Label, MesiriPanel, Screen, StateMark } from '../../src/components/ui'
+import { PhotoPicker } from '../../src/components/PhotoPicker'
 import { SpeakBar } from '../../src/components/SpeakBar'
 import { colors, family, font, radius, space, TOUCH } from '../../src/theme'
 
@@ -87,6 +88,7 @@ export default function EntryForm() {
   const [workUnit, setWorkUnit] = React.useState(params.unit ?? '')
   const [where, setWhere] = React.useState('')
   const [finished, setFinished] = React.useState(false)
+  const [photos, setPhotos] = React.useState<string[]>([])
 
   const projectId = str(base.project_id) || current?.project.id || ''
   const siteId = str(base.site_id) || current?.site.id || ''
@@ -266,7 +268,8 @@ export default function EntryForm() {
         Object.assign(body, {
           activity_date: str(base.activity_date) || todayFor(me),
           work_type: workType.trim(),
-          narrative: note.trim() || null,
+          // The server needs a note or an amount: with neither, the work's own name.
+          narrative: note.trim() || workType.trim(),
           place: where.trim() || null,
           finished,
           quantities: Number(quantity) > 0 ? [{ ...first, quantity: Number(quantity), unit: workUnit }, ...rest] : rest,
@@ -282,6 +285,7 @@ export default function EntryForm() {
         body,
         key,
         removeId: entry?.remove_id,
+        photoUris: isWork ? photos : undefined,
         title: `${title}: ${summaryLine()}`,
         place: place ? `${place.project.name} · ${place.site.name}` : '',
       })
@@ -345,7 +349,6 @@ export default function EntryForm() {
               <Text style={[font.body, { color: colors.blueprint }]}>{mesiri}</Text>
             </MesiriPanel>
           ) : null}
-          {problem ? <Text style={{ color: colors.warn, fontSize: 14 }}>{problem}</Text> : null}
 
           {isMaterial ? (
             <>
@@ -470,6 +473,9 @@ export default function EntryForm() {
                   <Chip label={t.work.finishedThere} selected={finished} onPress={() => setFinished(true)} />
                 </View>
               </Field>
+              <Field label={t.photos}>
+                <PhotoPicker photos={photos} onChange={setPhotos} />
+              </Field>
               <Field label={t.note} tag={tag('note')}>
                 <View style={styles.withMic}>
                   <TextInput accessibilityLabel={t.note} value={note} onChangeText={setNote} multiline style={[styles.input, styles.multi, styles.grow, heard.has('note') && styles.fromVoice]} />
@@ -504,13 +510,16 @@ export default function EntryForm() {
             </>
           )}
           <Text style={font.tiny}>{t.englishNote}</Text>
+        </ScrollView>
+        <View style={styles.footer}>
+          {/* Beside Save, so it is seen however long the form is. */}
           {save.isError ? (
             <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 15 }}>
               {save.error instanceof ApiError ? save.error.message : String(save.error)}
             </Text>
+          ) : problem ? (
+            <Text accessibilityRole="alert" style={{ color: colors.warn, fontSize: 15 }}>{problem}</Text>
           ) : null}
-        </ScrollView>
-        <View style={styles.footer}>
           <Button
             kind="accent"
             label={save.isSuccess ? `✓ ${t.saved}` : t.save}
@@ -577,5 +586,5 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   fieldMic: { width: 54, minHeight: 54, borderRadius: 27, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   fieldMicOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  footer: { padding: space.lg, paddingBottom: 24, backgroundColor: colors.ground, borderTopWidth: 1, borderTopColor: colors.line },
+  footer: { padding: space.lg, paddingBottom: 24, gap: space.sm, backgroundColor: colors.ground, borderTopWidth: 1, borderTopColor: colors.line },
 })
