@@ -71,6 +71,21 @@ def test_a_half_priced_boq_gives_the_margin_of_its_priced_lines_only():
     assert totals([half])["margin_priced"] is None
 
 
+def test_priced_means_both_rates_everywhere():
+    """UX-80: one line without a cost rate and another without the client's: neither is priced (taking the larger
+    missing count said one was), and Project start counts with the same rule."""
+    lines = [{**x, **line_amounts(x)} for x in (_line("1", client="50"), _line("1", labour="40"),
+                                                _line("1", client="100", labour="80"))]
+    assert totals(lines)["lines_priced"] == 1
+    import inspect
+
+    from mesiri.domains.progress.boq import BUDGET_RATES, PRICED_SQL
+    from mesiri.domains.schedule import store
+
+    assert "i.client_rate IS NOT NULL" in PRICED_SQL and all(f"i.{r}" in PRICED_SQL for r in BUDGET_RATES)
+    assert "PRICED_SQL" in inspect.getsource(store)
+
+
 def test_totals_of_nothing():
     empty = totals([])
     assert empty["line_count"] == 0

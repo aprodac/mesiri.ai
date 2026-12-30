@@ -298,6 +298,8 @@ async def checklist(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID
     """The counts behind each step of the project start page."""
     one = {"org": org, "p": project_id}
 
+    from mesiri.domains.progress.boq import PRICED_SQL
+
     async def n(sql: str) -> int:
         return int((await conn.execute(text(sql), one)).scalar() or 0)
 
@@ -311,7 +313,7 @@ async def checklist(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID
                          "AND i.superseded_by_id IS NULL"),
         "priced_lines": await n("SELECT count(*) FROM work_package_planned_items i JOIN work_packages w ON w.id = "
                                 "i.work_package_id WHERE w.organization_id = :org AND w.project_id = :p "
-                                "AND i.superseded_by_id IS NULL AND i.client_rate IS NOT NULL"),
+                                f"AND i.superseded_by_id IS NULL AND {PRICED_SQL}"),
         "scheduled": await n("SELECT count(*) FROM work_packages WHERE organization_id = :org AND project_id = :p "
                              "AND planned_start IS NOT NULL AND planned_end IS NOT NULL"),
         "links": await n("SELECT count(*) FROM work_package_links l JOIN work_packages w ON w.id = l.successor_id "

@@ -100,7 +100,7 @@ function TotalsStrip({ totals }: { totals: BoqTotals }) {
   const contract = num(totals.contract_value)
   const budget = num(totals.budget_cost)
   const earned = num(totals.earned)
-  const priced = totals.line_count - Math.max(totals.lines_without_client_rate, totals.lines_without_budget_rate)
+  const priced = totals.lines_priced ?? totals.line_count - Math.max(totals.lines_without_client_rate, totals.lines_without_budget_rate)
   const stats: Stat[] = [
     { label: 'Contract value', value: formatRupees(totals.contract_value), kind: 'money', explain: { term: 'contract value' } },
     {
@@ -115,7 +115,7 @@ function TotalsStrip({ totals }: { totals: BoqTotals }) {
         }]
       : []),
     {
-      label: 'Lines priced', explain: { title: 'Lines priced', text: 'BOQ lines with your own cost rate. A line without one has no margin yet, so the totals leave it out.' }, value: priced, of: totals.line_count, kind: 'work', tone: priced < totals.line_count ? 'attention' : 'good',
+      label: 'Lines priced', explain: { title: 'Lines priced', text: 'BOQ lines with both the client rate and your own cost rate. A line without both has no margin yet, so the totals leave it out.' }, value: priced, of: totals.line_count, kind: 'work', tone: priced < totals.line_count ? 'attention' : 'good',
       hint: [totals.lines_without_client_rate > 0 && `${totals.lines_without_client_rate} no client rate`, totals.lines_without_budget_rate > 0 && `${totals.lines_without_budget_rate} no budget rate`].filter(Boolean).join(' · ') || undefined,
     },
   ]
