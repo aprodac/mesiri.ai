@@ -1,0 +1,2563 @@
+{
+ "/accounts/balance-sheet": {
+  "liabilities": [],
+  "assets": [],
+  "total_assets": "0.00",
+  "total_liabilities": "0.00",
+  "balanced": true,
+  "year_profit": "0.00",
+  "earlier_profit": "0.00",
+  "as_of": "2026-12-30",
+  "year_start": "2026-04-01"
+ },
+ "/accounts/cash-bank": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "scope": "whole company",
+  "accounts": [],
+  "days": [],
+  "total": {
+   "opening": "0.00",
+   "in": "0.00",
+   "out": "0.00",
+   "closing": "0.00"
+  }
+ },
+ "/accounts/cash-flow": {
+  "as_of": "2026-12-30",
+  "horizon": 8,
+  "client_days": 30,
+  "supplier_days": 30,
+  "opening": "0.00",
+  "accounts": [],
+  "items": [],
+  "default_on": [
+   "client_bills",
+   "retention",
+   "supplier_bills",
+   "delivered",
+   "orders",
+   "wages_due",
+   "wages_ahead",
+   "tax"
+  ],
+  "in_kinds": [
+   "client_bills",
+   "retention",
+   "to_bill"
+  ],
+  "weeks": [
+   {
+    "start": "2026-12-28",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   },
+   {
+    "start": "2027-01-04",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   },
+   {
+    "start": "2027-01-11",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   },
+   {
+    "start": "2027-01-18",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   },
+   {
+    "start": "2027-01-25",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   },
+   {
+    "start": "2027-02-01",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   },
+   {
+    "start": "2027-02-08",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   },
+   {
+    "start": "2027-02-15",
+    "in": "0.00",
+    "out": "0.00",
+    "net": "0.00",
+    "balance": "0.00"
+   }
+  ],
+  "later": {
+   "in": "0.00",
+   "out": "0.00"
+  },
+  "lowest": {
+   "balance": "0.00",
+   "week": "2026-12-28"
+  },
+  "first_short": null
+ },
+ "/accounts/cash-flow/ahead": {
+  "as_of": "2026-12-30",
+  "until": "2027-01-29",
+  "days": 30,
+  "opening": "0.00",
+  "in": "0.00",
+  "out": "0.00",
+  "closing": "0.00",
+  "lowest": {
+   "date": "2026-12-30",
+   "balance": "0.00"
+  },
+  "short": null,
+  "short_if_late_unpaid": null,
+  "late_in": "0.00",
+  "kinds": [],
+  "points": [
+   {
+    "date": "2026-12-30",
+    "balance": "0.00"
+   },
+   {
+    "date": "2027-01-29",
+    "balance": "0.00"
+   }
+  ]
+ },
+ "/accounts/chart": {
+  "as_of": "2026-12-30",
+  "groups": [
+   {
+    "id": "de6f8641-11d9-4890-b42d-c4352c7e7814",
+    "parent_id": null,
+    "name": "Capital Account",
+    "nature": "equity",
+    "code": "capital",
+    "sort": 0
+   },
+   {
+    "id": "ccb3861c-63fa-4f25-a0a1-e41c261fb2da",
+    "parent_id": "de6f8641-11d9-4890-b42d-c4352c7e7814",
+    "name": "Reserves & Surplus",
+    "nature": "equity",
+    "code": "reserves",
+    "sort": 1
+   },
+   {
+    "id": "be88f101-7fcc-4f0b-999e-15984ae7e13c",
+    "parent_id": null,
+    "name": "Loans (Liability)",
+    "nature": "liability",
+    "code": "loans",
+    "sort": 2
+   },
+   {
+    "id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "parent_id": null,
+    "name": "Current Liabilities",
+    "nature": "liability",
+    "code": "current_liabilities",
+    "sort": 3
+   },
+   {
+    "id": "cdebf1af-b123-4b16-a82c-87a3dea2fa84",
+    "parent_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Sundry Creditors",
+    "nature": "liability",
+    "code": "sundry_creditors",
+    "sort": 4
+   },
+   {
+    "id": "a920731f-59d0-446d-87c4-2718d56ca5db",
+    "parent_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Duties & Taxes",
+    "nature": "liability",
+    "code": "duties_taxes",
+    "sort": 5
+   },
+   {
+    "id": "33e20e12-a69b-4fbc-8634-78fd81087fd3",
+    "parent_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Provisions",
+    "nature": "liability",
+    "code": "provisions",
+    "sort": 6
+   },
+   {
+    "id": "1d8d6869-4db5-45c5-b88e-b01264fed8fe",
+    "parent_id": null,
+    "name": "Suspense A/c",
+    "nature": "liability",
+    "code": "suspense",
+    "sort": 7
+   },
+   {
+    "id": "43e1609b-3f0f-4f1d-a1cb-0ddabbffae26",
+    "parent_id": null,
+    "name": "Fixed Assets",
+    "nature": "asset",
+    "code": "fixed_assets",
+    "sort": 8
+   },
+   {
+    "id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "parent_id": null,
+    "name": "Current Assets",
+    "nature": "asset",
+    "code": "current_assets",
+    "sort": 9
+   },
+   {
+    "id": "ec19f468-2e2b-4fa7-aeb4-3e111402d936",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Sundry Debtors",
+    "nature": "asset",
+    "code": "sundry_debtors",
+    "sort": 10
+   },
+   {
+    "id": "86979b52-216f-4d44-84c6-5528fae881da",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Bank Accounts",
+    "nature": "asset",
+    "code": "bank_accounts",
+    "sort": 11
+   },
+   {
+    "id": "b8c3fe6f-fa94-4602-96c2-cf12522e9bb1",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Cash-in-Hand",
+    "nature": "asset",
+    "code": "cash_in_hand",
+    "sort": 12
+   },
+   {
+    "id": "f2cc53da-e5dd-44d8-89cd-bc03f8bb318c",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Loans & Advances (Asset)",
+    "nature": "asset",
+    "code": "loans_advances",
+    "sort": 13
+   },
+   {
+    "id": "92673818-0b69-4705-b31a-0762678e9d3a",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Deposits (Asset)",
+    "nature": "asset",
+    "code": "deposits",
+    "sort": 14
+   },
+   {
+    "id": "605d130f-f92e-4713-9d7b-a78b73f03536",
+    "parent_id": null,
+    "name": "Sales Accounts",
+    "nature": "income",
+    "code": "sales",
+    "sort": 15
+   },
+   {
+    "id": "44ca2243-723f-4917-9500-de0d9687724a",
+    "parent_id": null,
+    "name": "Direct Incomes",
+    "nature": "income",
+    "code": "direct_income",
+    "sort": 16
+   },
+   {
+    "id": "97e022ef-235c-4c05-b47d-10ca2a1d441a",
+    "parent_id": null,
+    "name": "Indirect Incomes",
+    "nature": "income",
+    "code": "indirect_income",
+    "sort": 17
+   },
+   {
+    "id": "d3da7bc3-f4c6-4e84-9d4f-877086a8549f",
+    "parent_id": null,
+    "name": "Purchase Accounts",
+    "nature": "expense",
+    "code": "purchases",
+    "sort": 18
+   },
+   {
+    "id": "7d59ad50-b361-41bb-8284-b541c8211721",
+    "parent_id": null,
+    "name": "Direct Expenses",
+    "nature": "expense",
+    "code": "direct_expenses",
+    "sort": 19
+   },
+   {
+    "id": "91d1bf3d-21fe-4436-8943-0b2e472dd510",
+    "parent_id": null,
+    "name": "Indirect Expenses",
+    "nature": "expense",
+    "code": "indirect_expenses",
+    "sort": 20
+   }
+  ],
+  "ledgers": [
+   {
+    "id": "8d017bb0-49b1-44a4-ad1d-4f618d9af6d9",
+    "group_id": "f2cc53da-e5dd-44d8-89cd-bc03f8bb318c",
+    "name": "Advances to labour",
+    "code": "labour_advances",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Advances given to workers and labour contractors, until taken back from their wages",
+    "is_active": true,
+    "nature": "asset",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Advances given to workers and labour contractors, until taken back from their wages"
+   },
+   {
+    "id": "c3e02be8-ca59-4716-9ab8-d8ce4de910fd",
+    "group_id": "91d1bf3d-21fe-4436-8943-0b2e472dd510",
+    "name": "Bank charges",
+    "code": "bank_charges",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Charges the bank takes",
+    "is_active": true,
+    "nature": "expense",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Charges the bank takes"
+   },
+   {
+    "id": "23a108a6-b6a5-428c-bba2-c94b8d2ac004",
+    "group_id": "ec19f468-2e2b-4fa7-aeb4-3e111402d936",
+    "name": "Client (not set)",
+    "code": "no_client",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "RA bills of a project with no client set",
+    "is_active": true,
+    "nature": "asset",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "RA bills of a project with no client set"
+   },
+   {
+    "id": "e012f51c-a210-4c28-a27b-748d03292945",
+    "group_id": "605d130f-f92e-4713-9d7b-a78b73f03536",
+    "name": "Contract revenue",
+    "code": "contract_revenue",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "RA bills sent to clients (gross, before GST)",
+    "is_active": true,
+    "nature": "income",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "RA bills sent to clients (gross, before GST)"
+   },
+   {
+    "id": "9ae003e1-1305-445a-8a37-c399241d21a9",
+    "group_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Expenses payable",
+    "code": "expenses_payable",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Expenses with no supplier, until paid",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Expenses with no supplier, until paid"
+   },
+   {
+    "id": "1b1b9241-935f-46d4-983b-e9d4785df6d2",
+    "group_id": "de6f8641-11d9-4890-b42d-c4352c7e7814",
+    "name": "Funds introduced",
+    "code": "funds_introduced",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Money put into an account from outside (fund received)",
+    "is_active": true,
+    "nature": "equity",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Money put into an account from outside (fund received)"
+   },
+   {
+    "id": "2eeef867-703d-4d0d-b249-8fabab96e66e",
+    "group_id": "91d1bf3d-21fe-4436-8943-0b2e472dd510",
+    "name": "Head office overheads allocated",
+    "code": "overheads_allocated",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Each project's monthly share of head-office costs, when sharing is on (nil company-wide)",
+    "is_active": true,
+    "nature": "expense",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Each project's monthly share of head-office costs, when sharing is on (nil company-wide)"
+   },
+   {
+    "id": "c1c10e79-6b03-4990-9f6f-d97e638e94cb",
+    "group_id": "a920731f-59d0-446d-87c4-2718d56ca5db",
+    "name": "Input GST",
+    "code": "input_gst",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "GST on supplier bills the company can claim back",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "GST on supplier bills the company can claim back"
+   },
+   {
+    "id": "a98bb844-e4be-465d-be0a-0fbd0bb6cf37",
+    "group_id": "97e022ef-235c-4c05-b47d-10ca2a1d441a",
+    "name": "Interest received",
+    "code": "interest_received",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Interest the bank pays on the account (ACC-13)",
+    "is_active": true,
+    "nature": "income",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Interest the bank pays on the account (ACC-13)"
+   },
+   {
+    "id": "a123772b-73a5-45bc-97ef-5a8c328d63c5",
+    "group_id": "7d59ad50-b361-41bb-8284-b541c8211721",
+    "name": "Labour wages",
+    "code": "labour_wages",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Attendance at its wage, per project and site (the labour cost)",
+    "is_active": true,
+    "nature": "expense",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Attendance at its wage, per project and site (the labour cost)"
+   },
+   {
+    "id": "49ad9dc9-ac01-4456-b9fe-5bd9e6793791",
+    "group_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Mobilisation advance received",
+    "code": "advance_received",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Advances from clients, recovered from RA bills",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Advances from clients, recovered from RA bills"
+   },
+   {
+    "id": "3b7b1020-a099-4dd6-8f63-c795aca750f2",
+    "group_id": "1d8d6869-4db5-45c5-b88e-b01264fed8fe",
+    "name": "Money balance adjustments",
+    "code": "balance_adjustments",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Adjustments to an account balance, to classify",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Adjustments to an account balance, to classify"
+   },
+   {
+    "id": "71a9955c-ac43-41ad-8f7f-76fc7f33dd9f",
+    "group_id": "1d8d6869-4db5-45c5-b88e-b01264fed8fe",
+    "name": "Opening balance difference",
+    "code": "opening_difference",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "The other side of opening balances, and a supplier's records from before their opening date",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "The other side of opening balances, and a supplier's records from before their opening date"
+   },
+   {
+    "id": "e7063aeb-38eb-4938-b6e2-935dc452ef05",
+    "group_id": "a920731f-59d0-446d-87c4-2718d56ca5db",
+    "name": "Output GST",
+    "code": "output_gst",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "GST on RA bills",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "GST on RA bills"
+   },
+   {
+    "id": "85caa85a-bfbe-4be5-8945-6f0755be32bb",
+    "group_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Retention payable",
+    "code": "retention_payable",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Retention held back from subcontractors",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Retention held back from subcontractors"
+   },
+   {
+    "id": "db326137-dd76-42ab-8667-97d156b5b858",
+    "group_id": "f2cc53da-e5dd-44d8-89cd-bc03f8bb318c",
+    "name": "Retention receivable",
+    "code": "retention_receivable",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Retention clients hold back from RA bills",
+    "is_active": true,
+    "nature": "asset",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Retention clients hold back from RA bills"
+   },
+   {
+    "id": "d83257d3-839a-4f8e-8271-ea85ec0060ff",
+    "group_id": "91d1bf3d-21fe-4436-8943-0b2e472dd510",
+    "name": "Round off",
+    "code": "round_off",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Rounding differences",
+    "is_active": true,
+    "nature": "expense",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Rounding differences"
+   },
+   {
+    "id": "ed93a08e-6e21-4c24-9d0d-ad2b69d5e69a",
+    "group_id": "f2cc53da-e5dd-44d8-89cd-bc03f8bb318c",
+    "name": "TDS receivable",
+    "code": "tds_receivable",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "TDS clients deduct from RA bills",
+    "is_active": true,
+    "nature": "asset",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "TDS clients deduct from RA bills"
+   },
+   {
+    "id": "5e1661ee-2270-4961-bcb5-3e820a970843",
+    "group_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Wages payable",
+    "code": "wages_payable",
+    "link_kind": null,
+    "link_id": null,
+    "notes": "Wages earned on site and not yet paid",
+    "is_active": true,
+    "nature": "liability",
+    "balance": "0.00",
+    "lines": 0,
+    "last_used": null,
+    "seeded": true,
+    "purpose": "Wages earned on site and not yet paid"
+   }
+  ]
+ },
+ "/accounts/checks": {
+  "as_of": "2026-12-30",
+  "accounts": {
+   "rows": [],
+   "agree": 0,
+   "differ": 0
+  },
+  "suppliers": {
+   "rows": [],
+   "agree": 0,
+   "differ": 0
+  },
+  "clients": {
+   "rows": [],
+   "agree": 0,
+   "differ": 0
+  }
+ },
+ "/accounts/day-book": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "scope": "whole company",
+  "entries": [],
+  "count": 0,
+  "total": "0.00",
+  "limit": 100,
+  "offset": 0
+ },
+ "/accounts/expense-heads": {
+  "heads": [
+   {
+    "category_id": "6348d77d-d3d4-49fc-bb60-92ea07ac05a7",
+    "name": "Equipment Rental",
+    "cost_centre": "equipment",
+    "head": "site",
+    "suggested": "site",
+    "amount": "0.00",
+    "on_projects": "0.00"
+   },
+   {
+    "category_id": "2a975490-a2d4-4fe1-9aa3-a12e9dd13168",
+    "name": "Fuel & Transport",
+    "cost_centre": "fuel",
+    "head": "site",
+    "suggested": "site",
+    "amount": "0.00",
+    "on_projects": "0.00"
+   },
+   {
+    "category_id": "dfb60a0a-c103-4617-9e9b-c7aca27ef074",
+    "name": "Labour",
+    "cost_centre": "labour",
+    "head": "site",
+    "suggested": "site",
+    "amount": "0.00",
+    "on_projects": "0.00"
+   },
+   {
+    "category_id": "852194bd-e361-4c85-83df-c32fd49cd0a8",
+    "name": "Materials",
+    "cost_centre": "materials",
+    "head": "site",
+    "suggested": "site",
+    "amount": "0.00",
+    "on_projects": "0.00"
+   },
+   {
+    "category_id": "e0959e3b-0abd-467f-a795-248d7ffc6b96",
+    "name": "Miscellaneous",
+    "cost_centre": "other",
+    "head": "site",
+    "suggested": "site",
+    "amount": "0.00",
+    "on_projects": "0.00"
+   },
+   {
+    "category_id": "b6853155-eb22-420d-b576-cd50acd2f4a0",
+    "name": "Site Utilities",
+    "cost_centre": "overhead",
+    "head": "site",
+    "suggested": "site",
+    "amount": "0.00",
+    "on_projects": "0.00"
+   },
+   {
+    "category_id": "b965d899-81ca-4da2-aeef-2df75542fb6f",
+    "name": "Subcontract work",
+    "cost_centre": "subcontract",
+    "head": "site",
+    "suggested": "site",
+    "amount": "0.00",
+    "on_projects": "0.00"
+   }
+  ]
+ },
+ "/accounts/gst": {
+  "date_from": "2026-11-01",
+  "date_to": "2026-11-30",
+  "company_gstin": null,
+  "company_state": null,
+  "sales": [],
+  "purchases": [],
+  "output": {
+   "taxable": "0.00",
+   "gst": "0.00",
+   "igst": "0.00",
+   "cgst": "0.00",
+   "sgst": "0.00",
+   "unknown": "0.00"
+  },
+  "input": {
+   "taxable": "0.00",
+   "gst": "0.00",
+   "igst": "0.00",
+   "cgst": "0.00",
+   "sgst": "0.00",
+   "unknown": "0.00"
+  },
+  "payable": "0.00",
+  "missed": "0.00",
+  "months": [],
+  "by_supplier": [],
+  "warnings": [],
+  "tie": {
+   "output_books": "0.00",
+   "input_books": "0.00",
+   "agrees": true
+  }
+ },
+ "/accounts/home": {
+  "today": "2026-12-30",
+  "financial_year": "2026-27",
+  "scope": "whole company",
+  "this_month": {
+   "date_from": "2026-12-01",
+   "date_to": "2026-12-30",
+   "income": "0.00",
+   "direct": "0.00",
+   "gross_profit": "0.00",
+   "other_income": "0.00",
+   "indirect": "0.00",
+   "net_profit": "0.00",
+   "gross_margin": null,
+   "net_margin": null
+  },
+  "last_month": {
+   "date_from": "2026-11-01",
+   "date_to": "2026-11-30",
+   "income": "0.00",
+   "direct": "0.00",
+   "gross_profit": "0.00",
+   "other_income": "0.00",
+   "indirect": "0.00",
+   "net_profit": "0.00",
+   "gross_margin": null,
+   "net_margin": null
+  },
+  "year": {
+   "date_from": "2026-04-01",
+   "date_to": "2026-12-30",
+   "income": "0.00",
+   "direct": "0.00",
+   "gross_profit": "0.00",
+   "other_income": "0.00",
+   "indirect": "0.00",
+   "net_profit": "0.00",
+   "gross_margin": null,
+   "net_margin": null
+  },
+  "months": [
+   {
+    "month": "2026-04",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-05",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-06",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-07",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-08",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-09",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-10",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-11",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   },
+   {
+    "month": "2026-12",
+    "income": "0.00",
+    "cost": "0.00",
+    "profit": "0.00"
+   }
+  ],
+  "projects": [],
+  "cash_bank": {
+   "accounts": [],
+   "total": "0.00"
+  },
+  "receivable": "0.00",
+  "payable": "0.00",
+  "gst_this_month": {
+   "output": "0.00",
+   "input": "0.00",
+   "payable": "0.00"
+  },
+  "tds_to_deposit": "0.00",
+  "attention": []
+ },
+ "/accounts/periods": {
+  "today": "2026-12-30",
+  "financial_year": "2026-27",
+  "months": [
+   {
+    "id": "a5b71a83-7770-467a-aa42-4b09a6147ba6",
+    "starts_on": "2026-12-01",
+    "ends_on": "2026-12-31",
+    "status": "open",
+    "closed_at": null,
+    "closed_by": null,
+    "reopened_at": null,
+    "reopened_by": null,
+    "reopen_reason": null,
+    "entries": 0,
+    "changed_after_close": 0,
+    "month": "2026-12",
+    "financial_year": "2026-27",
+    "is_current": true
+   }
+  ]
+ },
+ "/accounts/pl": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "scope": "whole company",
+  "sections": {
+   "income": [],
+   "direct": [],
+   "other_income": [],
+   "indirect": []
+  },
+  "totals": {
+   "income": "0.00",
+   "direct": "0.00",
+   "gross_profit": "0.00",
+   "other_income": "0.00",
+   "indirect": "0.00",
+   "net_profit": "0.00",
+   "gross_margin": null,
+   "net_margin": null
+  },
+  "prior_totals": {
+   "income": "0.00",
+   "direct": "0.00",
+   "gross_profit": "0.00",
+   "other_income": "0.00",
+   "indirect": "0.00",
+   "net_profit": "0.00",
+   "gross_margin": null,
+   "net_margin": null
+  },
+  "overheads": "0.00",
+  "net_before_overheads": "0.00",
+  "compare": {
+   "kind": "previous",
+   "date_from": "2026-11-01",
+   "date_to": "2026-11-30"
+  }
+ },
+ "/accounts/projects": {
+  "date_from": "2026-12-30",
+  "date_to": "2026-12-30",
+  "projects": [],
+  "total": {
+   "billed": "0.00",
+   "cost": "0.00",
+   "direct": "0.00",
+   "overheads": "0.00",
+   "profit": "0.00",
+   "receivable": "0.00",
+   "payable": "0.00",
+   "margin": null
+  },
+  "overhead_basis": null,
+  "head_office_project_id": null,
+  "head_office_project": null
+ },
+ "/accounts/tds": {
+  "date_from": "2026-04-01",
+  "date_to": "2026-12-30",
+  "today": "2026-12-30",
+  "deducted": [],
+  "deposits": [],
+  "months": [],
+  "by_party": [],
+  "to_deposit": "0.00",
+  "overdue": "0.00",
+  "next_due": null,
+  "by_clients": [],
+  "by_clients_total": "0.00",
+  "missing_pan": []
+ },
+ "/accounts/trial-balance": {
+  "date_from": "2026-04-01",
+  "date_to": "2026-12-30",
+  "scope": "whole company",
+  "financial_year": "2026-27",
+  "posted": {
+   "posted": 0,
+   "reposted": 0,
+   "removed": 0,
+   "after_close": 0,
+   "skipped": 0,
+   "sources": 0
+  },
+  "groups": [
+   {
+    "id": "de6f8641-11d9-4890-b42d-c4352c7e7814",
+    "parent_id": null,
+    "name": "Capital Account",
+    "nature": "equity",
+    "code": "capital",
+    "sort": 0
+   },
+   {
+    "id": "ccb3861c-63fa-4f25-a0a1-e41c261fb2da",
+    "parent_id": "de6f8641-11d9-4890-b42d-c4352c7e7814",
+    "name": "Reserves & Surplus",
+    "nature": "equity",
+    "code": "reserves",
+    "sort": 1
+   },
+   {
+    "id": "be88f101-7fcc-4f0b-999e-15984ae7e13c",
+    "parent_id": null,
+    "name": "Loans (Liability)",
+    "nature": "liability",
+    "code": "loans",
+    "sort": 2
+   },
+   {
+    "id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "parent_id": null,
+    "name": "Current Liabilities",
+    "nature": "liability",
+    "code": "current_liabilities",
+    "sort": 3
+   },
+   {
+    "id": "cdebf1af-b123-4b16-a82c-87a3dea2fa84",
+    "parent_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Sundry Creditors",
+    "nature": "liability",
+    "code": "sundry_creditors",
+    "sort": 4
+   },
+   {
+    "id": "a920731f-59d0-446d-87c4-2718d56ca5db",
+    "parent_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Duties & Taxes",
+    "nature": "liability",
+    "code": "duties_taxes",
+    "sort": 5
+   },
+   {
+    "id": "33e20e12-a69b-4fbc-8634-78fd81087fd3",
+    "parent_id": "b0653ee2-2198-41b5-82f6-bbd86676389b",
+    "name": "Provisions",
+    "nature": "liability",
+    "code": "provisions",
+    "sort": 6
+   },
+   {
+    "id": "1d8d6869-4db5-45c5-b88e-b01264fed8fe",
+    "parent_id": null,
+    "name": "Suspense A/c",
+    "nature": "liability",
+    "code": "suspense",
+    "sort": 7
+   },
+   {
+    "id": "43e1609b-3f0f-4f1d-a1cb-0ddabbffae26",
+    "parent_id": null,
+    "name": "Fixed Assets",
+    "nature": "asset",
+    "code": "fixed_assets",
+    "sort": 8
+   },
+   {
+    "id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "parent_id": null,
+    "name": "Current Assets",
+    "nature": "asset",
+    "code": "current_assets",
+    "sort": 9
+   },
+   {
+    "id": "ec19f468-2e2b-4fa7-aeb4-3e111402d936",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Sundry Debtors",
+    "nature": "asset",
+    "code": "sundry_debtors",
+    "sort": 10
+   },
+   {
+    "id": "86979b52-216f-4d44-84c6-5528fae881da",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Bank Accounts",
+    "nature": "asset",
+    "code": "bank_accounts",
+    "sort": 11
+   },
+   {
+    "id": "b8c3fe6f-fa94-4602-96c2-cf12522e9bb1",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Cash-in-Hand",
+    "nature": "asset",
+    "code": "cash_in_hand",
+    "sort": 12
+   },
+   {
+    "id": "f2cc53da-e5dd-44d8-89cd-bc03f8bb318c",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Loans & Advances (Asset)",
+    "nature": "asset",
+    "code": "loans_advances",
+    "sort": 13
+   },
+   {
+    "id": "92673818-0b69-4705-b31a-0762678e9d3a",
+    "parent_id": "88e999f8-8898-4af7-8686-36c4fca02574",
+    "name": "Deposits (Asset)",
+    "nature": "asset",
+    "code": "deposits",
+    "sort": 14
+   },
+   {
+    "id": "605d130f-f92e-4713-9d7b-a78b73f03536",
+    "parent_id": null,
+    "name": "Sales Accounts",
+    "nature": "income",
+    "code": "sales",
+    "sort": 15
+   },
+   {
+    "id": "44ca2243-723f-4917-9500-de0d9687724a",
+    "parent_id": null,
+    "name": "Direct Incomes",
+    "nature": "income",
+    "code": "direct_income",
+    "sort": 16
+   },
+   {
+    "id": "97e022ef-235c-4c05-b47d-10ca2a1d441a",
+    "parent_id": null,
+    "name": "Indirect Incomes",
+    "nature": "income",
+    "code": "indirect_income",
+    "sort": 17
+   },
+   {
+    "id": "d3da7bc3-f4c6-4e84-9d4f-877086a8549f",
+    "parent_id": null,
+    "name": "Purchase Accounts",
+    "nature": "expense",
+    "code": "purchases",
+    "sort": 18
+   },
+   {
+    "id": "7d59ad50-b361-41bb-8284-b541c8211721",
+    "parent_id": null,
+    "name": "Direct Expenses",
+    "nature": "expense",
+    "code": "direct_expenses",
+    "sort": 19
+   },
+   {
+    "id": "91d1bf3d-21fe-4436-8943-0b2e472dd510",
+    "parent_id": null,
+    "name": "Indirect Expenses",
+    "nature": "expense",
+    "code": "indirect_expenses",
+    "sort": 20
+   }
+  ],
+  "rows": [],
+  "totals": {
+   "opening_debit": "0.00",
+   "opening_credit": "0.00",
+   "debit": "0.00",
+   "credit": "0.00",
+   "closing_debit": "0.00",
+   "closing_credit": "0.00",
+   "balanced": true
+  }
+ },
+ "/activity": {
+  "items": [],
+  "people": [],
+  "next": null
+ },
+ "/approvals/waiting": {
+  "today": "2026-12-30",
+  "total": 0,
+  "urgent": 0,
+  "counts": {
+   "site_report": 0,
+   "material_request": 0,
+   "subcontract_bill": 0,
+   "ra_bill": 0,
+   "wage_sheet": 0,
+   "labour_split": 0,
+   "task": 0,
+   "stock_count": 0,
+   "ai_entry": 0
+  },
+  "items": [],
+  "unavailable": []
+ },
+ "/billing/clients": [],
+ "/billing/payment-alerts": {
+  "short": "0",
+  "projects": []
+ },
+ "/billing/receipts": {
+  "receipts": []
+ },
+ "/billing/receivables": {
+  "date": "2026-12-30",
+  "outstanding": "0",
+  "buckets": {
+   "0_30": "0",
+   "31_60": "0",
+   "61_90": "0",
+   "90_plus": "0"
+  },
+  "clients": []
+ },
+ "/billing/retention": {
+  "date": "2026-12-30",
+  "totals": {
+   "left": "0",
+   "due": "0",
+   "no_date": 0
+  },
+  "projects": []
+ },
+ "/billing/to-bill": {
+  "amount": "0.00",
+  "projects": [],
+  "draft_amount": "0.00",
+  "drafts": []
+ },
+ "/billing/variations": {
+  "date": "2026-12-30",
+  "items": [],
+  "summary": {
+   "counts": {
+    "draft": 0,
+    "sent": 0,
+    "approved": 0,
+    "rejected": 0,
+    "cancelled": 0
+   },
+   "waiting": "0.00",
+   "draft": "0.00",
+   "approved": "0.00",
+   "rejected": "0.00",
+   "billed": "0.00",
+   "days_added": 0,
+   "not_priced": 0
+  }
+ },
+ "/client-links": {
+  "links": []
+ },
+ "/company": {
+  "id": "00c293aa-7052-4101-89a6-a7a5e8314779",
+  "name": "Acme Builders",
+  "deployment_type": "SaaS",
+  "db_route": "shared-cluster-01",
+  "status": "active",
+  "code": null,
+  "email": null,
+  "phone": null,
+  "address": null,
+  "primary_contact": null,
+  "timezone": "Asia/Kolkata",
+  "created_at": "2026-12-29T19:08:39.841361Z",
+  "updated_at": "2026-12-29T19:08:39.841361Z"
+ },
+ "/company/branding": {
+  "company_name": "Acme Builders",
+  "address": null,
+  "phone": null,
+  "email": null,
+  "letterhead_name": null,
+  "brand_color": null,
+  "gstin": null,
+  "signatory_name": null,
+  "signatory_designation": null,
+  "has_logo": false,
+  "logo_url": null
+ },
+ "/company/joining": {
+  "code": "ACME-9246",
+  "join_text": "JOIN ACME-9246",
+  "people": []
+ },
+ "/company/setup-progress": {
+  "has_team": false,
+  "has_site": false,
+  "has_logo": false,
+  "report_time_set": false,
+  "first_update_at": null,
+  "first_dpr_sent_at": null,
+  "first_project": null,
+  "effective_status": "active",
+  "trial_days_left": null,
+  "whatsapp_number": "+91 89040 34838",
+  "hidden_until": null,
+  "has_vendors": false,
+  "has_boq": false
+ },
+ "/company/summary": {
+  "total_users": 1,
+  "active_users": 1,
+  "admin_count": 1,
+  "pm_count": 0,
+  "site_engineer_count": 0,
+  "finance_count": 0,
+  "total_projects": 0,
+  "total_sites": 0,
+  "wa_mapped_users": 0,
+  "wa_unmapped_users": 1,
+  "active_conversations_count": 0,
+  "messages_received_today": 0,
+  "messages_requiring_clarification": 0,
+  "last_whatsapp_activity": null
+ },
+ "/company/whatsapp/conversations": {
+  "items": [],
+  "total": 0
+ },
+ "/cost/categories": {
+  "centres": [
+   {
+    "key": "materials",
+    "label": "Materials"
+   },
+   {
+    "key": "labour",
+    "label": "Labour"
+   },
+   {
+    "key": "subcontract",
+    "label": "Subcontract"
+   },
+   {
+    "key": "equipment",
+    "label": "Equipment"
+   },
+   {
+    "key": "fuel",
+    "label": "Fuel"
+   },
+   {
+    "key": "overhead",
+    "label": "Site overhead"
+   },
+   {
+    "key": "other",
+    "label": "Other"
+   }
+  ],
+  "categories": []
+ },
+ "/cost/centres": {
+  "date_from": "2026-11-01",
+  "date_to": "2026-11-30",
+  "total": "0.00",
+  "gst": {
+   "claimable": "0.00",
+   "in_cost": "0.00",
+   "in_cost_count": 0
+  },
+  "centres": [
+   {
+    "key": "materials",
+    "label": "Materials",
+    "amount": "0.00",
+    "parts": []
+   },
+   {
+    "key": "labour",
+    "label": "Labour",
+    "amount": "0.00",
+    "parts": []
+   },
+   {
+    "key": "subcontract",
+    "label": "Subcontract",
+    "amount": "0.00",
+    "parts": []
+   },
+   {
+    "key": "equipment",
+    "label": "Equipment",
+    "amount": "0.00",
+    "parts": []
+   },
+   {
+    "key": "fuel",
+    "label": "Fuel",
+    "amount": "0.00",
+    "parts": []
+   },
+   {
+    "key": "overhead",
+    "label": "Site overhead",
+    "amount": "0.00",
+    "parts": []
+   },
+   {
+    "key": "other",
+    "label": "Other",
+    "amount": "0.00",
+    "parts": []
+   }
+  ],
+  "not_set": {
+   "amount": "0.00",
+   "parts": []
+  },
+  "unpriced_deliveries": 0,
+  "man_days": "0",
+  "priced_man_days": "0"
+ },
+ "/cost/portfolio": {
+  "date": "2026-12-30",
+  "projects": []
+ },
+ "/dpr/analytics": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "days": [
+   {
+    "day": "2026-12-01",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-02",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-03",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-04",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-05",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-06",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-07",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-08",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-09",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-10",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-11",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-12",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-13",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-14",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-15",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-16",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-17",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-18",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-19",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-20",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-21",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-22",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-23",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-24",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-25",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-26",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-27",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-28",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-29",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   },
+   {
+    "day": "2026-12-30",
+    "workers": 0,
+    "work_items": 0,
+    "photos": 0,
+    "issues": 0,
+    "delay_minutes": 0
+   }
+  ],
+  "open_issues": [],
+  "sites": []
+ },
+ "/dpr/daily-reports": {
+  "items": [],
+  "total": 0
+ },
+ "/dpr/live/board": {
+  "date": "2026-12-30",
+  "questions": [
+   {
+    "key": "money",
+    "question": "Where is my money going?",
+    "lines": [],
+    "quiet": "Nothing spent in the last 7 days.",
+    "off": [],
+    "hidden": false,
+    "opens": "/finance"
+   },
+   {
+    "key": "leaks",
+    "question": "Is anything leaking?",
+    "lines": [],
+    "quiet": "Nothing to check right now.",
+    "off": [],
+    "hidden": false,
+    "opens": "/finance/vendors"
+   },
+   {
+    "key": "work",
+    "question": "Is the work moving?",
+    "lines": [],
+    "quiet": "No work reported yet today.",
+    "off": [],
+    "hidden": false,
+    "opens": "/planning/schedule"
+   },
+   {
+    "key": "owed",
+    "question": "What do I owe, and who owes me?",
+    "lines": [],
+    "quiet": "Nothing owed either way.",
+    "off": [],
+    "hidden": false,
+    "opens": "/labour/wages"
+   },
+   {
+    "key": "stops",
+    "question": "What will stop work tomorrow?",
+    "lines": [],
+    "quiet": "Nothing in the way.",
+    "off": [],
+    "hidden": false,
+    "opens": "/materials"
+   },
+   {
+    "key": "proof",
+    "question": "Can I prove it?",
+    "lines": [],
+    "quiet": "No updates from site yet today.",
+    "off": [],
+    "hidden": false,
+    "opens": "/reports"
+   }
+  ],
+  "caught": {
+   "total": "0.00",
+   "said": null,
+   "parts": [],
+   "off": [],
+   "partial": false
+  },
+  "kinds": {
+   "attendance": [
+    "owed",
+    "work",
+    "proof"
+   ],
+   "work": [
+    "work",
+    "proof"
+   ],
+   "correction": [
+    "work",
+    "proof"
+   ],
+   "delivery": [
+    "money",
+    "stops",
+    "proof"
+   ],
+   "usage": [
+    "stops",
+    "leaks",
+    "proof"
+   ],
+   "transfer": [
+    "stops",
+    "proof"
+   ],
+   "expense": [
+    "money",
+    "owed"
+   ],
+   "issue": [
+    "stops",
+    "proof"
+   ],
+   "issue_closed": [
+    "stops",
+    "proof"
+   ],
+   "machine": [
+    "work",
+    "owed"
+   ],
+   "report": [
+    "proof"
+   ]
+  }
+ },
+ "/dpr/live/deck": {
+  "demo": false,
+  "reset": false,
+  "stories": []
+ },
+ "/dpr/live/feed": {
+  "items": []
+ },
+ "/dpr/live/stamp": {
+  "stamp": "0:-:0:0"
+ },
+ "/dpr/site-days": {
+  "date": "2026-12-30",
+  "items": [],
+  "projects": []
+ },
+ "/duty/settings": {
+  "enabled": false,
+  "start_by": "09:30",
+  "may_change": true
+ },
+ "/equipment": {
+  "items": [],
+  "counts": {
+   "on_site": 0,
+   "working": 0,
+   "idle": 0,
+   "breakdown": 0,
+   "not_logged": 0,
+   "service_due": 0,
+   "off_hire": 0,
+   "hired": 0
+  },
+  "today": "2026-12-30",
+  "month_cost": "0.00"
+ },
+ "/equipment/hire-check": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "items": [],
+  "totals": {
+   "over": 0
+  }
+ },
+ "/equipment/logs": {
+  "date_from": "2026-12-30",
+  "date_to": "2026-12-30",
+  "items": [],
+  "totals": {
+   "worked": "0",
+   "idle": "0",
+   "breakdown": "0",
+   "fuel_litres": "0",
+   "fuel_cost": "0.00",
+   "machines": 0,
+   "logs": 0
+  },
+  "missing": []
+ },
+ "/equipment/returnables": {
+  "items": [],
+  "sites": [],
+  "categories": []
+ },
+ "/expenses": [],
+ "/expenses/attachments": [],
+ "/expenses/categories": [
+  {
+   "id": "6348d77d-d3d4-49fc-bb60-92ea07ac05a7",
+   "name": "Equipment Rental",
+   "code": "EQUIP",
+   "status": "active",
+   "expense_count": 0,
+   "total_amount_spent": "0"
+  },
+  {
+   "id": "2a975490-a2d4-4fe1-9aa3-a12e9dd13168",
+   "name": "Fuel & Transport",
+   "code": "FUEL",
+   "status": "active",
+   "expense_count": 0,
+   "total_amount_spent": "0"
+  },
+  {
+   "id": "dfb60a0a-c103-4617-9e9b-c7aca27ef074",
+   "name": "Labour",
+   "code": "LAB",
+   "status": "active",
+   "expense_count": 0,
+   "total_amount_spent": "0"
+  },
+  {
+   "id": "852194bd-e361-4c85-83df-c32fd49cd0a8",
+   "name": "Materials",
+   "code": "MAT",
+   "status": "active",
+   "expense_count": 0,
+   "total_amount_spent": "0"
+  },
+  {
+   "id": "e0959e3b-0abd-467f-a795-248d7ffc6b96",
+   "name": "Miscellaneous",
+   "code": "MISC",
+   "status": "active",
+   "expense_count": 0,
+   "total_amount_spent": "0"
+  },
+  {
+   "id": "b6853155-eb22-420d-b576-cd50acd2f4a0",
+   "name": "Site Utilities",
+   "code": "UTIL",
+   "status": "active",
+   "expense_count": 0,
+   "total_amount_spent": "0"
+  },
+  {
+   "id": "b965d899-81ca-4da2-aeef-2df75542fb6f",
+   "name": "Subcontract work",
+   "code": "SUB",
+   "status": "active",
+   "expense_count": 0,
+   "total_amount_spent": "0"
+  }
+ ],
+ "/finance/accounts": [],
+ "/finance/costs": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "expenses": {
+   "amount": "0.00",
+   "count": 0
+  },
+  "materials": {
+   "amount": "0.00",
+   "deliveries": 0,
+   "unpriced": 0
+  },
+  "labour": {
+   "amount": "0.00",
+   "man_days": "0",
+   "priced_man_days": "0"
+  },
+  "machines": {
+   "amount": "0.00",
+   "hire": "0.00",
+   "fuel": "0.00",
+   "hours": "0",
+   "litres": "0"
+  },
+  "total": "0.00",
+  "gst": {
+   "claimable": "0.00",
+   "in_cost": "0.00",
+   "in_cost_count": 0
+  },
+  "by_site": []
+ },
+ "/finance/settings": {
+  "base_currency": "INR",
+  "currency_symbol": "₹",
+  "fiscal_year_start": "04-01",
+  "low_float_threshold": "50000.0",
+  "auto_approval_limit": "5000.0",
+  "require_receipt_above": "1000.0",
+  "duplicate_window_hours": 24,
+  "default_tax_rate": "18.0",
+  "enabled_payment_methods": [
+   "bank_transfer",
+   "cash",
+   "upi",
+   "cheque",
+   "card"
+  ],
+  "low_balance_warning_enabled": true,
+  "transfer_receipt_enabled": true,
+  "expense_card_enabled": true,
+  "weekly_digest_enabled": true,
+  "weekly_digest_schedule": "weekly_monday",
+  "tds_enabled": false,
+  "tds_default_pct": "1",
+  "retention_default_pct": "5",
+  "partner_access": false
+ },
+ "/finance/tally/summary": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "source": "books",
+  "ledgers": 0,
+  "groups": 0,
+  "vouchers": 0,
+  "journals": 0,
+  "payments": 0,
+  "receipts": 0,
+  "contra": 0,
+  "sales": 0,
+  "purchases": 0,
+  "manual": 0,
+  "after_close": 0,
+  "gst_split": 0,
+  "gst_not_split": 0
+ },
+ "/finance/vendors": [],
+ "/finance/vendors/papers": {
+  "items": []
+ },
+ "/finance/vendors/payables": {
+  "as_of": "2026-12-30",
+  "partial": false,
+  "totals": {
+   "payable": "0.00",
+   "advance": "0.00",
+   "overdue": "0.00",
+   "unbilled": "0.00",
+   "bills_left": "0.00"
+  },
+  "buckets": {
+   "0_30": "0.00",
+   "31_60": "0.00",
+   "61_90": "0.00",
+   "90_plus": "0.00"
+  },
+  "vendors": []
+ },
+ "/finance/vendors/unbilled": {
+  "as_of": "2026-12-30",
+  "deliveries": [],
+  "totals": {
+   "count": 0,
+   "amount": "0.00",
+   "unpriced": 0,
+   "no_order": 0,
+   "no_supplier": 0
+  }
+ },
+ "/finance/vendors/unlinked-names": [],
+ "/labour/advances": {
+  "items": []
+ },
+ "/labour/advances/balances": {
+  "items": [],
+  "outstanding": 0
+ },
+ "/labour/attendance": {
+  "items": [],
+  "total": 0,
+  "day_totals": [],
+  "lines": {}
+ },
+ "/labour/pay/report": {
+  "by": "payee",
+  "date_from": "2026-12-06",
+  "date_to": "2026-12-30",
+  "rows": [],
+  "totals": {
+   "man_days": 0,
+   "unpriced_man_days": 0,
+   "earned": 0,
+   "to_pay": 0,
+   "paid": 0,
+   "owed": 0,
+   "waiting": 0
+  }
+ },
+ "/labour/pay/summary": {
+  "due": 0,
+  "due_rows": 0,
+  "drafts": 0,
+  "advances_outstanding": 0,
+  "advance_payees": 0
+ },
+ "/labour/reports/statement": {
+  "report_type": "trade_breakdown",
+  "title": "Trade Cost & Man-Day Summary",
+  "subtitle": "Recorded attendance grouped by trade",
+  "generated_at": "2026-12-30T01:21:35.738029Z",
+  "date_from": "2026-12-01",
+  "date_to": null,
+  "total_man_days": 0,
+  "priced_man_days": 0,
+  "unpriced_man_days": 0,
+  "total_cost": 0,
+  "avg_daily_wage": 0,
+  "rows": []
+ },
+ "/labour/teams": {
+  "items": []
+ },
+ "/labour/workers": {
+  "items": [],
+  "total": 0
+ },
+ "/labour/workers/statistics": {
+  "items": [],
+  "total": 0
+ },
+ "/learn/sandbox": {
+  "exists": false,
+  "organization_id": null,
+  "name": null,
+  "created_at": null,
+  "expires_at": null,
+  "today": null
+ },
+ "/lifecycle/projects": [],
+ "/materials": {
+  "items": [],
+  "total": 0
+ },
+ "/materials/categories": {
+  "items": [],
+  "uncategorised": 0
+ },
+ "/materials/inflows": {
+  "items": [],
+  "total": 0
+ },
+ "/materials/outflows": {
+  "items": [],
+  "total": 0
+ },
+ "/materials/stock-counts": {
+  "items": [],
+  "total": 0,
+  "due": [],
+  "last_counted": {}
+ },
+ "/materials/stock-summary": [],
+ "/materials/stock-value": {
+  "as_of": "2026-12-30",
+  "total": "0.00",
+  "items": 0,
+  "unpriced": 0,
+  "slow_moving": 0,
+  "slow_moving_value": "0.00",
+  "by_category": [],
+  "top": [],
+  "rows": []
+ },
+ "/materials/transfers": {
+  "items": [],
+  "total": 0
+ },
+ "/materials/units-of-measure": {
+  "items": [
+   {
+    "id": "8ac0f205-9239-4f3d-911e-e93ffe92f0ab",
+    "code": "bags",
+    "display_name": "Bags",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "c80d9182-d176-462b-b820-7c3ade0e91b0",
+    "code": "boxes",
+    "display_name": "Boxes",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "914f9ec1-0c8c-44f1-87c1-b8c4f99187d4",
+    "code": "brass",
+    "display_name": "Brass",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "fbd6f527-fca8-4da1-b703-42a5875c025f",
+    "code": "bucket",
+    "display_name": "Buckets",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "0197707b-d883-433d-9889-f17a0de49125",
+    "code": "bundle",
+    "display_name": "Bundles",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "61c1cb7a-92a1-4505-ae2a-1078a614ddfa",
+    "code": "cft",
+    "display_name": "Cubic Feet",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "ec4b001f-d2df-4b70-868e-b3de381a7b99",
+    "code": "cum",
+    "display_name": "Cubic Meters",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "e7bb0dd0-065f-49ee-b0c7-e63d1d2a87e5",
+    "code": "drum",
+    "display_name": "Drums",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "c74def11-edb6-40f0-b5ec-7f8ec8663917",
+    "code": "job",
+    "display_name": "Jobs",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "fc374697-8ac2-4ea6-bca4-4bc0a95ccc2f",
+    "code": "kg",
+    "display_name": "Kilograms",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "9533b387-90d6-4919-8aac-6f12717fa041",
+    "code": "litres",
+    "display_name": "Litres",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "3b566983-7269-4033-8821-3b4b881151b5",
+    "code": "load",
+    "display_name": "Loads",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "7efaf7d6-a3d5-4a60-803c-af8d08fa0145",
+    "code": "ls",
+    "display_name": "Lump Sum",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "a3851434-90e1-49a4-86a0-07e4e837dd2d",
+    "code": "m",
+    "display_name": "Meters",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "bcfe0f71-890b-477c-88de-e88285afb22a",
+    "code": "mt",
+    "display_name": "Metric Tons",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "3b846a2f-944d-47fd-bb2c-61989a34c7a4",
+    "code": "month",
+    "display_name": "Months",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "df69a8ac-3429-40ee-916f-84081fc9433a",
+    "code": "nos",
+    "display_name": "Numbers",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "59a8c880-926d-4b7c-8e1e-42f18a22b32a",
+    "code": "percent",
+    "display_name": "Percent",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "a81b3b83-5921-4efb-9202-9aa89f1eb4fb",
+    "code": "pieces",
+    "display_name": "Pieces",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "778fbf01-b97a-433a-872d-5c272d9db09e",
+    "code": "rolls",
+    "display_name": "Rolls",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "fd8a24de-558e-488f-b483-e7b3a1392164",
+    "code": "rft",
+    "display_name": "Running Feet",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "1a4bf2c5-231f-4bb9-9ed6-1824c94e6960",
+    "code": "rm",
+    "display_name": "Running Meters",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "28c8e5bc-3964-4f34-9655-39bef34ca330",
+    "code": "sqft",
+    "display_name": "Square Feet",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "7a5cc1eb-731b-4e86-930c-32794a67857c",
+    "code": "sqm",
+    "display_name": "Square Meters",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "e5376a3f-7cf4-4777-abc5-07212452822a",
+    "code": "tin",
+    "display_name": "Tins",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   },
+   {
+    "id": "9d58d927-a9ee-47c1-b75e-fff5c2646e39",
+    "code": "tons",
+    "display_name": "Tons",
+    "is_active": true,
+    "created_at": "2026-12-29T09:33:02.771805+00:00",
+    "updated_at": "2026-12-29T09:33:02.771805+00:00"
+   }
+  ]
+ },
+ "/me/ai-apps": {
+  "available": false,
+  "allowed": false,
+  "connect_url": "",
+  "apps": []
+ },
+ "/me/preferences": {
+  "reply_language": "manglish",
+  "voice_transcript": false,
+  "start_mode": "free",
+  "ask_start_mode": false,
+  "guide_seen": {},
+  "whatsapp_number": "+91 89040 34838",
+  "sidebar": null
+ },
+ "/procurement/grns": {
+  "items": []
+ },
+ "/procurement/orders": {
+  "items": [],
+  "counts": {
+   "open": 0,
+   "part": 0,
+   "received": 0,
+   "closed": 0,
+   "cancelled": 0,
+   "all": 0,
+   "late": 0,
+   "soon": 0
+  }
+ },
+ "/procurement/rates": {
+  "date_from": "2026-10-02",
+  "date_to": "2026-12-30",
+  "items": [],
+  "summary": {
+   "items": 0,
+   "purchases": 0,
+   "spend": "0.00",
+   "rising": 0,
+   "falling": 0,
+   "above_best": "0.00",
+   "over_order": 0,
+   "over_order_amount": "0.00"
+  }
+ },
+ "/procurement/rates/suppliers/performance": {
+  "weights": {
+   "on_time": 35,
+   "complete": 20,
+   "quality": 25,
+   "price": 20
+  },
+  "items": []
+ },
+ "/procurement/requests": {
+  "items": [],
+  "counts": {
+   "waiting": 0,
+   "ordered": 0,
+   "done": 0,
+   "rejected": 0,
+   "all": 0,
+   "late": 0,
+   "soon": 0,
+   "duplicates": 0
+  }
+ },
+ "/procurement/returns": {
+  "items": [],
+  "total": 0,
+  "counts": {
+   "waiting": 0,
+   "sent": 0,
+   "this_month": 0,
+   "owed_to_you": "0.00"
+  }
+ },
+ "/procurement/rfqs": {
+  "items": [],
+  "total": 0
+ },
+ "/progress/activities": {
+  "items": [],
+  "total": 0
+ },
+ "/progress/issues": {
+  "items": [],
+  "total": 0
+ },
+ "/projects": [],
+ "/quality/checks": {
+  "items": []
+ },
+ "/quality/cubes": {
+  "items": [],
+  "today": "2026-12-30"
+ },
+ "/reports/portfolio": {
+  "scope": "portfolio",
+  "audience": "internal",
+  "period": {
+   "kind": "week",
+   "from": "2026-12-21",
+   "to": "2026-12-27",
+   "days": 7,
+   "label": "Week 52",
+   "range": "21 – 27 Dec 2026"
+  },
+  "previous": {
+   "kind": "week",
+   "from": "2026-12-14",
+   "to": "2026-12-20",
+   "days": 7,
+   "label": "Week 51",
+   "range": "14 – 20 Dec 2026"
+  },
+  "next": {
+   "kind": "week",
+   "from": "2026-12-28",
+   "to": "2027-01-03",
+   "days": 7,
+   "label": "Week 53",
+   "range": "28 Dec 2026 – 3 Jan 2027"
+  },
+  "today": "2026-12-30",
+  "running": false,
+  "generated_at": "2026-12-30T01:21:41+00:00",
+  "headline": {
+   "lead": "No running projects to report on.",
+   "facts": [],
+   "more": []
+  },
+  "kpis": [
+   {
+    "key": "spent",
+    "label": "Spent this week",
+    "value": "—",
+    "note": "0 projects",
+    "tone": "none"
+   },
+   {
+    "key": "man_days",
+    "label": "Man-days",
+    "value": "0",
+    "note": "all projects",
+    "tone": "none"
+   },
+   {
+    "key": "issues",
+    "label": "Open issues",
+    "value": "0",
+    "note": "none serious",
+    "tone": "good"
+   }
+  ],
+  "totals": {
+   "spent": null,
+   "billed": null,
+   "received": null,
+   "owed": null,
+   "overdue": null,
+   "man_days": null,
+   "open_issues": 0,
+   "serious_issues": 0
+  },
+  "need_you": 0,
+  "projects": [],
+  "unavailable": [],
+  "sees_money": true,
+  "has_bills": false
+ },
+ "/reports/schedules": {
+  "schedules": []
+ },
+ "/reports/sent": {
+  "sends": []
+ },
+ "/subcontracts/bills/waiting": [],
+ "/subcontracts/value": {
+  "date_from": "2026-12-01",
+  "date_to": "2026-12-30",
+  "period": {
+   "bills": 0,
+   "passed_first_time": 0,
+   "flagged": 0,
+   "billed": "0.00",
+   "caught": "0.00",
+   "stopped": "0.00",
+   "accepted": "0.00",
+   "waiting": "0.00",
+   "advance_recovered": "0.00",
+   "tds": "0.00"
+  },
+  "all_time": {
+   "bills": 0,
+   "passed_first_time": 0,
+   "flagged": 0,
+   "billed": "0.00",
+   "caught": "0.00",
+   "stopped": "0.00",
+   "accepted": "0.00",
+   "waiting": "0.00",
+   "advance_recovered": "0.00",
+   "tds": "0.00"
+  },
+  "retention_held": "0.00",
+  "examples": []
+ },
+ "/subcontracts/work-orders": {
+  "work_orders": [],
+  "summary": {
+   "open": 0,
+   "drafts": 0,
+   "to_check": 0,
+   "flagged_lines": 0,
+   "value": "0.00",
+   "retention_held": "0.00",
+   "advance_left": "0.00",
+   "payable_now": "0.00"
+  },
+  "with_money": true
+ },
+ "/tasks": {
+  "items": [],
+  "today": "2026-12-30"
+ },
+ "/tasks/summary": {
+  "mine_open": 0,
+  "mine_overdue": 0,
+  "overdue": 0
+ },
+ "/users": [
+  {
+   "id": "03522ee2-68e1-4ceb-8389-9ae872aeb9c7",
+   "email": "empty@test.example",
+   "username": null,
+   "full_name": "Asha Menon",
+   "role": "ADMIN",
+   "whatsapp_number": null,
+   "status": "active",
+   "access_policy": {
+    "mode": "custom_projects",
+    "projects": []
+   }
+  }
+ ]
+}
