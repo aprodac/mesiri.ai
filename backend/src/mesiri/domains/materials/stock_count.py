@@ -70,14 +70,26 @@ def pick_top(rows: list[dict[str, Any]], rates: dict[str, Decimal], n: int = TOP
     return sorted(rows, key=lambda r: -(Decimal(str(r["closing"])) * rates.get(str(r["material_id"]), Decimal(-1))))[:n]
 
 
-def due_message(project_name: str, sites: list[dict[str, Any]]) -> str | None:
+_WORDS = {
+    "english": {"head": "stock count due", "last": "last counted {day}", "never": "never counted",
+                "foot": "Count the stock once every {days} days: Materials › Stock count on the dashboard, or send "
+                        "\"count: cement 92 bags\" once a count is started."},
+    "manglish": {"head": "stock ennenda samayamaayi", "last": "avasaanam enniyathu {day}", "never": "ithuvare enniyittilla",
+                 "foot": "{days} divasathil orikkal stock ennuka: dashboard-il Materials › Stock count, allenkil count "
+                         "thudangiya shesham \"count: cement 92 bags\" ennu ayakkuka."},
+    "malayalam": {"head": "സ്റ്റോക്ക് എണ്ണേണ്ട സമയമായി", "last": "അവസാനം എണ്ണിയത് {day}", "never": "ഇതുവരെ എണ്ണിയിട്ടില്ല",
+                  "foot": "{days} ദിവസത്തിൽ ഒരിക്കൽ സ്റ്റോക്ക് എണ്ണുക: ഡാഷ്ബോർഡിൽ Materials › Stock count, അല്ലെങ്കിൽ കൗണ്ട് "
+                          "തുടങ്ങിയ ശേഷം \"count: cement 92 bags\" എന്ന് അയക്കുക."},
+}
+
+
+def due_message(project_name: str, sites: list[dict[str, Any]], language: str = "english") -> str | None:
     if not sites:
         return None
-    lines = [f"• {s['name']}: " + (f"last counted {s['last'].strftime('%d %b')}" if s["last"] else "never counted")
+    w = _WORDS[language]
+    lines = [f"• {s['name']}: " + (w["last"].format(day=s["last"].strftime("%d %b")) if s["last"] else w["never"])
              for s in sites[:8]]
-    return (f"📋 *{project_name}*: stock count due\n" + "\n".join(lines)
-            + f"\nCount the stock once every {DUE_DAYS} days: Materials › Stock count on the dashboard, or send "
-            "\"count: cement 92 bags\" once a count is started.")
+    return "\n".join([f"📋 *{project_name}*: {w['head']}", *lines, w["foot"].format(days=DUE_DAYS)])
 
 
 async def last_counted(conn: AsyncConnection, organization_id: uuid.UUID) -> dict[str, datetime.date]:
@@ -112,6 +124,7 @@ async def queue_count_reminders(conn: AsyncConnection, organization_id: uuid.UUI
     """Mondays: one note per project to the people who run it, naming the sites due for a count."""
     if today.weekday() != 0:
         return 0
+    from mesiri.application.procurement.alerts import reply_languages
     from mesiri.domains.schedule.reminders import _people
     from mesiri.infrastructure.postgres.repositories.notifications import (
         PostgresNotificationRepository,
@@ -120,17 +133,16 @@ async def queue_count_reminders(conn: AsyncConnection, organization_id: uuid.UUI
     by_project: dict[uuid.UUID, list[dict]] = {}
     for s in await due_sites(conn, organization_id, today):
         by_project.setdefault(s["project_id"], []).append(s)
+    languages = await reply_languages(conn, organization_id)
     repo = PostgresNotificationRepository(conn)
     queued = 0
     for project_id, sites in by_project.items():
-        message = due_message(sites[0]["project_name"], sites)
-        if message is None:
-            continue
         for user_id in await _people(conn, organization_id, project_id, MANAGER_ROLES):
             async with conn.begin_nested():
                 claimed = await repo.claim(
                     organization_id=organization_id, rule_key=RULE, subject_id=f"{project_id}:{user_id}",
                     occurred_on=today, recipient_user_id=user_id, project_id=project_id, site_id=None,
-                    payload={"message": message, "hold_until_window": True, "hold_days": 2})
+                    payload={"message": due_message(sites[0]["project_name"], sites, languages[user_id]),
+                             "hold_until_window": True, "hold_days": 2})
             queued += 1 if claimed else 0
     return queued

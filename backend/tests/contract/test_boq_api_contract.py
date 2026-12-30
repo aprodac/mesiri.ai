@@ -571,7 +571,7 @@ async def test_order_by_uses_the_last_suppliers_lead_time_and_queues_one_note_a_
     async with test_engine.begin() as conn:
         note = (await conn.execute(sa.text("SELECT payload FROM notifications WHERE organization_id = :o AND rule_key = 'material_order_by'"),
                                    {"o": ctx["org"]})).scalar_one()["message"]
-    assert "*Cement*: 40 bags more needed" in note and "Malabar Traders takes 2 days" in note
+    assert "*Cement*: 40 bags koodi venam" in note and "Malabar Traders 2 divasam edukkum" in note
 
 
 # -- DR-06: draft quantities from a drawing ------------------------------------------------------------------------

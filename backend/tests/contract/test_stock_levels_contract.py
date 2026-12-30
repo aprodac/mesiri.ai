@@ -229,12 +229,15 @@ async def test_the_daily_note_goes_once_with_the_draft_links(client, world, test
     await client.put("/materials/stock-levels", headers=w["admin"]["h"],
                      json={"site_id": str(w["block_a"]), "material_id": w["cement"], "min_qty": "100"})
     async with test_engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE users SET reply_language = 'english' WHERE id = :u"), {"u": w["admin"]["id"]})
         assert await queue_reorder_reminders(conn, w["org"], company_today()) == 2  # Meera (admin), Joseph (PM)
         assert await queue_reorder_reminders(conn, w["org"], company_today()) == 0  # once a day
         notes = (await conn.execute(sa.text("SELECT recipient_user_id, payload FROM notifications "
                                             "WHERE rule_key = 'stock_below_minimum'"))).all()
     assert {n.recipient_user_id for n in notes} == {w["admin"]["id"], w["pm"]["id"]}  # never the site engineer
-    message = notes[0].payload["message"]
+    said = {n.recipient_user_id: n.payload["message"] for n in notes}  # ST-15: none chosen is Manglish
+    assert "Block A-il 1 item minimum-il thaazhe" in said[w["pm"]["id"]]
+    message = said[w["admin"]["id"]]
     assert "1 item below minimum at Block A" in message and "Cement OPC 53 40 bags (min 100), order 160" in message
     assert f"reorder={w['block_a']}&make=request" in message and f"reorder={w['block_a']}&make=rfq" in message
 

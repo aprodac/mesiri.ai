@@ -12,7 +12,7 @@ material request already has it for that site: someone is already buying it.
 **The daily note** (``queue_reorder_reminders``), one per project and person a day, to the people who run the project
 (owner, admin, project manager on it), queued like the other reminders (``application/procurement/alerts``): the
 items below minimum and not covered, per site, with two links that open Materials > Stock with a draft request or a
-draft RFQ already holding the reorder quantities. English only for now, like the material plan's note (MP-03).
+draft RFQ already holding the reorder quantities. In each person's reply language (ST-15).
 """
 
 from __future__ import annotations
@@ -162,26 +162,45 @@ def draft_link(base: str, site_id: str, make: str) -> str:
     return f"{base}/materials?{urlencode({'view': 'stock', 'reorder': site_id, 'make': make})}"
 
 
-def note(project_name: str, rows: list[dict[str, Any]], base: str) -> str | None:
+_WORDS = {
+    "english": {
+        "title": "stock below minimum", "one": "1 item below minimum at {site}", "many": "{n} items below minimum at {site}",
+        "line": "• {material} {closing} {unit} (min {least}), order {order}", "more": "• and {n} more",
+        "request": "Make request", "rfq": "Get quotes"},
+    "manglish": {
+        "title": "stock minimum-il thaazhe", "one": "{site}-il 1 item minimum-il thaazhe",
+        "many": "{site}-il {n} items minimum-il thaazhe",
+        "line": "• {material} {closing} {unit} (minimum {least}), {order} order cheyyuka", "more": "• pinne {n} ennam koodi",
+        "request": "Request undaakkaan", "rfq": "Quote chodikkaan"},
+    "malayalam": {
+        "title": "സ്റ്റോക്ക് മിനിമത്തിലും താഴെ", "one": "{site}-ൽ 1 ഐറ്റം മിനിമത്തിലും താഴെ",
+        "many": "{site}-ൽ {n} ഐറ്റങ്ങൾ മിനിമത്തിലും താഴെ",
+        "line": "• {material} {closing} {unit} (മിനിമം {least}), {order} ഓർഡർ ചെയ്യുക", "more": "• പിന്നെ {n} എണ്ണം കൂടി",
+        "request": "റിക്വസ്റ്റ് ഉണ്ടാക്കാൻ", "rfq": "ക്വട്ടേഷൻ ചോദിക്കാൻ"},
+}
+
+
+def note(project_name: str, rows: list[dict[str, Any]], base: str, language: str = "english") -> str | None:
     """The day's note for one project: per site, the items below minimum that nothing is buying yet."""
     rows = [r for r in rows if r["covered_by"] is None]
     if not rows:
         return None
+    w = _WORDS[language]
     by_site: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
         by_site.setdefault(r["site_id"], []).append(r)
     parts = []
     for site_id, items in by_site.items():
         n = len(items)
-        head = f"⚠️ *{n} {'item' if n == 1 else 'items'} below minimum at {items[0]['site_name']}*"
-        listed = [f"• {r['material']} {r['closing']} {r['unit']} (min {r['min_qty']}), order {r['to_order']}"
-                  for r in items[:NOTE_ITEMS]]
+        head = f"⚠️ *{w['one' if n == 1 else 'many'].format(n=n, site=items[0]['site_name'])}*"
+        listed = [w["line"].format(material=r["material"], closing=r["closing"], unit=r["unit"], least=r["min_qty"],
+                                   order=r["to_order"]) for r in items[:NOTE_ITEMS]]
         if n > NOTE_ITEMS:
-            listed.append(f"• and {n - NOTE_ITEMS} more")
+            listed.append(w["more"].format(n=n - NOTE_ITEMS))
         parts.append("\n".join([head, *listed,
-                                f"Make request: {draft_link(base, site_id, 'request')}",
-                                f"Get quotes: {draft_link(base, site_id, 'rfq')}"]))
-    return f"📦 *{project_name}*: stock below minimum\n\n" + "\n\n".join(parts)
+                                f"{w['request']}: {draft_link(base, site_id, 'request')}",
+                                f"{w['rfq']}: {draft_link(base, site_id, 'rfq')}"]))
+    return f"📦 *{project_name}*: {w['title']}\n\n" + "\n\n".join(parts)
 
 
 async def below_minimum(conn: AsyncConnection, organization_id: uuid.UUID, today: datetime.date, *,
@@ -221,6 +240,7 @@ async def below_minimum(conn: AsyncConnection, organization_id: uuid.UUID, today
 
 async def queue_reorder_reminders(conn: AsyncConnection, organization_id: uuid.UUID, today: datetime.date) -> int:
     """The day's below-minimum note to the people who run each project (one per project and person a day)."""
+    from mesiri.application.procurement.alerts import reply_languages
     from mesiri.domains.reports.period.send import dashboard_url
     from mesiri.domains.schedule.reminders import _people
     from mesiri.infrastructure.postgres.repositories.notifications import (
@@ -231,11 +251,11 @@ async def queue_reorder_reminders(conn: AsyncConnection, organization_id: uuid.U
     by_project: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
         by_project.setdefault(r["project_id"], []).append(r)
+    languages = await reply_languages(conn, organization_id)
     repo = PostgresNotificationRepository(conn)
     queued = 0
     for project_id, items in by_project.items():
-        message = note(items[0]["project_name"], items, dashboard_url())
-        if message is None:
+        if all(r["covered_by"] is not None for r in items):
             continue
         pid = uuid.UUID(project_id)
         for user_id in await _people(conn, organization_id, pid, MANAGER_ROLES):
@@ -243,6 +263,7 @@ async def queue_reorder_reminders(conn: AsyncConnection, organization_id: uuid.U
                 claimed = await repo.claim(
                     organization_id=organization_id, rule_key=RULE, subject_id=f"{project_id}:{user_id}",
                     occurred_on=today, recipient_user_id=user_id, project_id=pid, site_id=None,
-                    payload={"message": message, "hold_until_window": True, "hold_days": 1})
+                    payload={"message": note(items[0]["project_name"], items, dashboard_url(), languages[user_id]),
+                             "hold_until_window": True, "hold_days": 1})
             queued += 1 if claimed else 0
     return queued
