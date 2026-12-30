@@ -26,6 +26,7 @@ from mesiri.authorization.roles import may_manage_money, may_view_expenses
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared import clock
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.domains.vendors import documents as papers
 from mesiri.domains.vendors import ledger
 from mesiri.domains.vendors.details import (
@@ -654,6 +655,7 @@ async def _apply(conn: AsyncConnection, auth: AuthorizationContext, advance_id: 
 
 
 @router.post("/{vendor_id}/payments", status_code=201)
+@once("pay_supplier")
 async def pay_vendor(
     vendor_id: uuid.UUID,
     body: PayVendorRequest,

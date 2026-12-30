@@ -716,7 +716,7 @@ class PostgresDprRepository:
         labour_query = text(
             f"""
             SELECT lar.id AS report_id, lal.worker_name, lal.trade, lal.headcount,
-                   lal.daily_wage, lal.contractor
+                   lal.daily_wage, lal.contractor, lal.attendance_status
             FROM labour_attendance_lines lal
             JOIN labour_attendance_reports lar ON lar.id = lal.report_id
             WHERE lar.organization_id = :org_id
@@ -746,7 +746,7 @@ class PostgresDprRepository:
                 text(
                     f"""
                     SELECT lar.id AS report_id, lal.worker_name, lal.trade, lal.headcount,
-                           lal.daily_wage, lal.contractor
+                           lal.daily_wage, lal.contractor, lal.attendance_status
                     FROM labour_attendance_lines lal
                     JOIN labour_attendance_reports lar ON lar.id = lal.report_id
                     WHERE lar.organization_id = :org_id
@@ -1549,10 +1549,12 @@ class PostgresDprRepository:
         does. `open_issues` is everything still open on the site, not only
         today's. `materials`, `issues_today` and `progress_updates` (on work
         started earlier) are the day's other entries (WEB-32): a site that
-        sent only those has still reported."""
+        sent only those has still reported. `absent` (MOB-23) is the people marked absent: never in `workers`, but a
+        site that sent only them has reported too."""
         from mesiri.infrastructure.postgres.repositories.workforce import (
             counted_line_sql,
             live_report_sql,
+            on_site_sql,
         )
 
         where = ["s.organization_id = :org_id", "s.status = 'active'"]
@@ -1601,7 +1603,8 @@ class PostgresDprRepository:
                         GROUP BY a.site_id
                     ), labour AS (
                         SELECT lar.site_id,
-                               sum(COALESCE(NULLIF(lal.headcount, 0), 1)) AS workers,
+                               sum({on_site_sql("lal")}) AS workers,
+                               count(*) FILTER (WHERE lal.attendance_status = 'absent') AS absent,
                                max(lar.created_at) AS last_at
                         FROM labour_attendance_lines lal
                         JOIN labour_attendance_reports lar ON lar.id = lal.report_id
@@ -1657,6 +1660,7 @@ class PostgresDprRepository:
                            COALESCE(LOWER(dr.status::text), 'draft') AS status,
                            dr.missing_sections, dr.site_working,
                            COALESCE(labour.workers, 0) AS workers,
+                           COALESCE(labour.absent, 0) AS absent,
                            COALESCE(acts.work_items, 0) AS work_items,
                            COALESCE(photos.photos, 0) AS photos,
                            COALESCE(issues.open_issues, 0) AS open_issues,
@@ -1694,7 +1698,7 @@ class PostgresDprRepository:
             if isinstance(day["missing_sections"], str):
                 day["missing_sections"] = json.loads(day["missing_sections"])
             for key in (
-                "workers", "work_items", "photos", "open_issues",
+                "workers", "absent", "work_items", "photos", "open_issues",
                 "materials", "issues_today", "progress_updates",
             ):
                 day[key] = int(day[key] or 0)

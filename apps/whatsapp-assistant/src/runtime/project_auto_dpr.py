@@ -162,7 +162,8 @@ async def _unconfirmed_updates(
                            -- DPR-08: a site that sent only workers, materials or issues
                            -- has reported too, not only one with work done.
                            COALESCE((v.payload ->> 'activity_count')::int, 0)
-                           + CASE WHEN COALESCE((v.payload -> 'labour' ->> 'headcount')::int, 0) > 0
+                           + CASE WHEN COALESCE((v.payload -> 'labour' ->> 'headcount')::int, 0)
+                                       + COALESCE((v.payload -> 'labour' ->> 'absent_count')::int, 0) > 0
                                   THEN 1 ELSE 0 END
                            + CASE WHEN jsonb_typeof(v.payload -> 'materials') = 'array'
                                   THEN jsonb_array_length(v.payload -> 'materials') ELSE 0 END

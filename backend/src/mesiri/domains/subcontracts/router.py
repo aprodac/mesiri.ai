@@ -32,6 +32,7 @@ from mesiri.authorization.roles import (
 )
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.media import require_our_photo
+from mesiri.domains.shared.once import once
 from mesiri.domains.subcontracts import rules, store
 from mesiri.http.activity import saves_nothing
 from mesiri.infrastructure.postgres.dependency import get_db_conn
@@ -247,6 +248,7 @@ async def _vendor_for(conn: AsyncConnection, auth: AuthorizationContext, body: W
 
 
 @router.post("/work-orders", status_code=201)
+@once("create_work_order")
 async def create_work_order(body: WorkOrderIn, auth_context: AuthorizationContext = Depends(get_auth_context),
                             conn: AsyncConnection = Depends(get_db_conn)):
     """A work order for a subcontractor: lines from the BOQ or typed, agreed rate and quantity, retention, advance."""
@@ -372,6 +374,7 @@ async def _may_record(conn: AsyncConnection, auth: AuthorizationContext, wo: dic
 
 
 @router.post("/work-orders/{wo_id}/measurements", status_code=201)
+@once("measure_work")
 async def add_measurement(wo_id: uuid.UUID, body: MeasurementIn, auth_context: AuthorizationContext = Depends(get_auth_context),
                           conn: AsyncConnection = Depends(get_db_conn)):
     """Work done on a line, measured or reported on site. More than the line agreed is saved and flagged."""
@@ -586,6 +589,7 @@ async def check_bill(wo_id: uuid.UUID, body: BillIn, auth_context: Authorization
 
 
 @router.post("/work-orders/{wo_id}/bills", status_code=201)
+@once("record_subcontract_bill")
 async def record_bill(wo_id: uuid.UUID, body: BillIn, auth_context: AuthorizationContext = Depends(get_auth_context),
                       conn: AsyncConnection = Depends(get_db_conn)):
     """A subcontractor's bill on a work order: an expense (unpaid) with the quantity per line, checked against the work
@@ -798,6 +802,7 @@ class AdvanceIn(BaseModel):
 
 
 @router.post("/work-orders/{wo_id}/advance", status_code=201)
+@once("give_subcontract_advance")
 async def give_advance(wo_id: uuid.UUID, body: AdvanceIn, auth_context: AuthorizationContext = Depends(get_auth_context),
                        conn: AsyncConnection = Depends(get_db_conn)):
     """An advance to the subcontractor against this work order: money leaves the account now (the supplier ledger's

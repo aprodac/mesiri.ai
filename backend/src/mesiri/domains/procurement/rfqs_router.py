@@ -47,6 +47,7 @@ from mesiri.domains.procurement.router import _one as one_request
 from mesiri.domains.procurement.router import _visible
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 
 router = APIRouter(prefix="/procurement/rfqs", tags=["procurement"], dependencies=[Depends(require_module("materials"))])
@@ -271,6 +272,7 @@ def _with_request(ref: str, asked: list[RfqLineIn], said: list[RfqLineIn]) -> li
 
 
 @router.post("", status_code=201)
+@once("ask_for_quotes")
 async def create_rfq(body: RfqCreate, auth_context: AuthorizationContext = Depends(get_auth_context),
                      conn: AsyncConnection = Depends(get_db_conn)):
     """Ask suppliers for quotes. From a site's request (``request_id``): its site, and per item what is still to buy.

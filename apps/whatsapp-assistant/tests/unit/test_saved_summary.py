@@ -34,6 +34,12 @@ def _draft(action: DraftActionType, fields: dict) -> DraftActionV2:
             {"lines": [{"trade": "mason", "headcount": 6}, {"trade": "helper", "headcount": 10}]},
             "16 workers (6 mason, 10 helper)",
         ),
+        (  # MOB-23: someone marked absent is told, never counted
+            DraftActionType.RECORD_LABOUR_ATTENDANCE,
+            {"lines": [{"worker_name": "Ravi", "trade": "mason", "headcount": 1},
+                       {"worker_name": "Anu", "trade": "helper", "headcount": 1, "attendance_status": "absent"}]},
+            "1 worker (1 mason), 1 absent",
+        ),
         (
             DraftActionType.RECORD_LABOUR_ATTENDANCE,
             {"lines": [{"worker_name": "Ravi", "trade": "mason", "headcount": 1}]},

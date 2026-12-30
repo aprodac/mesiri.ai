@@ -1,31 +1,22 @@
 import * as React from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { tradeName } from '../../src/lib/attendance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardPen, Keyboard, Mic } from 'lucide-react-native'
+import { Camera, ClipboardPen, Images, Keyboard, Mic } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { fetchSiteDay, setConditions, type Weather } from '../../src/lib/mesiri'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
 import { amount, reportOf, SECTION_CATEGORY, sectionTitle, SECTIONS, words, type Section } from '../../src/lib/day'
 import { ApiError } from '../../src/lib/api'
+import { FORMS } from '../../src/lib/forms'
 import { kept } from '../../src/lib/kept'
+import { PhotoStrip, useDayPhotos } from '../../src/components/PhotoStrip'
 import { BackHeader, Button, Card, CategoryTile, Chip, Label, Loading, Notice, Screen, SectionHead, StateMark } from '../../src/components/ui'
-import { DayPhotos } from '../../src/components/DayPhotos'
-import { OpenProblems } from '../../src/components/OpenProblems'
 import { colors, family, font, space } from '../../src/theme'
 
 // One row of Today opened: what was told for it today, and the way to tell more (speak or type).
 // Weather is a direct tap, saved through the site day's own route (PATCH conditions).
-
-/** MOB-05: the rows with a form of their own (the rest are told by voice or typed to Mesiri). */
-const FORMS: Partial<Record<Section, Href>> = {
-  labour: '/attendance',
-  work: '/work',
-  received: { pathname: '/form/[kind]', params: { kind: 'received' } },
-  used: { pathname: '/form/[kind]', params: { kind: 'used' } },
-  issues: { pathname: '/form/[kind]', params: { kind: 'problem' } },
-}
 
 const num = (v: string | null | undefined) => Number(v ?? 0) || 0
 const show = (n: number) => (Number.isInteger(n) ? String(n) : String(+n.toFixed(2)))
@@ -55,6 +46,8 @@ export default function DaySection() {
   const siteId = current?.site.id
   const day = useQuery({ queryKey: ['site-day', siteId, date], queryFn: kept(`site-day:${siteId}:${date}`, () => fetchSiteDay(siteId as string, date)), enabled: !!siteId })
 
+  const photos = useDayPhotos(section === 'photos' ? current?.project.id : undefined, siteId, date)
+
   const conditions = useMutation({
     mutationFn: (body: { weather?: Weather; site_working?: 'full' | 'half' | 'none' }) => setConditions(siteId as string, date, body),
     onSuccess: () => client.invalidateQueries({ queryKey: ['site-day'] }),
@@ -75,9 +68,13 @@ export default function DaySection() {
       for (const m of report.materials.filter((x) => num(x[section]) > 0)) {
         lines.push({ title: `${show(num(m[section]))} ${m.unit ?? ''} ${m.material_name ?? ''}`, detail: m.closing !== null ? `Stock ${show(num(m.closing))} ${m.unit ?? ''}` : null })
       }
+    } else if (section === 'photos') {
+      const n = day.data.day?.photos ?? report.evidence_count
+      if (n) lines.push({ title: t.photosToday(n) })
     }
   }
   const report = day.data ? reportOf(day.data) : null
+  const workToday = (day.data?.items ?? []).filter((i) => i.section === 'work')
 
   return (
     <Screen>
@@ -101,14 +98,11 @@ export default function DaySection() {
               ))}
             </View>
             {conditions.isError ? <Text style={{ color: colors.danger }}>{conditions.error instanceof ApiError ? conditions.error.message : t.couldNotLoad}</Text> : null}
-            {report.conditions.tomorrow_plan ? <Text style={font.small}>Tomorrow: {report.conditions.tomorrow_plan}</Text> : null}
+            {report.conditions.tomorrow_plan ? <Text style={font.small}>{t.siteDay.tomorrow}: {report.conditions.tomorrow_plan}</Text> : null}
           </Card>
         ) : null}
 
-        {section === 'photos' && current && day.data ? <DayPhotos projectId={current.project.id} siteId={current.site.id} date={date} works={day.data.items.filter((i) => i.section === 'work')} /> : null}
-        {section === 'issues' && current ? <OpenProblems projectId={current.project.id} siteId={current.site.id} /> : null}
-
-        {section !== 'conditions' && section !== 'photos' && day.isSuccess ? (
+        {section !== 'conditions' && day.isSuccess ? (
           lines.length ? (
             <View style={{ gap: space.sm }}>
               <SectionHead label={t.toldToday} count={lines.length} />
@@ -131,7 +125,40 @@ export default function DaySection() {
           )
         ) : null}
 
+        {photos.data?.length ? <PhotoStrip photos={photos.data} size={148} /> : null}
+
+        {section === 'photos' && workToday.length ? (
+          <View style={{ gap: space.sm }}>
+            <SectionHead label={t.workPhotos.toToday} />
+            <Card>
+              {workToday.map((w, i) => {
+                const name = words(w.title) || t.workDone
+                return (
+                  <Pressable
+                    key={w.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.workPhotos.add}: ${name}`}
+                    onPress={() => router.push({ pathname: '/work-photos', params: { work: w.id, name } })}
+                    style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}
+                  >
+                    <CategoryTile cat="work" size={34} />
+                    <Text style={[styles.title, { flex: 1 }]}>{name}</Text>
+                    <Camera size={22} color={colors.ink} strokeWidth={1.9} />
+                  </Pressable>
+                )
+              })}
+            </Card>
+          </View>
+        ) : null}
+
         <SectionHead label={t.tellMore} />
+        {section === 'photos' ? (
+          <>
+            <Button kind="accent" label={t.takePhoto} icon={<Camera size={20} color={colors.onBrand} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'camera' } })} />
+            <Button kind="secondary" label={t.fromPhone} icon={<Images size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'library' } })} />
+            <Text style={font.small}>{t.photoHelp}</Text>
+          </>
+        ) : null}
         {FORMS[section] ? (
           <Button
             kind="accent"

@@ -15,6 +15,7 @@ import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium'
 import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold'
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium'
+import { look } from '../src/lib/look'
 import { colors } from '../src/theme'
 
 const queryClient = new QueryClient({
@@ -43,8 +44,19 @@ function Gate() {
       <Stack.Screen name="quick-add" options={{ presentation: 'transparentModal', animation: 'fade' }} />
       <Stack.Screen name="day/[section]" />
       <Stack.Screen name="attendance" />
-      <Stack.Screen name="work" />
+      <Stack.Screen name="work-photos" />
       <Stack.Screen name="approval/[kind]" />
+      <Stack.Screen name="activity/[id]" />
+      <Stack.Screen name="task/[id]" />
+      <Stack.Screen name="problem/[id]" />
+      <Stack.Screen name="site-today" />
+      <Stack.Screen name="close" />
+      <Stack.Screen name="order/[id]" />
+      <Stack.Screen name="count" />
+      <Stack.Screen name="machines" />
+      <Stack.Screen name="expense" />
+      <Stack.Screen name="history" />
+      <Stack.Screen name="drawings" />
       <Stack.Screen name="duty" />
       <Stack.Screen name="team/index" />
       <Stack.Screen name="team/[user]" />
@@ -74,7 +86,7 @@ export default function RootLayout() {
             <SiteProvider>
               <OutboxProvider>
                 <DutyProvider>
-                  <StatusBar style="dark" />
+                  <StatusBar style={look === 'dusk' ? 'light' : 'dark'} />
                   <Gate />
                 </DutyProvider>
               </OutboxProvider>

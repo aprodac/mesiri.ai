@@ -9,7 +9,7 @@ import { CategoryTile, Label } from '../src/components/ui'
 import { colors, family, font, radius, space, type Category } from '../src/theme'
 
 // MOB-16: the quick add sheet (hold the mic, or Add on Today): each kind of entry in one tap, the site already right.
-// Kinds without a form yet (machines) go through Speak, which takes them already.
+// A photo opens the camera (MOB-17).
 
 export default function QuickAdd() {
   const { t } = useWords()
@@ -19,11 +19,13 @@ export default function QuickAdd() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const kinds: { cat: Category; label: string; to: Href }[] = [
     { cat: 'people', label: t.attendance, to: '/attendance' },
-    { cat: 'work', label: t.workDone, to: '/work' },
-    { cat: 'photo', label: t.photos, to: { pathname: '/day/[section]', params: { section: 'photos' } } },
+    { cat: 'work', label: t.workDone, to: { pathname: '/form/[kind]', params: { kind: 'work' } } },
     { cat: 'material', label: t.materialsIn, to: { pathname: '/form/[kind]', params: { kind: 'received' } } },
     { cat: 'material', label: t.materialsUsed, to: { pathname: '/form/[kind]', params: { kind: 'used' } } },
     { cat: 'problem', label: t.problems, to: { pathname: '/form/[kind]', params: { kind: 'problem' } } },
+    { cat: 'photo', label: t.photo, to: { pathname: '/speak', params: { photo: 'camera' } } },
+    { cat: 'machine', label: t.machines.title, to: '/machines' },
+    { cat: 'money', label: t.expense.title, to: '/expense' },
     { cat: 'weather', label: t.weather, to: { pathname: '/day/[section]', params: { section: 'conditions' } } },
   ]
   return (
@@ -44,7 +46,7 @@ export default function QuickAdd() {
           ))}
           <Pressable accessibilityRole="button" onPress={() => router.replace('/speak')} style={({ pressed }) => [styles.tile, styles.speak, pressed && { opacity: 0.8 }]}>
             <View style={styles.mic}>
-              <Mic size={20} color={colors.ink} strokeWidth={2.2} />
+              <Mic size={20} color={colors.onBrand} strokeWidth={2.2} />
             </View>
             <Text style={styles.name}>{t.speakToMesiri}</Text>
           </Pressable>

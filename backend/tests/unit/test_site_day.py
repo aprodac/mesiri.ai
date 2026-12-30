@@ -550,6 +550,7 @@ async def test_site_days_carry_live_counts_as_numbers_and_parsed_missing_section
         "missing_sections": '{"blocking": ["labour"], "optional": []}',
         "site_working": None,
         "workers": None,
+        "absent": None,
         "work_items": 4,
         "photos": 0,
         "open_issues": 2,
@@ -570,7 +571,8 @@ async def test_site_days_carry_live_counts_as_numbers_and_parsed_missing_section
     assert (day["workers"], day["work_items"], day["open_issues"]) == (0, 4, 2)
     assert (day["materials"], day["issues_today"], day["progress_updates"]) == (3, 0, 1)
     sql, params = conn.calls[0]
-    assert "COALESCE(NULLIF(lal.headcount, 0), 1)" in sql  # same per-line rule as the DPR
+    # Same per-line rule as the DPR, and nobody marked absent (MOB-23).
+    assert "lal.attendance_status = 'absent' THEN 0 ELSE COALESCE(NULLIF(lal.headcount, 0), 1)" in sql
     assert "project_ids" not in params
 
 

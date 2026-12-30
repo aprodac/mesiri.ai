@@ -43,6 +43,7 @@ from mesiri.domains.procurement.router import _tell_requester, _visible
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared import clock
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 from mesiri_contracts.common.storage import ObjectStoragePort
@@ -312,6 +313,7 @@ async def with_photo_links(object_storage: ObjectStoragePort, grns: list[dict]) 
 
 
 @router.post("", status_code=201)
+@once("place_order")
 async def create_order(body: OrderCreate, auth_context: AuthorizationContext = Depends(get_auth_context),
                        conn: AsyncConnection = Depends(get_db_conn)):
     """Place an order. If an open order in the project already has one of these materials, nothing is saved and a
@@ -474,6 +476,7 @@ async def reopen_order(order_id: uuid.UUID, auth_context: AuthorizationContext =
 
 
 @router.post("/{order_id}/receive", status_code=201)
+@once("receive_order")
 async def receive_order(order_id: uuid.UUID, body: Receive,
                         auth_context: AuthorizationContext = Depends(get_auth_context),
                         conn: AsyncConnection = Depends(get_db_conn),

@@ -1,6 +1,6 @@
 # Mesiri mobile app (site engineer)
 
-The site engineer's day on a phone: **Today** (the site's day as rows), **Site** (stock), **Requests**, **More**,
+The site engineer's day on a phone: **Today** (the site's day as rows), **Work** (the week's plan, tasks, problems), **Stock**, **More**,
 and the mic in the middle of the bottom bar that speaks to the same Mesiri as WhatsApp.
 Design and build order: [docs/plans/mobile-site-engineer-plan.md](../../docs/plans/mobile-site-engineer-plan.md)
 (tracker section MOB).
@@ -42,25 +42,28 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 - **Type:** Archivo Narrow headings (swap in `family`), Archivo text, JetBrains Mono for figures and references.
   Malayalam falls back to the phone's Noto Sans.
 
-## Work done, photos and problems (MOB-17, part of MOB-18, 29 Dec 2026)
-
-- **Work done** (`app/work.tsx`): which work (the names this site already uses are one tap), photos, how much, where (the project's floors and rooms), finished or still going on. It posts to `/progress/activities`, as the dashboard does; no AI reads it.
-- **Photos** always belong to a piece of work. Each is made small on the phone (under 700 KB) and sent on its own to `POST /progress/activities/{id}/photos` (the route the dashboard uses, WEB-106) after the work is saved. With no signal the work and its photos wait in the outbox; when the work is saved its photos take its place there in one step, so none is lost; the server names a photo by its contents, so none is added twice.
-- **Problems** lists everything still open at the site, from any day, with Solved. Solved needs signal.
-- The parts every form shares (field, field mic, inputs) are in `src/components/fields.tsx`.
-
 ## Attendance and quick add (MOB-16, 29 Dec 2026)
 
 - **Quick add**: hold the mic, or Add on Today. Machines have no form yet: they go through Speak.
+- **Camera** (MOB-17): Photo on Quick add, the camera on Speak (hold it to choose from the phone), Photos and Today. The photo is shrunk to 1600 px, sent through the outbox to `POST /assistant/messages/photo`, and Mesiri shows what it read, to Save.
+- **Photos by hand** (MOB-29): on the Work done form, or on today's work from the Photos page (`app/work-photos.tsx`). No AI reads
+  them. The outbox saves the work, then sends each photo by itself (`photoUris`) to `/progress/activities/{id}/photos`.
 - **Attendance** opens on what was told today, else on the last crew (up to 14 days back), and saves one report that
   restates the day and corrects the latest one. Overtime and work done are never copied from an earlier day; wages are
   kept but not shown. A trade another of today's reports also says can't go below 1 (the server would still count it).
 - A save made with no signal is reopened from the phone and replaced, so the day is sent once.
 
+## Work (MOB-18, 30 Dec 2026)
+
+- `src/lib/work.ts`: the week's plan (`weekPlan`: started or starting by Sunday, not finished; an activity on no site
+  shows at every site), my tasks, open problems. All the dashboard's own routes.
+- Work done told from a plan line carries that line's own name and unit, so the server puts it on that BOQ line.
+- Moving a task and closing a problem use `components/Decision.tsx`, as approvals do: never queued offline.
+
 ## Approvals (MOB-24, 29 Dec 2026)
 
-- Office roles (`isOffice` in `src/lib/approvals.ts`) have an **Approvals** tab; site roles have **Requests** there. The
-  other one is under More. What a person may see and decide is always the API's (`GET /approvals/waiting`).
+- Office roles (`isOffice` in `src/lib/approvals.ts`) have an **Approvals** tab; site roles have **Work** there. The
+  other one is under More, and so is Requests. What a person may see and decide is always the API's (`GET /approvals/waiting`).
 - `app/approval/[kind].tsx` is one page for every kind: the facts read fresh, then the decision, through the module's own
   route. No button until the facts have loaded. Decisions are never put in the outbox: they move money and stock.
 - Client bills, labour on the BOQ and stock counts are listed, and decided on the dashboard.
@@ -81,3 +84,30 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 
 `react`, `react-dom` and `react-native` are pinned to what Expo 54 expects (19.1.0 / 0.81.5); the dashboard
 uses a newer React, and a mismatch renders nothing.
+
+## Today, Stock, Machines and Close the day (MOB-15, 19, 20, 21; 30 Dec 2026)
+
+- **Deliveries** (`app/order/[id].tsx`): `POST /procurement/orders/{id}/receive`, opened on what is still to come. "More than ordered" comes back as a question with its own button.
+- **Stock count** (`app/count.tsx`): the dashboard's own count; with `?id` it is the one opened from Approvals.
+- **Machines** (`app/machines.tsx`): `POST /equipment/logs`; the day's figures replace each other.
+- **Close the day** (`app/close.tsx`): reads `GET /dpr/projects/{id}/day`, sends with the same route the dashboard uses.
+- **Sent twice, saved once** (MOB-12): every form save carries its `Idempotency-Key`. A 409 is retried only while the first send is still running; any other is shown.
+- **Expense** (`app/expense.tsx`): `POST /expenses`, then the photo to its attachments (`photoTo` in the outbox: the record's key gives the same record if the signal goes between the two).
+- **Past days** (`app/history.tsx`) and **Drawings** (`app/drawings.tsx`): read only.
+
+## Today for the office (MOB-25)
+
+`app/(app)/index.tsx` shows `SiteToday` to a site role and `OfficeToday` to an owner, admin, project manager or accounts. Its figures (`src/lib/office.ts`) are the reads of the dashboard's `role-home.tsx`; keep the two in step.
+
+## Looks (MOB-22)
+
+Normal, Sunlight and Dark are three sets of the same colours in `src/theme.ts`. Use `solid`, `hero` or `alarm` for a fill under white words and `onBrand` for words on yellow; `ink` and `blueprint` are for words and lines and turn light in Dark.
+
+## Android build (MOB-11, not run yet)
+
+Needs an Expo account (and the Play Store account only for the second):
+
+```bash
+npx eas-cli build --profile preview --platform android      # an APK to install on a phone
+npx eas-cli build --profile production --platform android   # the store's bundle
+```

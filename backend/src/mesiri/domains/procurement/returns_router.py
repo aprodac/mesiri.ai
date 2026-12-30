@@ -44,6 +44,7 @@ from mesiri.domains.procurement.orders_router import ChallanPhoto, _vendor
 from mesiri.domains.procurement.router import _visible
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 from mesiri_contracts.common.storage import ObjectStoragePort
@@ -307,6 +308,7 @@ async def _last_delivery(conn: AsyncConnection, auth: AuthorizationContext, vend
 
 
 @router.post("", status_code=201)
+@once("return_to_supplier")
 async def create_return(body: ReturnIn, auth_context: AuthorizationContext = Depends(get_auth_context),
                         conn: AsyncConnection = Depends(get_db_conn),
                         object_storage: ObjectStoragePort = Depends(get_object_storage)):

@@ -150,6 +150,15 @@ def slip_for(entries: list[PendingWrite], ctx: Any, names: tuple[dict, dict], no
     return Slip(site=site, when=when, lines=lines)
 
 
+def _absent(line: dict[str, Any]) -> bool:
+    """MOB-23: a line for someone who did not come. It is saved, and never counted as a worker."""
+    return line.get("attendance_status") == "absent"
+
+
+def _came(line: dict[str, Any]) -> str:
+    return "absent" if _absent(line) else str(int(line.get("headcount") or 1))
+
+
 def _plural(trade: str, count: int) -> str:
     """"Helper" -> "Helpers" for more than one ("Mason" -> "Masons"); a word already plural stays."""
     return trade if count == 1 or trade.endswith("s") else f"{trade}s"
@@ -193,22 +202,22 @@ def _line(number: int, entry: PendingWrite, material: dict[str, str], unit: dict
                         unit.get(str(body.get("unit_id")), ""), new=raw.startswith(NEW))
     if tool == "record_attendance":
         rows = [ln for ln in body.get("lines") or [] if isinstance(ln, dict)]
-        total = sum(int(ln.get("headcount") or 1) for ln in rows)
+        total = sum(int(ln.get("headcount") or 1) for ln in rows if not _absent(ln))
         trades = [str(ln.get("worker_name") or ln.get("trade") or "worker").strip() for ln in rows]
         if body.get("corrects_report_id"):
             # WA-301: a correction of a saved report is drawn as a change, never as new workers ("Mason 10" on an
             # "add 2 plumbers" card read as ten more masons). The code's own line says what changes and what stays.
             changes, _, kept = entry.summary.removeprefix("✏️").strip().partition(" · ")
             if not entry.summary.startswith("✏️"):
-                changes = " · ".join(f"{t.title()} {int(ln.get('headcount') or 1)}"
+                changes = " · ".join(f"{t.title()} {_came(ln)}"
                                      for t, ln in zip(trades, rows, strict=True))
                 return SlipLine(number, "labour", "Replace saved workers", _clean(changes, 70), str(total))
             note = changes + (f" · no change: {kept}" if kept else "")
             return SlipLine(number, "labour", "Change saved workers", _clean(note, 70), f"now {total}")
         if len(rows) == 1:
             title = trades[0] if rows[0].get("worker_name") else _plural(trades[0].title(), total)
-            return SlipLine(number, "labour", title, "at work", str(total))
-        detail = " · ".join(f"{t.title()} {int(ln.get('headcount') or 1)}" for t, ln in zip(trades, rows, strict=True))
+            return SlipLine(number, "labour", title, "absent" if _absent(rows[0]) else "at work", str(total))
+        detail = " · ".join(f"{t.title()} {_came(ln)}" for t, ln in zip(trades, rows, strict=True))
         return SlipLine(number, "labour", "Workers", _clean(detail), str(total))
     if tool == "record_work":
         quantities = [q for q in body.get("quantities") or [] if isinstance(q, dict)]
@@ -421,7 +430,8 @@ def _pair(entry: PendingWrite, row_id: str, ctx: Any, names: tuple[dict, dict], 
                   "description": body.get("description") or body.get("vendor_text") or body.get("category_text") or ""}
     elif tool == "record_attendance":
         fields = {"lines": [{"worker_name": ln.get("worker_name"), "trade": ln.get("trade"),
-                             "headcount": ln.get("headcount", 1)} for ln in body.get("lines") or []]}
+                             "headcount": ln.get("headcount", 1),
+                             "attendance_status": ln.get("attendance_status")} for ln in body.get("lines") or []]}
     elif tool == "record_work":
         quantities = [{"quantity": q.get("quantity"), "unit": q.get("unit")} for q in body.get("quantities") or []]
         fields = {"work_type": body.get("work_type") or "", "narrative": body.get("narrative"),

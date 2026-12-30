@@ -136,6 +136,14 @@ export const setConditions = (
   conditions: { weather?: Weather | null; site_working?: 'full' | 'half' | 'none' | null; tomorrow_plan?: string | null },
 ) => patch<unknown>(`/dpr/site-days/${siteId}/conditions`, conditions, { date })
 
+/** The project's report: as it would go out now (or as it went), and whether it has. Nothing is written by reading it. */
+export interface ProjectDay {
+  project: { sent: boolean; send_requested: boolean; auto_generate_dpr: boolean; dpr_send_deadline: string | null }
+  report: { sites: { site_name: string; reported: boolean }[] } | null
+}
+
+export const fetchProjectDay = (projectId: string, date: string) => get<ProjectDay>(`/dpr/projects/${projectId}/day`, { date })
+
 export const sendDprNow = (projectId: string) => post<unknown>(`/dpr/projects/${projectId}/send`)
 
 // ── Stock and requests ────────────────────────────────────────────────────
@@ -242,6 +250,31 @@ export const sendVoice = (audio: Blob, contentType: string, messageId?: string) 
     headers: once(messageId),
   })
 
+/** MOB-17: a photo (JPEG): a bill, a delivery slip or the site, read by the assistant as on WhatsApp. */
+export const sendPhoto = (photo: Blob, caption: string, messageId?: string) =>
+  request<AssistantResponse>('POST', '/assistant/messages/photo', {
+    query: { caption },
+    body: photo,
+    contentType: 'image/jpeg',
+    timeoutMs: ASSISTANT_TIMEOUT_MS,
+    headers: once(messageId),
+  })
+
+export interface SitePhoto {
+  id: string
+  /** The day of the work it is on. */
+  work_date: string | null
+  /** The work (or problem) it is on. */
+  parent_title: string | null
+  caption: string | null
+  /** A short-lived link; null when the photo can't be reached. */
+  url: string | null
+}
+
+/** The site's photos, newest day first (the Photos page's own route). */
+export const fetchPhotos = async (projectId: string, siteId: string, date: string) =>
+  (await get<{ items: SitePhoto[] }>('/progress/gallery', { project_id: projectId, site_id: siteId, limit: 100 })).items.filter((p) => p.work_date === date && p.url)
+
 // ── Forms (MOB-05): the routes the dashboard's own forms post to ─────────
 
 export interface CatalogMaterial {
@@ -264,49 +297,12 @@ export const fetchUnits = () => get<{ items: Unit[] }>('/materials/units-of-meas
 /** Save one record as the dashboard does; the key makes a second send (a retry, or the assistant's Save of the
  * same entry) answer with the first instead of recording it again. */
 export const saveRecord = (method: string, path: string, body: Record<string, unknown>, key: string) =>
-  // A photo on a weak signal takes longer than words: cut off at 20 s it would start again for ever.
-  request<unknown>(method, path, { json: body, headers: { 'Idempotency-Key': key }, timeoutMs: body.photo || body.file ? 120_000 : undefined })
-
-// ── Work done, its photos, and problems (MOB-17, MOB-18) ────────────────────
-
-export interface Place {
-  id: string
-  label: string
-}
-/** The floors and rooms set up for the project (none for many). */
-export const fetchPlaces = (projectId: string) => get<{ places: Place[] }>(`/projects/${projectId}/places`)
-
-export interface Activity {
-  id: string
-  work_type: string | null
-  narrative: string | null
-  activity_date: string
-}
-/** The site's work, newest first: its names are offered to tap, so the same work is called the same each day. */
-export const fetchActivities = (projectId: string, siteId: string) =>
-  get<{ items: Activity[] }>('/progress/activities', { project_id: projectId, site_id: siteId, limit: 50 })
-
-export interface SitePhoto {
-  id: string
-  url: string | null
-  work_date: string | null
-  parent_id: string
-  parent_title: string | null
-}
-export const fetchPhotos = (projectId: string, siteId: string) =>
-  get<{ items: SitePhoto[]; total: number }>('/progress/gallery', { project_id: projectId, site_id: siteId, limit: 100 })
-
-export interface Issue {
-  id: string
-  issue_type: string
-  severity: string
-  narrative: string | null
-  status: string
-  occurred_at: string
-}
-export const fetchIssues = (projectId: string, siteId: string, status: 'OPEN' | 'ACKNOWLEDGED') =>
-  get<{ items: Issue[] }>('/progress/issues', { project_id: projectId, site_id: siteId, status, limit: 100 })
-export const resolveIssue = (id: string, notes: string) => post<unknown>(`/progress/issues/${id}/resolve`, { resolution_notes: notes || null })
+  request<unknown>(method, path, {
+    json: body,
+    headers: { 'Idempotency-Key': key },
+    // A photo inside takes longer than a form on a weak signal.
+    timeoutMs: 'photo' in body || 'file' in body || 'data_base64' in body ? 120_000 : undefined,
+  })
 
 // ── One field, spoken into (MOB-06) ─────────────────────────────────────────
 

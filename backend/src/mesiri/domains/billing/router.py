@@ -50,6 +50,7 @@ from mesiri.authorization.roles import may_manage_money
 from mesiri.domains.billing import contracts
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 
 router = APIRouter(tags=["billing"], dependencies=[Depends(require_module("dpr"))])
@@ -531,6 +532,7 @@ async def list_client_receipts(project_id: uuid.UUID | None = None,
 
 
 @router.post("/billing/receipts", status_code=201)
+@once("record_client_receipt")
 async def record_client_receipt(body: ReceiptIn, auth: AuthorizationContext = Depends(get_auth_context),
                                 conn: AsyncConnection = Depends(get_db_conn)):
     """Money a client paid. Against a bill (``ra_bill_id``): the bill must be sent (submitted or certified) and not

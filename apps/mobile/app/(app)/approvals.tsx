@@ -83,7 +83,7 @@ function Row({ item, first, today }: { item: WaitingItem; first: boolean; today:
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${t.kinds[item.kind]}: ${item.title}`}
-        onPress={() => router.push({ pathname: '/approval/[kind]', params: { kind: item.kind, id: item.id } })}
+        onPress={() => router.push(item.kind === 'stock_count' ? { pathname: '/count', params: { id: item.id } } : { pathname: '/approval/[kind]', params: { kind: item.kind, id: item.id } })}
         style={({ pressed }) => [styles.open, pressed && { opacity: 0.6 }]}
       >
         <CategoryTile cat={KIND_CAT[item.kind]} size={40} />

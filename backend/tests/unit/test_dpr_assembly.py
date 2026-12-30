@@ -18,6 +18,7 @@ from mesiri.application.dpr.assembly import (
     has_saved_entries,
     site_payload_for_rollup,
 )
+from mesiri.application.dpr.site_day import missing_sections
 
 ACTIVITY_1 = uuid.uuid4()
 ACTIVITY_2 = uuid.uuid4()
@@ -173,6 +174,30 @@ def test_labour_cost_multiplies_daily_wage_by_headcount():
         ]
     )
     assert payload["labour"]["total_cost"] == "8000"
+
+
+def test_someone_marked_absent_is_neither_a_worker_nor_a_cost_but_the_day_is_reported():
+    """MOB-23: one came and one did not: 1 worker and one day's wage, on the report and on the project's roll-up."""
+    ravi = {"worker_name": "Ravi", "trade": "mason", "headcount": 1, "daily_wage": "800"}
+    anu = {"worker_name": "Anu", "trade": "helper", "headcount": 1, "daily_wage": "600", "attendance_status": "absent"}
+    labour = _base_payload(labour_lines=[ravi, anu])["labour"]
+    assert (labour["headcount"], labour["named_count"], labour["total_cost"]) == (1, 1, "800")
+    assert labour["trades"] == [{"trade": "mason", "headcount": 1}]
+    assert labour["absent_count"] == 1
+    assert "absent_count" not in _base_payload(labour_lines=[ravi])["labour"]
+
+    nobody = _base_payload(labour_lines=[anu])
+    assert nobody["labour"]["headcount"] == 0
+    assert has_saved_entries(nobody)
+    assert "labour" not in missing_sections(nobody)["blocking"]
+    assert not has_saved_entries(_base_payload(labour_lines=[]))
+
+
+def test_a_half_day_is_a_worker_and_half_a_wage():
+    ravi = {"worker_name": "Ravi", "trade": "mason", "headcount": 1, "daily_wage": "900.00"}
+    helpers = {"trade": "helper", "headcount": 2, "daily_wage": "650.00", "attendance_status": "half_day"}
+    labour = _base_payload(labour_lines=[ravi, helpers])["labour"]
+    assert (labour["headcount"], labour["total_cost"]) == (3, "1550.00")
 
 
 def test_labour_line_with_no_wage_contributes_zero_cost_not_an_error():

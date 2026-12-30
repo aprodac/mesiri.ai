@@ -1,0 +1,121 @@
+import { get, post } from './api'
+import { kept } from './kept'
+
+// The site's day-to-day beyond the report, from the dashboard's own routes: orders to come (MOB-20), the stock count
+// (MOB-20) and the machines' day (MOB-21).
+
+export interface OrderLine {
+  id: string
+  material: string
+  unit: string
+  quantity: string
+  received: string
+  pending: string
+}
+
+export interface Order {
+  id: string
+  ref: string
+  site_id: string
+  site_name: string
+  vendor_name: string
+  status: 'open' | 'part' | 'received' | 'closed' | 'cancelled'
+  expected_date: string | null
+  notes: string | null
+  lines: OrderLine[]
+  may_receive: boolean
+}
+
+/** The site's orders still to come, the earliest first; one with no date last. */
+export const ordersQuery = (projectId: string, siteId: string) => ({
+  queryKey: ['orders', siteId],
+  queryFn: kept(`orders:${siteId}`, async () =>
+    (await get<{ items: Order[] }>('/procurement/orders', { status: 'all', project_id: projectId, site_id: siteId })).items
+      .filter((o) => o.status === 'open' || o.status === 'part')
+      .sort((a, b) => (a.expected_date ?? '9').localeCompare(b.expected_date ?? '9')),
+  ),
+})
+
+export interface MachineLog {
+  id: string
+  equipment_id: string
+  machine: string
+  event_type: string
+  worked_hours: string | null
+  idle_hours: string | null
+  breakdown_hours: string | null
+  breakdown_reason: string | null
+  fuel_litres: string | null
+  operator_name: string | null
+  notes: string | null
+}
+
+export interface MachineDay {
+  items: MachineLog[]
+  /** At the site with nothing told for the day. */
+  missing: { id: string; ref: string; name: string; operator_name: string | null }[]
+}
+
+export const machinesQuery = (projectId: string, siteId: string, date: string) => ({
+  queryKey: ['machines', siteId, date],
+  queryFn: kept(`machines:${siteId}:${date}`, () => get<MachineDay>('/equipment/logs', { date, project_id: projectId, site_id: siteId })),
+})
+
+export const COUNT_REASONS = ['wastage', 'theft', 'wrong_entry', 'unrecorded_use', 'found', 'other'] as const
+export type CountReason = (typeof COUNT_REASONS)[number]
+
+export interface CountLine {
+  material_id: string
+  material: string
+  unit: string
+  book: string
+  counted: string | null
+  difference: string | null
+  reason: CountReason | null
+}
+
+export interface StockCount {
+  id: string
+  ref: string
+  status: 'open' | 'approved' | 'cancelled'
+  site_name: string
+  project_name: string
+  counts: { lines: number; counted: number; not_counted: number; differing: number }
+  may_approve: boolean
+  lines: CountLine[]
+}
+
+/** The site's open count with its lines, or null when there is none. */
+export const openCountQuery = (siteId: string) => ({
+  queryKey: ['stock-count', siteId],
+  queryFn: kept(`stock-count:${siteId}`, async () => {
+    const page = await get<{ items: { id: string }[] }>('/materials/stock-counts', { status: 'open', site_id: siteId })
+    return page.items.length ? get<StockCount>(`/materials/stock-counts/${page.items[0].id}`) : null
+  }),
+})
+
+export const countQuery = (id: string) => ({ queryKey: ['stock-count', 'one', id], queryFn: kept(`stock-count-one:${id}`, () => get<StockCount>(`/materials/stock-counts/${id}`)) })
+export const startCount = (siteId: string, scope: 'top' | 'all') => post<StockCount>('/materials/stock-counts', { site_id: siteId, scope })
+export const approveCount = (id: string) => post<StockCount>(`/materials/stock-counts/${id}/approve`)
+
+/** MOB-21: what an expense can be for. */
+export const expenseCategoriesQuery = {
+  queryKey: ['expense-categories'],
+  queryFn: kept('expense-categories', async () => (await get<{ id: string; name: string; status: string }[]>('/expenses/categories')).filter((c) => c.status === 'active')),
+}
+
+export interface ProjectDocument {
+  id: string
+  folder: string
+  number: string | null
+  title: string
+  revision: string | null
+}
+
+/** MOB-21: the project's papers, the current revision of each. */
+export const documentsQuery = (projectId: string) => ({
+  queryKey: ['documents', projectId],
+  queryFn: kept(`documents:${projectId}`, () => get<{ documents: ProjectDocument[] }>(`/projects/${projectId}/documents`, { status: 'current' })),
+})
+/** A short-lived link to the file itself. */
+export const documentLink = async (id: string) => (await get<{ url: string | null }>(`/documents/${id}`)).url

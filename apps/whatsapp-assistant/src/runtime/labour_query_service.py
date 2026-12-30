@@ -108,6 +108,7 @@ class LabourQueryService:
             sa.column("trade"),
             sa.column("headcount"),
             sa.column("daily_wage"),
+            sa.column("attendance_status"),
         )
 
         # A superseded or voided report is still readable but must never feed
@@ -136,6 +137,8 @@ class LabourQueryService:
             # is used -- it composes here because these Core tables are named,
             # not aliased.
             sa.text(counted_line_sql("labour_attendance_lines", "labour_attendance_reports")),
+            # MOB-23: someone marked absent did not come, so they are not a name, a worker-day or a cost.
+            lines.c.attendance_status.is_distinct_from("absent"),
         ]
         # Scoping mirrors expense_query: a null project/site on the caller's
         # context means "don't narrow", not "match rows with a null column".
@@ -158,6 +161,7 @@ class LabourQueryService:
                 lines.c.trade,
                 lines.c.headcount,
                 lines.c.daily_wage,
+                lines.c.attendance_status,
                 reports.c.occurred_date,
             )
             .select_from(lines.join(reports, lines.c.report_id == reports.c.id))
@@ -206,7 +210,9 @@ def _summarize(rows: list[Any]) -> dict[str, Any]:
         wage = row["daily_wage"]
         if wage is not None:
             try:
-                total += Decimal(str(wage)) * count
+                # MOB-27: a half day is half a wage, as on the dashboard's attendance page.
+                cost = Decimal(str(wage)) * count
+                total += cost / 2 if row.get("attendance_status") == "half_day" else cost
             except (ArithmeticError, ValueError):
                 pass
 

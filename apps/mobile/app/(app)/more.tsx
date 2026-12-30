@@ -1,13 +1,14 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
-import { Building2, ChevronRight, Languages, LayoutGrid, LogOut, MapPin, Stamp } from 'lucide-react-native'
+import { useRouter, type Href } from 'expo-router'
+import { Building2, ChevronRight, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp, CalendarDays, Forklift, ReceiptIndianRupee, Ruler, Sun, type LucideIcon } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
 import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
 import { seesTeam } from '../../src/lib/duty'
 import { useDuty } from '../../src/lib/useDuty'
 import { Button, Card, CategoryTile, Chip, Label, PageHero, Screen, SectionHead } from '../../src/components/ui'
+import { look, LOOKS, setLook } from '../../src/lib/look'
 import { colors, family, font, radius, space } from '../../src/theme'
 
 // More: the same hero as every tab, then plain grouped cards (site, language, the person). Site and language are
@@ -25,6 +26,16 @@ export default function More() {
   const duty = useDuty()
   const office = isOffice(me?.role)
   const team = seesTeam(me?.role)
+  const links: { label: string; to: Href; Icon: LucideIcon }[] = [
+    office ? { label: t.work.title, to: '/work', Icon: Hammer } : { label: t.approvals, to: '/approvals', Icon: Stamp },
+    { label: t.requests, to: '/requests', Icon: LayoutGrid },
+    { label: t.machines.title, to: '/machines', Icon: Forklift },
+    { label: t.expense.title, to: '/expense', Icon: ReceiptIndianRupee },
+    { label: t.past.title, to: '/history', Icon: CalendarDays },
+    { label: t.drawings.title, to: '/drawings', Icon: Ruler },
+    ...(team ? [{ label: t.duty.team, to: '/team' as Href, Icon: MapPin }] : duty.info?.enabled ? [{ label: t.duty.title, to: '/duty' as Href, Icon: MapPin }] : []),
+  ]
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
@@ -47,20 +58,15 @@ export default function More() {
         </View>
 
         <Card>
-          <Pressable accessibilityRole="button" onPress={() => router.push(office ? '/requests' : '/approvals')} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.sand }]}>
-            <SettingIcon>{office ? <LayoutGrid size={18} color={colors.blueprint} strokeWidth={1.9} /> : <Stamp size={18} color={colors.blueprint} strokeWidth={1.9} />}</SettingIcon>
-            <Text style={[styles.big, { flex: 1 }]}>{office ? t.requests : t.approvals}</Text>
-            <ChevronRight size={20} color={colors.ink} />
-          </Pressable>
-          {team || duty.info?.enabled ? (
-            <Pressable accessibilityRole="button" onPress={() => router.push(team ? '/team' : '/duty')} style={({ pressed }) => [styles.row, styles.next, pressed && { backgroundColor: colors.sand }]}>
+          {links.map((l, i) => (
+            <Pressable key={l.label} accessibilityRole="button" onPress={() => router.push(l.to)} style={({ pressed }) => [styles.row, i > 0 && styles.next, pressed && { backgroundColor: colors.sand }]}>
               <SettingIcon>
-                <MapPin size={18} color={colors.blueprint} strokeWidth={1.9} />
+                <l.Icon size={18} color={colors.blueprint} strokeWidth={1.9} />
               </SettingIcon>
-              <Text style={[styles.big, { flex: 1 }]}>{team ? t.duty.team : t.duty.title}</Text>
+              <Text style={[styles.big, { flex: 1 }]}>{l.label}</Text>
               <ChevronRight size={20} color={colors.ink} />
             </Pressable>
-          ) : null}
+          ))}
         </Card>
 
         <View style={styles.section}>
@@ -77,6 +83,23 @@ export default function More() {
               </View>
             </View>
             <Text style={font.small}>{t.languageNote}</Text>
+          </Card>
+        </View>
+
+        <View style={styles.section}>
+          <SectionHead label={t.look.title} />
+          <Card style={{ padding: space.md, gap: space.md }}>
+            <View style={styles.rowPlain}>
+              <SettingIcon>
+                <Sun size={18} color={colors.blueprint} strokeWidth={1.9} />
+              </SettingIcon>
+              <View style={styles.chips}>
+                {LOOKS.map((l) => (
+                  <Chip key={l} label={t.look[l]} selected={look === l} onPress={() => void setLook(l)} />
+                ))}
+              </View>
+            </View>
+            <Text style={font.small}>{t.look.note}</Text>
           </Card>
         </View>
 

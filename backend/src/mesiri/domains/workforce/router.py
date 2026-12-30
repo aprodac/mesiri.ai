@@ -836,7 +836,8 @@ async def list_attendance(
             "project_id": row["project_id"], "site_id": row["site_id"], "occurred_date": row["occurred_date"],
             "workers": 0, "trades": []})
         day["workers"] += int(row["workers"])
-        day["trades"].append({"trade": row["trade"], "workers": int(row["workers"])})
+        if row["workers"]:  # MOB-23: a trade whose people were all absent has nobody to list
+            day["trades"].append({"trade": row["trade"], "workers": int(row["workers"])})
     lines = None
     if with_lines:
         # Names and wages: only for the reports GET /attendance/{report_id} would open for this person.

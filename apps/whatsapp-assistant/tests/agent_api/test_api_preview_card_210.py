@@ -124,6 +124,16 @@ def test_slip_rows_in_plain_words() -> None:
         ("Tea and snacks", "Chai Point", "₹1,250.5"), ("Water tank leak", "Critical issue", "")]
 
 
+def test_someone_marked_absent_is_said_so_and_not_counted() -> None:
+    """MOB-23: a list with one present and one absent is 1 worker on the card, not 2."""
+    ravi = {"worker_name": "Ravi", "trade": "mason"}
+    anu = {"worker_name": "Anu", "trade": "helper", "attendance_status": "absent"}
+    both, alone = slip_for([PendingWrite("record_attendance", "POST", "/x", {}, {"lines": rows}, "x", "k")
+                            for rows in ([ravi, anu], [anu])], CTX, ({}, {})).lines
+    assert (both.note, both.quantity) == ("Ravi 1 · Anu absent", "1")
+    assert (alone.title, alone.note, alone.quantity) == ("Anu", "absent", "0")
+
+
 def test_the_slip_html_says_draft_and_has_no_record_number() -> None:
     from channel.receipt.draft_slip import Slip, SlipLine, render_slip_html
 

@@ -1,15 +1,16 @@
 import * as React from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAudioRecorder, useAudioRecorderState } from 'expo-audio'
-import { Keyboard, Mic, Send, X } from 'lucide-react-native'
+import { Camera, Keyboard, Mic, Send, X } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useWords } from '../src/lib/i18n'
 import { fileBody, ApiError } from '../src/lib/api'
 import { useOutbox, type Sent } from '../src/lib/outbox'
 import { sendTap, type AssistantReply, type AssistantResponse, type ReadyEntry } from '../src/lib/mesiri'
 import { contentTypeOf, doneRecording, level, MAX_SECONDS, readyToRecord, VOICE_NOTE } from '../src/lib/recorder'
+import { takePhoto } from '../src/lib/photo'
 import { useSite } from '../src/lib/session'
 import { CategoryTile, Label, MesiriPanel, Screen, StateMark } from '../src/components/ui'
 import { colors, family, font, MAIN_ACTION, radius, space, TOUCH, type Category } from '../src/theme'
@@ -23,7 +24,9 @@ type Phase = 'starting' | 'recording' | 'sending' | 'idle'
 interface Turn {
   id: number
   said: string | null
-  kind: 'voice' | 'text' | 'tap'
+  kind: 'voice' | 'photo' | 'text' | 'tap'
+  /** MOB-17: the photo sent, on this phone. */
+  photoUri?: string
   replies: AssistantReply[]
   pending: boolean
   error?: string
@@ -70,12 +73,12 @@ export default function Speak() {
   const insets = useSafeAreaInsets()
   const client = useQueryClient()
   const { current } = useSite()
-  const params = useLocalSearchParams<{ typing?: string; from?: string }>()
+  const params = useLocalSearchParams<{ typing?: string; from?: string; photo?: string }>()
   const outbox = useOutbox()
   const placeLabel = current ? `${current.project.name} · ${current.site.name}` : ''
   const recorder = useAudioRecorder(VOICE_NOTE)
   const state = useAudioRecorderState(recorder, 150)
-  const [phase, setPhase] = React.useState<Phase>(params.typing || params.from ? 'idle' : 'starting')
+  const [phase, setPhase] = React.useState<Phase>(params.typing || params.from || params.photo ? 'idle' : 'starting')
   const [typing, setTyping] = React.useState(!!params.typing)
   const [draft, setDraft] = React.useState('')
   const [turns, setTurns] = React.useState<Turn[]>([])
@@ -109,6 +112,7 @@ export default function Speak() {
         )
         // Whatever was saved shows on Today and Site at once.
         void client.invalidateQueries({ queryKey: ['site-day'] })
+        void client.invalidateQueries({ queryKey: ['photos'] })
         void client.invalidateQueries({ queryKey: ['stock'] })
         void client.invalidateQueries({ queryKey: ['requests'] })
       } catch (e) {
@@ -163,6 +167,27 @@ export default function Speak() {
     setPhase('idle')
   }, [recorder, run, outbox, placeLabel, state.durationMillis])
 
+  // MOB-17: a bill, a delivery slip or the site: taken (or chosen), sent, and Mesiri says what it reads. Words typed
+  // first go with it.
+  const photo = React.useCallback(
+    async (from: 'camera' | 'library') => {
+      setNotice(null)
+      let uri: string | null
+      try {
+        uri = await takePhoto(from)
+      } catch {
+        setNotice(t.cameraDenied)
+        return
+      }
+      if (!uri) return
+      const sent = uri
+      const caption = draft.trim()
+      setDraft('')
+      await run({ said: caption, kind: 'photo', photoUri: sent }, () => outbox.sendPhoto(sent, caption, placeLabel))
+    },
+    [draft, run, outbox, placeLabel, t],
+  )
+
   // Opening the screen starts listening, like pressing a walkie-talkie; opened from Today on a note's later answer
   // (MOB-07), it shows that answer, its buttons live.
   React.useEffect(() => {
@@ -173,7 +198,7 @@ export default function Speak() {
           {
             id: nextId.current++,
             said: item.answer.transcript ?? item.text ?? null,
-            kind: item.kind === 'text' ? 'text' : 'voice',
+            kind: item.kind === 'text' || item.kind === 'photo' ? item.kind : 'voice',
             replies: item.answer.replies,
             ready: item.answer.ready,
             pending: false,
@@ -182,7 +207,8 @@ export default function Speak() {
       }
       return
     }
-    if (!params.typing) void start()
+    if (params.photo) void photo(params.photo === 'library' ? 'library' : 'camera')
+    else if (!params.typing) void start()
     return () => {
       void doneRecording()
     }
@@ -268,9 +294,10 @@ export default function Speak() {
               <View style={styles.youSaid}>
                 <View style={styles.voiceRow}>
                   {turn.kind === 'voice' ? <StateMark state="voice" size={18} /> : null}
-                  <Label tone="yellow">{turn.kind === 'tap' ? '✓' : t.youSaid}</Label>
+                  <Label tone="yellow">{turn.kind === 'tap' ? '✓' : turn.kind === 'photo' ? t.photo : t.youSaid}</Label>
                 </View>
-                <Text style={styles.saidText}>{turn.said ?? (turn.pending ? t.hearing : turn.queued ? t.voiceNote : '—')}</Text>
+                {turn.photoUri ? <Image source={{ uri: turn.photoUri }} style={styles.photo} accessibilityLabel={t.photo} /> : null}
+                {turn.kind === 'photo' && !turn.said ? null : <Text style={styles.saidText}>{turn.said ?? (turn.pending ? t.hearing : turn.queued ? t.voiceNote : '—')}</Text>}
               </View>
               {turn.pending ? <Label tone="yellow">{t.thinking}</Label> : null}
               {turn.queued ? (
@@ -334,11 +361,11 @@ export default function Speak() {
                                 (pressed || (turn.chose && !chosen)) && { opacity: 0.5 },
                               ]}
                             >
-                              <Text style={[font.button, { color: colors.ink, fontSize: main ? 17 : 15 }]}>
+                              <Text style={[font.button, { color: chosen ? '#fff' : main ? colors.onBrand : colors.ink, fontSize: main ? 17 : 15 }]}>
                                 {chosen ? '✓ ' : ''}
                                 {option.title}
                               </Text>
-                              {option.description ? <Text style={font.tiny}>{option.description}</Text> : null}
+                              {option.description ? <Text style={[font.tiny, chosen ? { color: '#fff' } : main && { color: colors.onBrand }]}>{option.description}</Text> : null}
                             </Pressable>
                           )
                         })}
@@ -379,7 +406,7 @@ export default function Speak() {
                 disabled={!draft.trim() || busy}
                 style={[styles.sendButton, (!draft.trim() || busy) && { opacity: 0.5 }]}
               >
-                <Send size={20} color={colors.ink} />
+                <Send size={20} color={colors.onBrand} />
               </Pressable>
             </View>
           ) : null}
@@ -400,9 +427,18 @@ export default function Speak() {
               onPress={phase === 'recording' ? stop : start}
               style={[styles.bigMic, phase === 'recording' && styles.bigMicOn, (phase === 'sending' || busy) && { opacity: 0.5 }]}
             >
-              {phase === 'recording' ? <View style={styles.stopSquare} /> : <Mic size={34} color={colors.ink} strokeWidth={2.2} />}
+              {phase === 'recording' ? <View style={styles.stopSquare} /> : <Mic size={34} color={colors.onBrand} strokeWidth={2.2} />}
             </Pressable>
-            <View style={{ width: TOUCH + 4 }} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.takePhoto}
+              onPress={() => void photo('camera')}
+              onLongPress={() => void photo('library')}
+              disabled={phase !== 'idle' || busy}
+              style={[styles.round, (phase !== 'idle' || busy) && { opacity: 0.3 }]}
+            >
+              <Camera size={22} color="#fff" strokeWidth={1.8} />
+            </Pressable>
           </View>
           <Text style={styles.footnote}>{phase === 'recording' ? t.tapToStop : turns.length ? t.sayAChange : t.speakNow}</Text>
         </View>
@@ -416,7 +452,7 @@ const styles = StyleSheet.create({
   close: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
   sitePill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: radius.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, flexShrink: 1 },
   siteDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  siteDotText: { fontFamily: family.display, fontSize: 12, color: colors.ink },
+  siteDotText: { fontFamily: family.display, fontSize: 12, color: colors.onBrand },
   siteText: { fontFamily: family.display, fontSize: 15, color: '#fff', flexShrink: 1 },
   body: { paddingHorizontal: 14, paddingBottom: space.lg, gap: space.lg, flexGrow: 1 },
   youSaid: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.lg, padding: 14, gap: 8 },
@@ -426,6 +462,7 @@ const styles = StyleSheet.create({
   hint: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.1)' },
   hintText: { fontFamily: family.body, fontSize: 15, color: colors.nightText },
   saidText: { fontFamily: family.semi, color: '#fff', fontSize: 19, lineHeight: 28 },
+  photo: { width: 160, height: 160, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.1)' },
   kept: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: radius.lg, padding: 12 },
   sheet: { backgroundColor: colors.ground, borderRadius: radius.xl, overflow: 'hidden' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
@@ -437,7 +474,7 @@ const styles = StyleSheet.create({
   options: { gap: 8 },
   option: { minHeight: TOUCH - 4, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.ink, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
   optionMain: { minHeight: MAIN_ACTION, backgroundColor: colors.brand, borderColor: colors.brand },
-  optionChosen: { backgroundColor: colors.ink, borderColor: colors.ink },
+  optionChosen: { backgroundColor: colors.solid, borderColor: colors.solid },
   bars: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 88 },
   bar: { width: 4, borderRadius: 2, backgroundColor: colors.brand },
   bottom: { paddingHorizontal: 14, paddingTop: space.md, gap: space.md },
@@ -448,6 +485,6 @@ const styles = StyleSheet.create({
   round: { width: TOUCH + 4, height: TOUCH + 4, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
   bigMic: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   bigMicOn: { borderWidth: 8, borderColor: 'rgba(255,210,63,0.3)' },
-  stopSquare: { width: 26, height: 26, borderRadius: 6, backgroundColor: colors.ink },
+  stopSquare: { width: 26, height: 26, borderRadius: 6, backgroundColor: colors.onBrand },
   footnote: { fontFamily: family.monoMedium, color: colors.blueprintSoft, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', textAlign: 'center' },
 })

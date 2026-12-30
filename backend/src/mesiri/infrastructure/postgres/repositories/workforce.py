@@ -257,6 +257,17 @@ def counted_line_sql(line: str, report: str) -> str:
     return COUNTED_LINE_SQL.format(line=line, report=report)
 
 
+#: MOB-23: how many people one line puts on site. A line with no headcount is one person, a half day is still a
+#: person who came, and someone marked absent is 0. This belongs in the sum and never in `COUNTED_LINE_SQL`: an
+#: absent line must still replace the same person's earlier "present".
+ON_SITE_SQL = "CASE WHEN {line}.attendance_status = 'absent' THEN 0 ELSE COALESCE(NULLIF({line}.headcount, 0), 1) END"
+
+
+def on_site_sql(line: str) -> str:
+    """`ON_SITE_SQL` bound to one query's line alias."""
+    return ON_SITE_SQL.format(line=line)
+
+
 def _counted_line_clause():
     """`COUNTED_LINE_SQL` for this module's unaliased Core tables."""
     return sa.text(counted_line_sql("labour_attendance_lines", "labour_attendance_reports"))
@@ -682,7 +693,7 @@ class PostgresWorkforceReadRepository:
         rows = (await self._conn.execute(sa.text(
             "SELECT lar.project_id, lar.site_id, lar.occurred_date, "
             "COALESCE(NULLIF(lower(btrim(lal.trade)), ''), 'worker') AS trade, "
-            "sum(COALESCE(NULLIF(lal.headcount, 0), 1)) AS workers "
+            f"sum({on_site_sql('lal')}) AS workers "
             "FROM labour_attendance_lines lal JOIN labour_attendance_reports lar ON lar.id = lal.report_id "
             f"WHERE {' AND '.join(where)} "
             "GROUP BY lar.project_id, lar.site_id, lar.occurred_date, 4 "
@@ -1093,6 +1104,7 @@ class PostgresWorkforceReadRepository:
                     _labour_attendance_lines.c.report_id,
                     _labour_attendance_lines.c.headcount,
                     _labour_attendance_lines.c.daily_wage,
+                    _labour_attendance_lines.c.attendance_status,  # MOB-23: `_line_totals` leaves absent out
                 ).where(_labour_attendance_lines.c.report_id.in_(report_ids))
             )
         ).mappings().all()

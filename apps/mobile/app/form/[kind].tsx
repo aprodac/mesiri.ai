@@ -20,8 +20,9 @@ import { useDictation } from '../../src/lib/useDictation'
 import { spokenNumber } from '../../src/lib/numbers'
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
+import { scheduleQuery, weekPlan } from '../../src/lib/work'
 import { BackHeader, Button, Chip, Label, MesiriPanel, Screen, StateMark } from '../../src/components/ui'
-import { Field, FieldMic, formStyles } from '../../src/components/fields'
+import { PhotoPicker } from '../../src/components/PhotoPicker'
 import { SpeakBar } from '../../src/components/SpeakBar'
 import { colors, family, font, radius, space, TOUCH } from '../../src/theme'
 
@@ -30,12 +31,13 @@ import { colors, family, font, radius, space, TOUCH } from '../../src/theme'
 // fields, marked "From your voice". Saved with that entry's idempotency key, so the assistant's own Save of the same
 // entry later can only answer "already saved"; then the assistant's own Remove takes it off Mesiri's list.
 
-type Kind = 'received' | 'used' | 'problem'
+type Kind = 'received' | 'used' | 'problem' | 'work'
 
 const KINDS: Record<Kind, { tool: string; method: string; path: string }> = {
   received: { tool: 'record_receipt', method: 'POST', path: '/materials/inflows' },
   used: { tool: 'record_usage', method: 'POST', path: '/materials/outflows' },
   problem: { tool: 'report_issue', method: 'POST', path: '/progress/issues' },
+  work: { tool: 'record_work', method: 'POST', path: '/progress/activities' },
 }
 
 const ISSUE_TYPES: { id: string; en: string; ml: string }[] = [
@@ -69,13 +71,14 @@ export default function EntryForm() {
   const outbox = useOutbox()
   const { me } = useSession()
   const { current, places } = useSite()
-  const params = useLocalSearchParams<{ kind: string }>()
-  const kind: Kind = params.kind === 'used' || params.kind === 'problem' ? params.kind : 'received'
+  const params = useLocalSearchParams<{ kind: string; work?: string; unit?: string }>()
+  const kind: Kind = params.kind === 'used' || params.kind === 'problem' || params.kind === 'work' ? params.kind : 'received'
   const spec = KINDS[kind]
-  const isMaterial = kind !== 'problem'
+  const isWork = kind === 'work'
+  const isMaterial = kind === 'received' || kind === 'used'
 
   const materials = useQuery({ queryKey: ['materials'], queryFn: kept('materials', fetchMaterials), enabled: isMaterial, staleTime: 10 * 60_000 })
-  const units = useQuery({ queryKey: ['units'], queryFn: kept('units', fetchUnits), enabled: isMaterial, staleTime: 60 * 60_000 })
+  const units = useQuery({ queryKey: ['units'], queryFn: kept('units', fetchUnits), enabled: isMaterial || isWork, staleTime: 60 * 60_000 })
 
   // The record as it will be sent: the voice entry's whole body (fields the form doesn't show, like a rate or an
   // order line, are kept), with what the form shows on top.
@@ -98,6 +101,12 @@ export default function EntryForm() {
   const [issueType, setIssueType] = React.useState('OTHER')
   const [severity, setSeverity] = React.useState('MEDIUM')
   const [narrative, setNarrative] = React.useState('')
+  // MOB-18: work done. Its unit is a word (the server reads "sqft", "sft"), so a plan line's own unit is kept as it is.
+  const [workType, setWorkType] = React.useState(params.work ?? '')
+  const [workUnit, setWorkUnit] = React.useState(params.unit ?? '')
+  const [where, setWhere] = React.useState('')
+  const [finished, setFinished] = React.useState(false)
+  const [photos, setPhotos] = React.useState<string[]>([])
 
   const projectId = str(base.project_id) || current?.project.id || ''
   const siteId = str(base.site_id) || current?.site.id || ''
@@ -139,6 +148,28 @@ export default function EntryForm() {
           setNote(str(b.notes))
           got.add('note')
         }
+      } else if (isWork) {
+        const first = (b.quantities as { quantity?: unknown; unit?: unknown; work_type?: unknown }[] | undefined)?.[0]
+        const what = str(b.work_type) || str(first?.work_type)
+        if (what) {
+          setWorkType(what)
+          got.add('workType')
+        }
+        if (first) {
+          setQuantity(qty(first.quantity))
+          setWorkUnit(str(first.unit))
+          got.add('quantity').add('unit')
+        }
+        if (b.place) {
+          setWhere(str(b.place))
+          got.add('where')
+        }
+        setFinished(b.finished === true)
+        if (b.finished) got.add('finished')
+        if (b.narrative) {
+          setNote(str(b.narrative))
+          got.add('note')
+        }
       } else {
         if (b.issue_type) {
           setIssueType(str(b.issue_type))
@@ -155,7 +186,7 @@ export default function EntryForm() {
       }
       setHeard(got)
     },
-    [isMaterial, materials.data],
+    [isMaterial, isWork, materials.data],
   )
 
   const onAnswer = React.useCallback(
@@ -196,9 +227,14 @@ export default function EntryForm() {
         else setFieldError((old) => ({ ...old, quantity: t.noNumberHeard }))
         const said = text.toLowerCase()
         const unit = (units.data?.items ?? []).find((u) => new RegExp(`\\b${u.code.toLowerCase()}\\b`).test(said) || said.includes(u.display_name.toLowerCase()))
-        if (unit) setUnitId(unit.id)
+        if (unit) {
+          setUnitId(unit.id)
+          setWorkUnit(unit.code)
+        }
       } else if (field === 'supplier') setSupplier(text.replace(/[.!?]+$/, ''))
       else if (field === 'work') setWorkItem(text.replace(/[.!?]+$/, ''))
+      else if (field === 'workType') setWorkType(text.replace(/[.!?]+$/, ''))
+      else if (field === 'where') setWhere(text.replace(/[.!?]+$/, ''))
       else if (field === 'note') setNote(add)
       else if (field === 'narrative') setNarrative(add)
     },
@@ -227,6 +263,10 @@ export default function EntryForm() {
       </Text>
     ) : null
 
+  // The plan's own names for the work, so what is told lands on its BOQ line.
+  const schedule = useQuery({ ...scheduleQuery(projectId), enabled: isWork && !!projectId })
+  const planned = weekPlan(schedule.data, siteId).flatMap((a) => a.lines).slice(0, 12)
+
   const save = useMutation({
     mutationFn: async () => {
       const date = str(base.occurred_date) || todayFor(me)
@@ -241,6 +281,17 @@ export default function EntryForm() {
         })
         if (kind === 'received') body.supplier = supplier.trim() || null
         else body.work_item = workItem.trim() || null
+      } else if (isWork) {
+        const [first, ...rest] = (base.quantities as Record<string, unknown>[] | undefined) ?? []
+        Object.assign(body, {
+          activity_date: str(base.activity_date) || todayFor(me),
+          work_type: workType.trim(),
+          // The server needs a note or an amount: with neither, the work's own name.
+          narrative: note.trim() || workType.trim(),
+          place: where.trim() || null,
+          finished,
+          quantities: Number(quantity) > 0 ? [{ ...first, quantity: Number(quantity), unit: workUnit }, ...rest] : rest,
+        })
       } else {
         Object.assign(body, { issue_type: issueType, severity, narrative: narrative.trim() })
       }
@@ -252,6 +303,7 @@ export default function EntryForm() {
         body,
         key,
         removeId: entry?.remove_id,
+        photoUris: isWork ? photos : undefined,
         title: `${title}: ${summaryLine()}`,
         place: place ? `${place.project.name} · ${place.site.name}` : '',
       })
@@ -263,6 +315,7 @@ export default function EntryForm() {
   })
 
   const summaryLine = () => {
+    if (isWork) return [workType.trim(), Number(quantity) > 0 ? `${quantity} ${workUnit}` : null, where.trim()].filter(Boolean).join(' · ')
     if (!isMaterial) return narrative.trim()
     const unit = (units.data?.items ?? []).find((u) => u.id === unitId)?.code ?? ''
     return `${quantity} ${unit} ${material?.name ?? ''}`.replace(/\s+/g, ' ').trim()
@@ -271,6 +324,7 @@ export default function EntryForm() {
   const check = (): string | null => {
     if (isMaterial && !material) return t.pickMaterial
     if (isMaterial && !(Number(quantity) > 0)) return t.enterQuantity
+    if (isWork) return !workType.trim() ? t.work.sayWhat : Number(quantity) > 0 && !workUnit ? t.work.pickUnit : quantity.trim() && !(Number(quantity) > 0) ? t.enterQuantity : null
     if (!isMaterial && !narrative.trim()) return t.describeProblem
     return null
   }
@@ -281,7 +335,7 @@ export default function EntryForm() {
     return (materials.data?.items ?? []).filter((m) => m.name.toLowerCase().includes(q) || (m.category ?? '').toLowerCase().includes(q)).slice(0, 6)
   }, [search, materials.data])
 
-  const title = kind === 'received' ? t.materialsIn : kind === 'used' ? t.materialsUsed : t.problems
+  const title = kind === 'received' ? t.materialsIn : kind === 'used' ? t.materialsUsed : isWork ? t.workDone : t.problems
   const tag = (field: string) =>
     heard.has(field) ? (
       <View style={styles.tag}>
@@ -294,7 +348,7 @@ export default function EntryForm() {
 
   return (
     <Screen>
-      <BackHeader cat={kind === 'problem' ? 'problem' : 'material'} title={title} subtitle={place ? `${place.project.name} · ${place.site.name}` : undefined} />
+      <BackHeader cat={kind === 'problem' ? 'problem' : isWork ? 'work' : 'material'} title={title} subtitle={place ? `${place.project.name} · ${place.site.name}` : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <SpeakBar voice={voice} />
@@ -313,7 +367,6 @@ export default function EntryForm() {
               <Text style={[font.body, { color: colors.blueprint }]}>{mesiri}</Text>
             </MesiriPanel>
           ) : null}
-          {problem ? <Text style={{ color: colors.warn, fontSize: 14 }}>{problem}</Text> : null}
 
           {isMaterial ? (
             <>
@@ -387,6 +440,68 @@ export default function EntryForm() {
                 {under('note')}
               </Field>
             </>
+          ) : isWork ? (
+            <>
+              <Field label={t.work.what} tag={tag('workType')}>
+                <View style={styles.withMic}>
+                  <TextInput accessibilityLabel={t.work.what} value={workType} onChangeText={setWorkType} placeholder={t.work.whatHint} placeholderTextColor={colors.faint} style={[styles.input, styles.grow, heard.has('workType') && styles.fromVoice]} />
+                  {mic('workType')}
+                </View>
+                {under('workType')}
+                {planned.length ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                    {planned.map((l) => (
+                      <Chip
+                        key={l.id}
+                        label={l.work}
+                        selected={l.work === workType}
+                        onPress={() => {
+                          setWorkType(l.work)
+                          setWorkUnit(l.unit)
+                        }}
+                      />
+                    ))}
+                  </ScrollView>
+                ) : null}
+              </Field>
+              <Field label={t.howMuch} tag={tag('quantity')}>
+                <View style={styles.withMic}>
+                  <TextInput accessibilityLabel={t.howMuch} value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.faint} style={[styles.input, styles.big, styles.grow, heard.has('quantity') && styles.fromVoice]} />
+                  {mic('quantity')}
+                </View>
+                {under('quantity')}
+              </Field>
+              <Field label={t.unit} tag={tag('unit')}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                  {[...new Set([workUnit, ...unitList.map((u) => u.code)].filter(Boolean))].map((u) => (
+                    <Chip key={u} label={u} selected={u === workUnit} onPress={() => setWorkUnit(u)} />
+                  ))}
+                </ScrollView>
+              </Field>
+              <Field label={t.work.where} tag={tag('where')}>
+                <View style={styles.withMic}>
+                  <TextInput accessibilityLabel={t.work.where} value={where} onChangeText={setWhere} placeholder={t.work.whereHint} placeholderTextColor={colors.faint} style={[styles.input, styles.grow, heard.has('where') && styles.fromVoice]} />
+                  {mic('where')}
+                </View>
+                {under('where')}
+              </Field>
+              <Field label={t.work.finished} tag={tag('finished')}>
+                <View style={styles.chips}>
+                  <Chip label={t.work.stillGoing} selected={!finished} onPress={() => setFinished(false)} />
+                  <Chip label={t.work.finishedThere} selected={finished} onPress={() => setFinished(true)} />
+                </View>
+              </Field>
+              <Field label={t.photos}>
+                <PhotoPicker photos={photos} onChange={setPhotos} />
+              </Field>
+              <Field label={t.note} tag={tag('note')}>
+                <View style={styles.withMic}>
+                  <TextInput accessibilityLabel={t.note} value={note} onChangeText={setNote} multiline style={[styles.input, styles.multi, styles.grow, heard.has('note') && styles.fromVoice]} />
+                  {mic('note')}
+                </View>
+                {under('note')}
+              </Field>
+            </>
           ) : (
             <>
               <Field label={t.problemType} tag={tag('type')}>
@@ -413,13 +528,16 @@ export default function EntryForm() {
             </>
           )}
           <Text style={font.tiny}>{t.englishNote}</Text>
+        </ScrollView>
+        <View style={styles.footer}>
+          {/* Beside Save, so it is seen however long the form is. */}
           {save.isError ? (
             <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 15 }}>
               {save.error instanceof ApiError ? save.error.message : String(save.error)}
             </Text>
+          ) : problem ? (
+            <Text accessibilityRole="alert" style={{ color: colors.warn, fontSize: 15 }}>{problem}</Text>
           ) : null}
-        </ScrollView>
-        <View style={styles.footer}>
           <Button
             kind="accent"
             label={save.isSuccess ? `✓ ${t.saved}` : t.save}
@@ -440,13 +558,51 @@ export default function EntryForm() {
   )
 }
 
-const styles = {
-  ...formStyles,
-  ...StyleSheet.create({
+/** A field's own mic: a square beside it; yellow while it listens, a spinner while the words are heard. */
+function FieldMic({ listening, hearing, disabled, label, onPress }: { listening: boolean; hearing: boolean; disabled: boolean; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled || hearing}
+      onPress={onPress}
+      style={({ pressed }) => [styles.fieldMic, listening && styles.fieldMicOn, (pressed || disabled) && { opacity: 0.4 }]}
+    >
+      {hearing ? <ActivityIndicator color={colors.ink} /> : listening ? <View style={styles.stop} /> : <Mic size={20} color={colors.ink} strokeWidth={1.9} />}
+    </Pressable>
+  )
+}
+
+function Field({ label, tag, children }: { label: string; tag?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Label tone="ink">{label}</Label>
+        {tag}
+      </View>
+      {children}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: space.lg, paddingBottom: 32, gap: space.xl },
+  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.onBrand },
   heard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: space.md, gap: 4 },
   mesiri: { backgroundColor: colors.card, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.line },
+  input: { minHeight: 54, borderRadius: radius.md, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.card, paddingHorizontal: 14, fontFamily: family.semi, fontSize: 17, color: colors.ink },
+  inputText: { fontFamily: family.semi, fontSize: 17, color: colors.ink, flex: 1 },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  big: { fontFamily: family.display, fontSize: 26, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  multi: { minHeight: 88, paddingTop: 14, textAlignVertical: 'top', fontFamily: family.body },
   fromVoice: { backgroundColor: colors.brandWash, borderColor: colors.brand },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tagMark: { width: 8, height: 8, borderRadius: 1, backgroundColor: colors.brand },
-  }),
-}
+  match: { minHeight: TOUCH + 4, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.lineSoft, backgroundColor: colors.card },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  withMic: { flexDirection: 'row', gap: space.sm, alignItems: 'stretch' },
+  grow: { flex: 1, minWidth: 0 },
+  fieldMic: { width: 54, minHeight: 54, borderRadius: 27, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  fieldMicOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  footer: { padding: space.lg, paddingBottom: 24, gap: space.sm, backgroundColor: colors.ground, borderTopWidth: 1, borderTopColor: colors.line },
+})
