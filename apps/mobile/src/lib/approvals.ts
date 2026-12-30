@@ -191,6 +191,26 @@ export interface LabourGroup {
   suggested_line_id: string | null
   suggested_work: string | null
 }
+/** One work of the BOQ, to put labour on. */
+export interface WorkLine {
+  id: string
+  boq_code: string | null
+  work: string
+  section: string
+}
+export const fetchWorkLines = async (projectId: string): Promise<WorkLine[]> => {
+  const boq = await get<{ sections: { name: string; lines: Omit<WorkLine, 'section'>[] }[] }>(`/projects/${projectId}/boq`)
+  return boq.sections.flatMap((s) => s.lines.map((l) => ({ id: l.id, boq_code: l.boq_code, work: l.work, section: s.name })))
+}
+/** The works whose name, number or part of the BOQ holds every word typed. */
+export function findLines(lines: WorkLine[], typed: string): WorkLine[] {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  return lines.filter((l) => {
+    const text = `${l.boq_code ?? ''} ${l.work} ${l.section}`.toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
+}
+export const groupKey = (g: LabourGroup) => `${g.site_id}|${g.date}|${g.trade_key}`
 /** The same week the list counts (LABOUR_SPLIT_DAYS). */
 export const fetchLabourToPlace = (projectId: string, today: string) => {
   const from = new Date(`${today.slice(0, 10)}T12:00:00Z`)
@@ -198,9 +218,15 @@ export const fetchLabourToPlace = (projectId: string, today: string) => {
   return get<{ groups: LabourGroup[] }>(`/cost/projects/${projectId}/labour`, { date_from: from.toISOString().slice(0, 10), date_to: today.slice(0, 10), to_confirm: true })
 }
 /** Where a group would go if confirmed: the lines it is on, and what is left on the suggested one. Null: a person has
- *  to pick, on the dashboard. */
-export function placeOf(g: LabourGroup): { line_id: string; work: string | null; man_days: number }[] | null {
+ *  to pick. MOB-51: `picked` takes what has no place yet; when nothing is left over (the pick changes a place already
+ *  given, or attendance shrank after the split) it takes the whole day of that trade. */
+export function placeOf(g: LabourGroup, picked?: WorkLine): { line_id: string; work: string | null; man_days: number }[] | null {
   const left = num(g.not_on_a_line.man_days)
+  if (picked) {
+    const rest = g.over_allocated || left <= 0 ? [] : g.on_lines.filter((p) => p.line_id !== picked.id).map((p) => ({ line_id: p.line_id, work: p.work, man_days: num(p.man_days) }))
+    const on = rest.reduce((sum, p) => sum + p.man_days, 0)
+    return [...rest, { line_id: picked.id, work: picked.work, man_days: +(num(g.man_days) - on).toFixed(2) }]
+  }
   if (g.over_allocated || (left > 0 && !g.suggested_line_id)) return null
   const parts = g.on_lines.map((p) => ({ line_id: p.line_id, work: p.work, man_days: num(p.man_days) }))
   if (left > 0) {
@@ -229,9 +255,9 @@ export const decideRequest = (id: string, action: 'ordered' | 'sent' | 'rejected
 export const decideBill = (id: string, decision: 'approve' | 'reject', reason: string) => post<unknown>(`/subcontracts/bills/${id}/${decision}`, { reason })
 export const submitClientBill = (id: string) => post<unknown>(`/billing/ra-bills/${id}/submit`)
 /** Saves exactly what the page shows, group by group; sent again, a group already saved is saved the same. */
-export async function confirmLabour(projectId: string, groups: LabourGroup[]): Promise<void> {
+export async function confirmLabour(projectId: string, groups: LabourGroup[], picked: Record<string, WorkLine> = {}): Promise<void> {
   for (const g of groups) {
-    const lines = placeOf(g)
+    const lines = placeOf(g, picked[groupKey(g)])
     if (lines) await put(`/cost/projects/${projectId}/labour`, { site_id: g.site_id, date: g.date, trade: g.trade, lines: lines.map(({ line_id, man_days }) => ({ line_id, man_days })) })
   }
 }

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
@@ -21,7 +21,10 @@ import {
   fetchRequest,
   fetchTask,
   fetchWageSheet,
+  fetchWorkLines,
+  findLines,
   finishTask,
+  groupKey,
   KIND_CAT,
   num,
   placeOf,
@@ -32,6 +35,7 @@ import {
   submitClientBill,
   waitingQuery,
   type WaitingItem,
+  type WorkLine,
 } from '../../src/lib/approvals'
 import { todayFor, useSession } from '../../src/lib/session'
 import { Decision, type Choice } from '../../src/components/Decision'
@@ -302,14 +306,17 @@ function LabourSplit({ item }: { item: WaitingItem }) {
   const { me } = useSession()
   const facts = useQuery({ queryKey: ['approval', item.kind, item.id], queryFn: () => fetchLabourToPlace(item.project_id as string, todayFor(me)) })
   const groups = facts.data?.groups ?? []
-  const ready = groups.filter((g) => placeOf(g))
+  const [picked, setPicked] = React.useState<Record<string, WorkLine>>({})
+  const [picking, setPicking] = React.useState<string | null>(null)
+  const ready = groups.filter((g) => placeOf(g, picked[groupKey(g)]))
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
   return (
-    <Page item={item} facts={facts} choices={ready.length ? [{ id: 'confirm', label: `${t.confirmAll} · ${ready.length}`, kind: 'accent', run: () => confirmLabour(item.project_id as string, ready) }] : []}>
+    <Page item={item} facts={facts} choices={ready.length ? [{ id: 'confirm', label: `${t.confirmAll} · ${ready.length}`, kind: 'accent', run: () => confirmLabour(item.project_id as string, ready, picked) }] : []}>
       {groups.length ? (
         <Card>
           {groups.map((g, i) => {
-            const place = placeOf(g)
+            const key = groupKey(g)
+            const place = placeOf(g, picked[key])
             return (
               <View key={`${g.site_id}${g.date}${g.trade_key}`} style={[styles.block, i > 0 && styles.line]}>
                 <View style={styles.split}>
@@ -324,7 +331,20 @@ function LabourSplit({ item }: { item: WaitingItem }) {
                     </Text>
                   ))
                 ) : (
-                  <Text style={[font.body, { color: colors.warn }]}>{t.pickLineOnComputer}</Text>
+                  <Text style={[font.body, { color: colors.warn }]}>{t.pickLine.none}</Text>
+                )}
+                {picking === key ? (
+                  <PickLine
+                    projectId={item.project_id as string}
+                    onPick={(line) => {
+                      setPicked((was) => ({ ...was, [key]: line }))
+                      setPicking(null)
+                    }}
+                  />
+                ) : (
+                  <View style={styles.actions}>
+                    <Chip label={place ? t.pickLine.change : t.pickLine.pick} onPress={() => setPicking(key)} />
+                  </View>
                 )}
               </View>
             )
@@ -334,6 +354,31 @@ function LabourSplit({ item }: { item: WaitingItem }) {
         <Notice tone="info" text={t.alreadyDecided} />
       ) : null}
     </Page>
+  )
+}
+
+/** MOB-51: the BOQ's works, to say what a trade worked on. A BOQ can have hundreds: type to narrow it. */
+const LINES_SHOWN = 8
+function PickLine({ projectId, onPick }: { projectId: string; onPick: (line: WorkLine) => void }) {
+  const { t } = useWords()
+  const [typed, setTyped] = React.useState('')
+  const lines = useQuery({ queryKey: ['work-lines', projectId], queryFn: () => fetchWorkLines(projectId) })
+  const found = findLines(lines.data ?? [], typed)
+  if (lines.isLoading) return <Loading label={t.loading} />
+  if (lines.isError) return <Notice text={lines.error instanceof ApiError ? lines.error.message : t.couldNotLoad} />
+  if (!lines.data?.length) return <Notice tone="info" text={t.pickLine.noBoq} />
+  return (
+    <View style={{ gap: space.sm, paddingTop: 6 }}>
+      <TextInput accessibilityLabel={t.pickLine.search} placeholder={t.pickLine.search} placeholderTextColor={colors.faint} value={typed} onChangeText={setTyped} style={styles.input} />
+      {found.slice(0, LINES_SHOWN).map((l) => (
+        <Pressable key={l.id} accessibilityRole="button" onPress={() => onPick(l)} style={({ pressed }) => [styles.pick, pressed && { opacity: 0.6 }]}>
+          <Text style={font.strong}>{[l.boq_code, l.work].filter(Boolean).join(' · ')}</Text>
+          <Text style={font.small}>{l.section}</Text>
+        </Pressable>
+      ))}
+      {found.length > LINES_SHOWN ? <Text style={font.small}>{t.pickLine.more(found.length - LINES_SHOWN)}</Text> : null}
+      {!found.length ? <Text style={font.small}>{t.pickLine.notFound}</Text> : null}
+    </View>
   )
 }
 
@@ -436,6 +481,7 @@ const styles = StyleSheet.create({
   split: { flexDirection: 'row', gap: space.md },
   photo: { width: '100%', height: 320, borderRadius: radius.lg, backgroundColor: colors.sand },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
+  pick: { minHeight: 54, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   input: { minHeight: 54, borderRadius: radius.md, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 12, fontFamily: family.body, fontSize: 16, color: colors.ink },

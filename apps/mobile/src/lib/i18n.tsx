@@ -537,7 +537,15 @@ const en = {
   measuredWas: (q: string) => `measured ${q}`,
   clientPays: 'The client pays',
   sendItYourself: 'This closes the bill for changes. The PDF to send to the client is on the dashboard.',
-  pickLineOnComputer: 'No matching work found: pick it on the dashboard.',
+  pickLine: {
+    none: 'No matching work found.',
+    pick: 'Pick the work',
+    change: 'Change the work',
+    search: 'Find a work',
+    more: (n: number) => `${n} more. Type to narrow it down.`,
+    notFound: 'No work like that in the BOQ.',
+    noBoq: 'This project has no BOQ yet.',
+  },
   photoNotOpened: 'The photo could not be opened.',
   // MOB-30
   money: {
@@ -1297,7 +1305,15 @@ const ml: Words = {
   measuredWas: (q: string) => `അളന്നത് ${q}`,
   clientPays: 'ക്ലയന്റ് തരേണ്ടത്',
   sendItYourself: 'ഇതോടെ ബില്ലിൽ മാറ്റം വരുത്താനാവില്ല. ക്ലയന്റിന് അയയ്ക്കാനുള്ള PDF ഡാഷ്ബോർഡിലുണ്ട്.',
-  pickLineOnComputer: 'യോജിച്ച പണി കണ്ടെത്തിയില്ല: ഡാഷ്ബോർഡിൽ തിരഞ്ഞെടുക്കുക.',
+  pickLine: {
+    none: 'യോജിച്ച പണി കണ്ടെത്തിയില്ല.',
+    pick: 'പണി തിരഞ്ഞെടുക്കുക',
+    change: 'പണി മാറ്റുക',
+    search: 'പണി തിരയുക',
+    more: (n: number) => `${n} എണ്ണം കൂടിയുണ്ട്. ടൈപ്പ് ചെയ്ത് ചുരുക്കുക.`,
+    notFound: 'BOQ-യിൽ അങ്ങനെയൊരു പണിയില്ല.',
+    noBoq: 'ഈ പ്രോജക്റ്റിന് BOQ ഇല്ല.',
+  },
   photoNotOpened: 'ഫോട്ടോ തുറക്കാനായില്ല.',
   money: {
     title: 'പണം',
