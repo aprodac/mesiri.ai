@@ -1,4 +1,4 @@
-import { get, post } from './api'
+import { get, picture, post, put } from './api'
 import { kept } from './kept'
 import type { Category } from '../theme'
 import type { MaterialRequest } from './mesiri'
@@ -136,6 +136,59 @@ export interface AiEntry {
 }
 export const fetchAiEntry = (id: string) => get<AiEntry>(`/ai-entries/${encodeURIComponent(id)}`)
 
+export const fetchAiEntryPhoto = (id: string) => picture(`/ai-entries/${encodeURIComponent(id)}/photo`)
+
+/** MOB-29: a client bill still in draft (billing/ra-bills). */
+export interface ClientBill {
+  id: string
+  ref: string
+  status: string
+  client_name: string | null
+  gross: string
+  retention: string
+  advance_recovery: string
+  gst: string
+  tds: string
+  net: string
+  lines: { id: string; work: string; unit: string | null; quantity: string; client_rate: string; amount: string; edited: boolean; suggested_quantity: string }[]
+  warnings: { message: string }[]
+}
+export const fetchClientBill = (id: string) => get<ClientBill>(`/billing/ra-bills/${id}`)
+
+/** MOB-29: one site-day of a trade, and the BOQ lines its labour is on (put there by Mesiri when `auto`). */
+export interface LabourGroup {
+  site_id: string | null
+  site_name: string | null
+  date: string
+  trade: string | null
+  trade_key: string
+  man_days: string
+  on_lines: { line_id: string; work: string | null; man_days: string }[]
+  not_on_a_line: { man_days: string }
+  over_allocated: boolean
+  suggested_line_id: string | null
+  suggested_work: string | null
+}
+/** The same week the list counts (LABOUR_SPLIT_DAYS). */
+export const fetchLabourToPlace = (projectId: string, today: string) => {
+  const from = new Date(`${today.slice(0, 10)}T12:00:00Z`)
+  from.setUTCDate(from.getUTCDate() - 7)
+  return get<{ groups: LabourGroup[] }>(`/cost/projects/${projectId}/labour`, { date_from: from.toISOString().slice(0, 10), date_to: today.slice(0, 10), to_confirm: true })
+}
+/** Where a group would go if confirmed: the lines it is on, and what is left on the suggested one. Null: a person has
+ *  to pick, on the dashboard. */
+export function placeOf(g: LabourGroup): { line_id: string; work: string | null; man_days: number }[] | null {
+  const left = num(g.not_on_a_line.man_days)
+  if (g.over_allocated || (left > 0 && !g.suggested_line_id)) return null
+  const parts = g.on_lines.map((p) => ({ line_id: p.line_id, work: p.work, man_days: num(p.man_days) }))
+  if (left > 0) {
+    const on = parts.find((p) => p.line_id === g.suggested_line_id)
+    if (on) on.man_days = +(on.man_days + left).toFixed(2)
+    else parts.push({ line_id: g.suggested_line_id as string, work: g.suggested_work, man_days: left })
+  }
+  return parts.length ? parts : null
+}
+
 export interface TaskDetail {
   id: string
   ref: string
@@ -152,6 +205,14 @@ export const fetchTask = (id: string) => get<TaskDetail>(`/tasks/${id}`)
 export const confirmSiteDay = (siteId: string, date: string) => post<{ confirmed: number }>(`/dpr/site-days/${siteId}/confirm?date=${date}`)
 export const decideRequest = (id: string, action: 'ordered' | 'sent' | 'rejected', note: string) => post<unknown>(`/procurement/requests/${id}/decide`, { action, note: note || null })
 export const decideBill = (id: string, decision: 'approve' | 'reject', reason: string) => post<unknown>(`/subcontracts/bills/${id}/${decision}`, { reason })
+export const submitClientBill = (id: string) => post<unknown>(`/billing/ra-bills/${id}/submit`)
+/** Saves exactly what the page shows, group by group; sent again, a group already saved is saved the same. */
+export async function confirmLabour(projectId: string, groups: LabourGroup[]): Promise<void> {
+  for (const g of groups) {
+    const lines = placeOf(g)
+    if (lines) await put(`/cost/projects/${projectId}/labour`, { site_id: g.site_id, date: g.date, trade: g.trade, lines: lines.map(({ line_id, man_days }) => ({ line_id, man_days })) })
+  }
+}
 export const approveWages = (id: string) => post<unknown>(`/labour/wage-sheets/${id}/approve`)
 export const finishTask = (id: string) => post<unknown>(`/tasks/${id}/status`, { status: 'done', note: null })
 export const acceptEntry = (id: string) => post<{ note?: string | null }>(`/ai-entries/${encodeURIComponent(id)}/accept`)

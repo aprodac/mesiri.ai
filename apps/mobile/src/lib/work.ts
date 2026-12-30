@@ -36,6 +36,18 @@ export interface Schedule {
   activities: Activity[]
 }
 
+/** Whom a task can be for (GET /tasks/options). The server says who may give one. */
+export interface TaskOptions {
+  people: { id: string; name: string }[]
+  subcontractors: { id: string; name: string }[]
+  may_create: boolean
+}
+export const taskOptionsQuery = (projectId: string) => ({
+  queryKey: ['task-options', projectId],
+  queryFn: kept(`task-options:${projectId}`, () => get<TaskOptions>('/tasks/options', { project_id: projectId })),
+  staleTime: 10 * 60_000,
+})
+
 export const scheduleQuery = (projectId: string) => ({
   queryKey: ['schedule', projectId],
   queryFn: kept(`schedule:${projectId}`, () => get<Schedule>(`/projects/${projectId}/schedule`)),

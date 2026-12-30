@@ -1,0 +1,46 @@
+import { get, request } from './api'
+import { kept } from './kept'
+
+// MOB-30: money to collect and to pay, from the dashboard's own routes. Read under the person's own id (a phone passed
+// on never shows the last person's money). Recording money is sent live, never queued: it needs the server's answer.
+
+export interface OpenBill {
+  id: string
+  ref: string
+  project: string | null
+  bill_date: string
+  left: string
+  days: number
+}
+export interface Receivables {
+  outstanding: string
+  clients: { client_id: string | null; client: string; outstanding: string; unapplied: string; last_received_on: string | null; open_bills: OpenBill[] }[]
+}
+export interface Payables {
+  totals: { payable: string; overdue: string; unbilled: string; advance: string }
+  vendors: { id: string; name: string; balance: string; overdue: string; unbilled: string; advance_left: string; bills_open: number }[]
+}
+export interface MoneyAccount {
+  id: string
+  name: string
+  account_type: string
+  status: string
+  current_balance: string
+}
+
+const read = <T,>(user: string, name: string, path: string) => ({ queryKey: ['money', user, name], staleTime: 30_000, retry: false as const, queryFn: kept(`money:${user}:${name}`, () => get<T>(path)) })
+export const moneyQueries = (user: string) => ({
+  collect: read<Receivables>(user, 'collect', '/billing/receivables'),
+  pay: read<Payables>(user, 'pay', '/finance/vendors/payables'),
+  accounts: read<MoneyAccount[]>(user, 'accounts', '/finance/accounts'),
+})
+
+/** Who the server lets record a client's money (may_manage_money): shown to them only; the server still decides. */
+export const seesMoney = (role?: string | null) => ['ADMIN', 'OWNER', 'SUPER_ADMIN', 'FINANCE'].includes((role ?? '').toUpperCase())
+
+/** To the supplier's oldest open bills first; what is over stays with them as an advance (vendors/router.py). */
+export const paySupplier = (key: string, vendorId: string, body: { amount: string; paid_date: string; account_id: string; method: string | null; reference: string | null }) =>
+  request<{ advance_left: string }>('POST', `/finance/vendors/${vendorId}/payments`, { json: body, headers: { 'Idempotency-Key': key } })
+
+export const recordReceipt = (key: string, body: { ra_bill_id: string; amount: string; received_on: string; account_id: string; method: string | null; reference: string | null }) =>
+  request<{ bill_left: string | null }>('POST', '/billing/receipts', { json: { kind: 'bill', ...body }, headers: { 'Idempotency-Key': key } })

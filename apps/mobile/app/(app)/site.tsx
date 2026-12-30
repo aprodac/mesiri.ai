@@ -2,7 +2,7 @@ import * as React from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
-import { ClipboardCheck, Plus } from 'lucide-react-native'
+import { ArrowRightLeft, ClipboardCheck, Plus } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { fetchStock, type StockRow } from '../../src/lib/mesiri'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
@@ -105,6 +105,7 @@ export default function SiteStock() {
         ) : null}
         <Button kind="accent" label={t.askForMaterial} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push('/speak')} />
         {rows.length ? <Button kind="secondary" label={t.count.open} icon={<ClipboardCheck size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/count')} /> : null}
+        {rows.length ? <Button kind="secondary" label={t.move.open} icon={<ArrowRightLeft size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/move')} /> : null}
       </ScrollView>
     </Screen>
   )

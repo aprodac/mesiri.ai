@@ -147,6 +147,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
     void client.invalidateQueries({ queryKey: ['schedule'] })
     void client.invalidateQueries({ queryKey: ['issues'] })
     void client.invalidateQueries({ queryKey: ['orders'] })
+    void client.invalidateQueries({ queryKey: ['tasks'] })
     void client.invalidateQueries({ queryKey: ['machines'] })
     void client.invalidateQueries({ queryKey: ['stock-count'] })
     void client.invalidateQueries({ queryKey: ['expenses'] })

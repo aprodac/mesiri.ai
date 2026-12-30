@@ -225,6 +225,7 @@ async def test_labour_is_put_on_boq_lines_by_man_days_and_set_against_earned(cli
     groups = {g["trade_key"]: g for g in body["groups"]}
     assert groups["mason"]["suggested_line_id"] == plaster["id"]  # from what the line said they did
     assert groups["helper"]["suggested_line_id"] is None  # nothing to go on: never guessed
+    assert groups["mason"]["suggested_work"] and groups["helper"]["suggested_work"] is None  # MOB-29: named for the phone
     day = groups["mason"]["date"]
 
     r = await client.put(f"/cost/projects/{p}/labour", headers=h, json={

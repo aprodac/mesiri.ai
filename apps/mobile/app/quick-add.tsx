@@ -23,6 +23,7 @@ export default function QuickAdd() {
     { cat: 'material', label: t.materialsIn, to: { pathname: '/form/[kind]', params: { kind: 'received' } } },
     { cat: 'material', label: t.materialsUsed, to: { pathname: '/form/[kind]', params: { kind: 'used' } } },
     { cat: 'problem', label: t.problems, to: { pathname: '/form/[kind]', params: { kind: 'problem' } } },
+    { cat: 'work', label: t.give.title, to: '/give-task' },
     { cat: 'photo', label: t.photo, to: { pathname: '/speak', params: { photo: 'camera' } } },
     { cat: 'machine', label: t.machines.title, to: '/machines' },
     { cat: 'money', label: t.expense.title, to: '/expense' },

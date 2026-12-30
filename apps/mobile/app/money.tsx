@@ -1,0 +1,98 @@
+import * as React from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { useQuery } from '@tanstack/react-query'
+import { ChevronRight } from 'lucide-react-native'
+import { useWords } from '../src/lib/i18n'
+import { num, rupees } from '../src/lib/approvals'
+import { moneyQueries } from '../src/lib/money'
+import { useSession } from '../src/lib/session'
+import { BackHeader, Card, Chip, Label, Loading, Notice, Screen } from '../src/components/ui'
+import { colors, font, space } from '../src/theme'
+
+// MOB-30: who owes us and whom we owe. A client's bill opens "Money received", a supplier "Pay a supplier" (MOB-31).
+
+export default function MoneyPage() {
+  const { t } = useWords()
+  const m = t.money
+  const router = useRouter()
+  const { me } = useSession()
+  const [side, setSide] = React.useState<'collect' | 'pay'>('collect')
+  const q = moneyQueries(me?.user_id ?? '')
+  const collect = useQuery({ ...q.collect, enabled: !!me })
+  const pay = useQuery({ ...q.pay, enabled: !!me })
+  const now = side === 'collect' ? collect : pay
+  const total = side === 'collect' ? collect.data?.outstanding : pay.data?.totals.payable
+  const clients = (collect.data?.clients ?? []).filter((c) => num(c.outstanding) > 0 || num(c.unapplied) > 0)
+  const vendors = (pay.data?.vendors ?? []).filter((v) => num(v.balance) !== 0)
+
+  return (
+    <Screen>
+      <BackHeader cat="money" title={m.title} />
+      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={now.isRefetching} onRefresh={() => void now.refetch()} />}>
+        <View style={styles.wrap}>
+          <Chip label={m.collect} selected={side === 'collect'} onPress={() => setSide('collect')} />
+          <Chip label={m.pay} selected={side === 'pay'} onPress={() => setSide('pay')} />
+        </View>
+        {now.isLoading ? <Loading label={t.loading} /> : null}
+        {now.isError ? <Notice text={t.couldNotLoad} /> : null}
+        {total != null ? (
+          <View>
+            <Label>{side === 'collect' ? m.collectTotal : m.payTotal}</Label>
+            <Text style={font.title}>{rupees(total)}</Text>
+          </View>
+        ) : null}
+
+        {side === 'collect'
+          ? clients.map((c) => (
+              <Card key={c.client_id ?? c.client}>
+                <View style={styles.row}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={font.strong}>{c.client}</Text>
+                    {num(c.unapplied) ? <Text style={font.small}>{m.onAccount(rupees(c.unapplied))}</Text> : null}
+                  </View>
+                  <Text style={font.bigFigure}>{rupees(c.outstanding)}</Text>
+                </View>
+                {c.open_bills.map((b) => (
+                  <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`${b.ref}: ${m.received}`} onPress={() => router.push({ pathname: '/receipt', params: { bill: b.id } })} style={({ pressed }) => [styles.row, styles.line, pressed && { backgroundColor: colors.sand }]}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={font.body}>{[b.ref, b.project].filter(Boolean).join(' · ')}</Text>
+                      <Text style={[font.small, b.days > 30 && { color: colors.warn }]}>{m.daysOld(b.days)}</Text>
+                    </View>
+                    <Text style={font.figure}>{rupees(b.left)}</Text>
+                    <ChevronRight size={18} color={colors.muted} />
+                  </Pressable>
+                ))}
+              </Card>
+            ))
+          : null}
+        {side === 'collect' && collect.isSuccess && !clients.length ? <Notice tone="info" text={m.nobodyOwes} /> : null}
+
+        {side === 'pay' && vendors.length ? (
+          <Card>
+            {vendors.map((v, i) => (
+              <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={`${v.name}: ${m.paySupplier}`} onPress={() => router.push({ pathname: '/receipt', params: { vendor: v.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={font.strong}>{v.name}</Text>
+                  {num(v.overdue) ? <Text style={[font.small, { color: colors.warn }]}>{t.office.overdue(rupees(v.overdue))}</Text> : null}
+                  {num(v.unbilled) ? <Text style={font.small}>{t.office.unbilled(rupees(v.unbilled))}</Text> : null}
+                  {num(v.balance) < 0 ? <Text style={font.small}>{m.paidAhead}</Text> : null}
+                </View>
+                <Text style={font.bigFigure}>{rupees(v.balance)}</Text>
+                <ChevronRight size={18} color={colors.muted} />
+              </Pressable>
+            ))}
+          </Card>
+        ) : null}
+        {side === 'pay' && pay.isSuccess && !vendors.length ? <Notice tone="info" text={m.oweNobody} /> : null}
+      </ScrollView>
+    </Screen>
+  )
+}
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 32, gap: space.lg },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10 },
+  line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
+})

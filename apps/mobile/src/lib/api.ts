@@ -119,9 +119,23 @@ export async function request<T>(
   return parsed as T
 }
 
+/** A picture only this person may open, as something an Image can show (it cannot send the sign-in itself on the web). */
+export async function picture(path: string): Promise<string> {
+  const res = await fetch(`${API_URL}${path}`, { headers: { ...CLIENT, ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
+  if (!res.ok) throw new ApiError('The photo could not be opened.', res.status)
+  const blob = await res.blob()
+  return new Promise((done, fail) => {
+    const reader = new FileReader()
+    reader.onload = () => done(String(reader.result))
+    reader.onerror = () => fail(new ApiError('The photo could not be opened.', 0))
+    reader.readAsDataURL(blob)
+  })
+}
+
 export const get = <T>(path: string, query?: Query) => request<T>('GET', path, { query })
 export const post = <T>(path: string, json?: unknown, timeoutMs?: number) =>
   request<T>('POST', path, { json: json ?? {}, timeoutMs })
+export const put = <T>(path: string, json: unknown) => request<T>('PUT', path, { json })
 export const patch = <T>(path: string, json: unknown, query?: Query) => request<T>('PATCH', path, { json, query })
 
 /** A file the phone recorded, as bytes for a request body. */
