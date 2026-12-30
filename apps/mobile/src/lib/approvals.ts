@@ -1,4 +1,4 @@
-import { get, picture, post, put } from './api'
+import { get, picture, post, put, request } from './api'
 import { kept } from './kept'
 import type { Category } from '../theme'
 import type { MaterialRequest } from './mesiri'
@@ -76,9 +76,13 @@ export const rupees = (v: string | number | null | undefined) => `${num(v) < 0 ?
 // ── What a decision is made on ──────────────────────────────────────────────
 
 export interface RequestDetail extends Omit<MaterialRequest, 'lines'> {
+  project_id: string
+  site_id: string
   project_name: string
   lines: {
     id: string
+    material_id: string
+    unit_id: string
     material: string
     unit: string
     unit_name: string
@@ -94,6 +98,24 @@ export interface RequestDetail extends Omit<MaterialRequest, 'lines'> {
   /** An order covers it: it moves with the order, so there is nothing to decide here. */
   follows_order: boolean
   may_decide: boolean
+}
+/** MOB-34: an order made from a request, each line on its request line, so the asker is told and the request follows it. */
+export const placeOrder = (
+  key: string,
+  body: {
+    project_id: string
+    site_id: string
+    supplier: string
+    expected_date: string | null
+    confirm_duplicate: boolean
+    lines: { material_id: string; unit_id: string; quantity: string; rate: string | null; request_line_id: string }[]
+  },
+) => request<{ id: string; ref: string }>('POST', '/procurement/orders', { json: body, headers: { 'Idempotency-Key': key } })
+export const suppliersQuery = {
+  queryKey: ['suppliers'],
+  queryFn: async () => (await get<{ id: string; name: string; kind?: string | null; status?: string | null }[]>('/finance/vendors')).filter((v) => v.kind !== 'subcontractor' && (v.status ?? 'active') === 'active'),
+  staleTime: 10 * 60_000,
+  retry: false as const,
 }
 export const fetchRequest = (id: string) => get<RequestDetail>(`/procurement/requests/${id}`)
 

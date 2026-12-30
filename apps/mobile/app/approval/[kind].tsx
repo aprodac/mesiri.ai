@@ -161,6 +161,7 @@ function SiteDay({ item }: { item: WaitingItem }) {
 
 function Request({ item }: { item: WaitingItem }) {
   const { t, lang } = useWords()
+  const router = useRouter()
   const facts = useQuery({ queryKey: ['approval', item.kind, item.id], queryFn: () => fetchRequest(item.id) })
   const r = facts.data
   const day = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { day: 'numeric', month: 'short' })
@@ -196,7 +197,8 @@ function Request({ item }: { item: WaitingItem }) {
               </Card>
             )
           })}
-          {can ? <Text style={font.small}>{r.requested_by_name ? t.askerIsTold(r.requested_by_name) : ''} {t.orderOnComputer}</Text> : null}
+          {can ? <Text style={font.small}>{r.requested_by_name ? t.askerIsTold(r.requested_by_name) : ''}</Text> : null}
+          {can ? <Button kind="secondary" label={t.place.open} onPress={() => router.push({ pathname: '/place-order', params: { request: item.id } })} /> : null}
           {r.follows_order ? <Notice tone="info" text={t.followsOrder} /> : r.status !== 'waiting' ? <Notice tone="info" text={t.alreadyDecided} /> : null}
         </>
       ) : null}

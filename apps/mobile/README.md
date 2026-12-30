@@ -109,6 +109,9 @@ page shows it (`placeOf` in `src/lib/approvals.ts`); a trade with no matching wo
 `app/give-task.tsx` (MOB-32: a task or a snag, with a photo) and `app/move.tsx` (MOB-33: material to another site) go through the
 outbox like the other site forms.
 
+`app/place-order.tsx` (MOB-34) makes a purchase order from a site's request, live. If something is already ordered or asked
+for, the server says so and the person decides.
+
 ## Looks (MOB-22)
 
 Normal, Sunlight and Dark are three sets of the same colours in `src/theme.ts`. Use `solid`, `hero` or `alarm` for a fill under white words and `onBrand` for words on yellow; `ink` and `blueprint` are for words and lines and turn light in Dark.
