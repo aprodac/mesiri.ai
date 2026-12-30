@@ -12,6 +12,8 @@ export interface Client {
   gstin: string | null
   address: string | null
   notes: string | null
+  /** WEB-97: false: switched off, kept with its bills but not offered for a new contract. */
+  active: boolean
   projects?: { id: string; name: string; contract_value: string | null }[]
 }
 
