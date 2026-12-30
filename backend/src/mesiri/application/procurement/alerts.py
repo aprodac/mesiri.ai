@@ -64,6 +64,12 @@ def language_of(value: str | None) -> str:
     return "english" if value in ("hindi", "hinglish") else "manglish"
 
 
+async def reply_languages(conn: AsyncConnection, organization_id: uuid.UUID) -> dict[uuid.UUID, str]:
+    """The language each person of the company gets a message in."""
+    return {row.id: language_of(row.reply_language) for row in (await conn.execute(text(
+        "SELECT id, reply_language FROM users WHERE organization_id = :org"), {"org": organization_id})).all()}
+
+
 def _day(value: Any) -> str:
     d = value if isinstance(value, datetime.date) else datetime.date.fromisoformat(str(value))
     return d.strftime("%a %d %b").replace(" 0", " ")

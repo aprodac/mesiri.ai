@@ -169,7 +169,7 @@ async def _people(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, 
 
 
 async def queue_schedule_reminders(conn: AsyncConnection, organization_id: uuid.UUID, today: datetime.date) -> int:
-    from mesiri.application.procurement.alerts import language_of
+    from mesiri.application.procurement.alerts import reply_languages
     from mesiri.domains.schedule import store
     from mesiri.infrastructure.postgres.repositories.notifications import (
         PostgresNotificationRepository,
@@ -179,8 +179,7 @@ async def queue_schedule_reminders(conn: AsyncConnection, organization_id: uuid.
         "SELECT p.id, p.name FROM projects p WHERE p.organization_id = :org AND COALESCE(p.status, '') <> 'archived' "
         "AND p.stage NOT IN ('tender', 'closed') AND EXISTS (SELECT 1 FROM work_packages w WHERE w.project_id = p.id "
         "AND w.planned_start IS NOT NULL)"), {"org": organization_id})).mappings().all()
-    languages = {row.id: language_of(row.reply_language) for row in (await conn.execute(text(
-        "SELECT id, reply_language FROM users WHERE organization_id = :org"), {"org": organization_id})).all()}
+    languages = await reply_languages(conn, organization_id)
     repo = PostgresNotificationRepository(conn)
     queued = 0
     for proj in projects:

@@ -222,12 +222,14 @@ async def test_a_cube_test_falling_due_is_said_once_to_the_people_of_that_site(c
     await client.post("/quality/cubes", json={"project_id": str(co["project"]), "title": "Slab", "grade": 25,
                       "site_id": str(co["main"]), "cast_on": (today - 8 * D).isoformat()}, headers=co["pm"])
     async with test_engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE users SET reply_language = 'english' WHERE id = :u"), {"u": co["pm_id"]})
         assert await queue_cube_reminders(conn, co["org"], today) == 2
         assert await queue_cube_reminders(conn, co["org"], today + D) == 0
     rows = (await _exec_read(test_engine, "SELECT recipient_user_id, payload ->> 'message' AS m FROM notifications "
                                           "WHERE organization_id = :o AND rule_key = :r", o=co["org"], r=RULE))
     assert {r.recipient_user_id for r in rows} == {co["pm_id"], co["arun_id"]}
-    assert all("7-day cube test due" in r.m for r in rows)
+    said = {r.recipient_user_id: r.m for r in rows}  # ST-15: each in their language, none chosen is Manglish
+    assert "7-day cube test due since" in said[co["pm_id"]] and "cheyyendathaayirunnu" in said[co["arun_id"]]
 
 
 async def _exec_read(engine, sql, **params):

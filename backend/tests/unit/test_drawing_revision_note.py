@@ -21,3 +21,10 @@ def test_the_file_name_is_one_whatsapp_takes():
     assert file_name(_doc()) == "S-101 rev C.pdf"
     name = file_name(_doc(number="STR/GA/" + "x" * 90))
     assert "/" not in name and len(name) <= 80 and name.endswith(".pdf")
+
+
+def test_manglish_and_malayalam_keep_the_drawings_name_and_revisions():
+    assert message(_doc(), "B", "Green Villa", "manglish") == (
+        "📐 *Puthiya drawing: S-101 Column layout rev C*\nGreen Villa. Rev B ini upayogikkaruthu: rev C upayogikkuka.")
+    note = message(_doc(), None, "Green Villa", "malayalam")
+    assert "S-101 Column layout rev C" in note and "പഴയ ഡ്രോയിങ് ഇനി ഉപയോഗിക്കരുത്: rev C" in note

@@ -314,7 +314,7 @@ async def test_the_site_hears_of_a_new_revision_and_never_gets_an_old_one(client
     c = (await _up(client, ctx, "S-101 C.pdf", _drawing(rev="C"))).json()
     [(role, status, payload)] = await told()
     assert (role, status) == ("site_engineer", "pending")
-    assert "S-101" in payload["message"] and "Rev B is out of date: use rev C." in payload["message"]
+    assert "S-101" in payload["message"] and "Rev B ini upayogikkaruthu: rev C upayogikkuka." in payload["message"]
     assert payload["document_filename"] == "S-101 rev C.pdf" and c["id"] in payload["document_object_key"]
 
     d = (await _up(client, ctx, "S-101 D.pdf", _drawing(rev="D"))).json()
