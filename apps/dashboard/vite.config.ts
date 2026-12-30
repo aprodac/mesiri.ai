@@ -85,6 +85,7 @@ function checkOneClock(): Plugin {
     name: 'mesiri-check-one-clock',
     buildStart() {
       const found: string[] = []
+      const utc: string[] = []
       const walk = (dir: string) => {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           const full = path.join(dir, entry.name)
@@ -92,11 +93,14 @@ function checkOneClock(): Plugin {
           else if (/\.tsx?$/.test(entry.name) && !full.endsWith(path.join('lib', 'clock.ts'))) {
             fs.readFileSync(full, 'utf8').split('\n').forEach((line, i) => {
               if (/new Date\(\s*\)/.test(line)) found.push(`${path.relative(SRC, full)}:${i + 1}`)
+              // Today in UTC is yesterday in India until 5:30 am (WEB-107).
+              if (/appNow\(\)\.toISOString\(\)\.(slice|split)/.test(line)) utc.push(`${path.relative(SRC, full)}:${i + 1}`)
             })
           }
         }
       }
       walk(SRC)
+      if (utc.length) this.error(`Use toLocalISODate() from src/lib/utils.ts for today's date (WEB-107): ${utc.join(', ')}`)
       if (found.length) this.error(`Use appNow() from src/lib/clock.ts, not new Date() (SS-74a): ${found.join(', ')}`)
     },
   }

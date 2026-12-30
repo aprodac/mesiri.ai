@@ -10,7 +10,7 @@ import { usePageTitle } from '@/lib/page-title'
 import { useUrlState } from '@/lib/url-state'
 import { useReadOnly } from '@/lib/trial'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 import {
   URGENCY_LOOK,
   ago,
@@ -32,7 +32,6 @@ import { NewOrderDialog, type OrderPrefill } from '@/components/orders/new-order
 import { fetchMaterialPlan, type MaterialPlanRow } from '@/lib/material-plan'
 import type { Tone } from '@/lib/list-kit'
 import { ActionIcon } from '@/components/page/action-button'
-import { appNow } from '@/lib/clock'
 import { Pager } from '@/components/page/pager'
 import { usePagedUrl } from '@/lib/paging'
 
@@ -78,7 +77,7 @@ function exportRequests(items: MaterialRequest[]): void {
     l.material, l.category ?? '', Number(l.quantity), l.unit, Number(l.at_site), Number(l.on_order), Number(l.to_buy),
     r.orders.filter((o) => o.status !== 'cancelled').map((o) => o.ref).join(' '), r.purpose ?? '', r.decision_note ?? '',
   ]))
-  exportCsv(`material-requests-${appNow().toISOString().slice(0, 10)}.csv`,
+  exportCsv(`material-requests-${toLocalISODate()}.csv`,
     ['Request', 'Status', 'Project', 'Site', 'Asked by', 'Asked on', 'Needed by', 'Item', 'Category', 'Quantity', 'Unit',
       'At site', 'On order', 'To buy', 'Orders', 'Purpose', 'Office note'], rows)
 }

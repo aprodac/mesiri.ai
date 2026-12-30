@@ -7,17 +7,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { fetchAccountsApi } from '@/lib/api'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { fetchExpensePayments, payExpense, rupees, undoExpensePayment } from '@/lib/expenses'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 import { applyAdvance } from '@/lib/vendors'
 import { ActionIcon } from '@/components/page/action-button'
-import { appNow } from '@/lib/clock'
 import { DatePicker } from '@/components/ui/date-picker'
 
 // PRC-35: an expense's payments, and paying what is left (or repaying who paid it from their pocket) from one of the
 // company's accounts -- in full or in part, on a date -- with undo for a payment made by mistake. Only shown to the
 // owner, admins and finance (the API refuses the rest).
 
-const today = () => appNow().toISOString().slice(0, 10)
+const today = () => toLocalISODate()
 
 export function ExpensePayments({ expenseId, owedTo, canPay, startOpen }: { expenseId: string; owedTo?: string | null; canPay: boolean; startOpen?: boolean }) {
   const queryClient = useQueryClient()

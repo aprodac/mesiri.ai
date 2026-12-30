@@ -36,3 +36,14 @@ def test_advance_never_more_than_outstanding_and_net_never_below_zero() -> None:
     assert (d["advance"], d["tds"], d["net"]) == (D("300.00"), D("0.00"), D("650.00"))
     d = rules.deductions(D("1000"), retention_pct=D("50"), recovery_pct_=D("100"), advance_outstanding=D("5000"), tds_pct=D("2"))
     assert d["net"] == D("0.00") and d["advance"] == D("480.00")
+
+
+def test_a_site_update_is_likely_a_lines_only_when_it_names_its_trade() -> None:
+    """UX-92: brick work "ground floor" is not floor tiling."""
+    assert rules.shared_work("Floor tiling, main block", "brick work in partitions, ground floor main block") == 0
+    assert rules.shared_work("Floor tiling", "plastering first floor") == 0
+    assert rules.shared_work("Concreting M20 slab", "m20 column casting") == 0
+    assert rules.shared_work("Floor tiling", "tiles laid in the hall") == 1
+    assert rules.shared_work("Brickwork 9 inch", "brick work in partitions") == 1
+    assert rules.shared_work("Wall plastering", "internal plaster done") == 1
+    assert rules.shared_work("Concreting M20", "concreting m20 slab") == 1

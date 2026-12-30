@@ -34,11 +34,11 @@ import { fetchVendorsApi } from '@/lib/api'
 import { Combobox } from '@/components/ui/combobox'
 import { GstField } from '@/components/procurement/gst-field'
 import { GST_NOT_SAID, gstPayload, type GstValue } from '@/lib/gst'
-import { appNow } from '@/lib/clock'
+import { toLocalISODate } from '@/lib/utils'
 import { DatePicker } from '@/components/ui/date-picker'
 
 function todayIso(): string {
-  return appNow().toISOString().slice(0, 10)
+  return toLocalISODate()
 }
 
 interface RecordInflowDialogProps {

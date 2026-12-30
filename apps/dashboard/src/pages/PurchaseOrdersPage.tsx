@@ -10,7 +10,7 @@ import { usePageTitle } from '@/lib/page-title'
 import { useUrlState } from '@/lib/url-state'
 import { useReadOnly } from '@/lib/trial'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 import { URGENCY_LOOK, qty, swatch, type Urgency } from '@/lib/requests'
 import { ORDER_LOOK, dueWords, fetchOrders, rupees, type OrderStatus, type PurchaseOrder } from '@/lib/orders'
 import { CategoryTile, FilterPill, ProjectDot, type FilterOption } from '@/components/requests/parts'
@@ -24,7 +24,6 @@ import { fetchUnbilled } from '@/lib/vendors'
 import { compact, mayManageMoney } from '@/lib/expenses'
 import type { Tone } from '@/lib/list-kit'
 import { ActionIcon } from '@/components/page/action-button'
-import { appNow } from '@/lib/clock'
 import { Pager } from '@/components/page/pager'
 import { usePagedUrl } from '@/lib/paging'
 
@@ -70,7 +69,7 @@ function exportOrders(items: PurchaseOrder[]): void {
     o.expected_date ?? '', l.material, Number(l.quantity), l.unit, l.rate === null ? '' : Number(l.rate), l.amount === null ? '' : Number(l.amount),
     Number(l.received), Number(l.pending), l.request?.ref ?? '', o.notes ?? '', o.status_note ?? '',
   ]))
-  exportCsv(`purchase-orders-${appNow().toISOString().slice(0, 10)}.csv`,
+  exportCsv(`purchase-orders-${toLocalISODate()}.csv`,
     ['Order', 'Their number', 'Status', 'Supplier', 'Project', 'Site', 'Ordered by', 'Ordered on', 'Expected', 'Item', 'Quantity', 'Unit', 'Rate',
       'Amount', 'Received', 'Still to come', 'Request', 'Notes', 'Closed / cancelled because'], rows)
 }
@@ -156,7 +155,7 @@ export default function PurchaseOrdersPage() {
   const openValue = filtered.filter((o) => inTile(o, 'open') && o.value).reduce((n, o) => n + Number(o.value) - Number(o.value_received ?? 0), 0)
   const late = filtered.filter((o) => o.urgency === 'late')
   const lateValue = late.reduce((n, o) => n + Number(o.value ?? 0) - Number(o.value_received ?? 0), 0)
-  const month = appNow().toISOString().slice(0, 7)
+  const month = toLocalISODate().slice(0, 7)
   const thisMonth = filtered.filter((o) => o.created_at.slice(0, 7) === month && o.status !== 'cancelled')
   const monthValue = thisMonth.reduce((n, o) => n + Number(o.value ?? 0), 0)
   const unbilledValue = filtered.reduce((n, o) => n + (unbilledBy.get(o.id) ?? 0), 0)

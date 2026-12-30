@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from mesiri.application.dpr.project_day import local_date_sql
+from mesiri.domains.shared import clock
 
 SOON_DAYS = 2
 
@@ -201,9 +202,10 @@ async def log(conn: AsyncConnection, organization_id: uuid.UUID, order_id: Any, 
               user_id: uuid.UUID | None) -> None:
     """PRC-28: one change to an order, in words, for its history."""
     await conn.execute(text(
-        "INSERT INTO purchase_order_events (organization_id, purchase_order_id, kind, what, created_by) "
-        "VALUES (:org, :order, :kind, :what, :by)"),
-        {"org": organization_id, "order": uuid.UUID(str(order_id)), "kind": kind, "what": what[:500], "by": user_id})
+        "INSERT INTO purchase_order_events (organization_id, purchase_order_id, kind, what, created_by, created_at) "
+        "VALUES (:org, :order, :kind, :what, :by, :at)"),
+        {"org": organization_id, "order": uuid.UUID(str(order_id)), "kind": kind, "what": what[:500], "by": user_id,
+         "at": clock.stamp()})
 
 
 async def history(conn: AsyncConnection, order_id: Any) -> list[dict[str, Any]]:
@@ -266,11 +268,11 @@ async def insert_order(conn: AsyncConnection, organization_id: uuid.UUID, *, pro
     await conn.execute(text(
         """
         INSERT INTO purchase_orders (id, organization_id, number, project_id, site_id, vendor_id, expected_date, notes,
-                                     created_by, raised_over_duplicate, their_ref)
-        VALUES (:id, :org, :number, :project, :site, :vendor, :expected, :notes, :by, :dup, :their_ref)
+                                     created_by, raised_over_duplicate, their_ref, created_at)
+        VALUES (:id, :org, :number, :project, :site, :vendor, :expected, :notes, :by, :dup, :their_ref, :at)
         """), {"id": order_id, "org": organization_id, "number": number, "project": project_id, "site": site_id,
                "vendor": vendor_id, "expected": expected_date, "notes": notes, "by": created_by,
-               "dup": raised_over_duplicate, "their_ref": their_ref})
+               "dup": raised_over_duplicate, "their_ref": their_ref, "at": clock.stamp()})
     await insert_lines(conn, organization_id, order_id, lines)
     return order_id
 

@@ -13,7 +13,7 @@ import { fetchProjects, fetchSites } from '@/lib/projects'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { rupees } from '@/lib/expenses'
 import { fetchVendors, PAY_METHODS } from '@/lib/vendors'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 import {
   addMeasurement, checkBill, createWorkOrder, decideBill, editWorkOrder, giveAdvance, n, recordBill, releaseRetention,
   type BillCheck, type LineIn, type WoBill, type WorkOrder,
@@ -26,7 +26,7 @@ import { DatePicker } from '@/components/ui/date-picker'
 // advance, TDS, terms); a measurement; a bill with its check and deductions shown live before it is saved; approve or
 // reject a flagged bill with a reason; an advance; releasing retention.
 
-const today = () => appNow().toISOString().slice(0, 10)
+const today = () => toLocalISODate()
 const UNITS = ['cum', 'sqm', 'sqft', 'rmt', 'rft', 'nos', 'kg', 'MT', 'LS', 'day', 'month', 'job']
 
 function Field({ label, htmlFor, hint, children, className }: { label: string; htmlFor?: string; hint?: string; children: React.ReactNode; className?: string }) {
