@@ -21,7 +21,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Link } from 'react-router-dom'
 import { fetchLiveMaps } from '@/lib/live-maps'
-import { AddPhotosButton } from '@/components/work-photos'
+import { AddPhotosButton, RemovePhotoButton } from '@/components/work-photos'
 import { ActionIcon } from '@/components/page/action-button'
 
 // LP-01..05: Planning › Places. The project's floors and rooms, coloured by the work site has reported at each one
@@ -259,10 +259,13 @@ function PlaceSheet({ projectId, row, kinds, onClose }: { projectId: string; row
                   {w.narrative && <p className="mt-1 text-sm">{w.narrative}</p>}
                   {w.photos.length > 0 && (
                     <div className="mt-2 grid grid-cols-3 gap-1.5">
-                      {w.photos.map((url) => (
-                        <a key={url} href={url} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-md bg-muted">
-                          <img src={url} alt={`${w.work_type ?? 'Work'} at ${w.place}`} className="size-full object-cover" loading="lazy" />
-                        </a>
+                      {w.photos.map((url, i) => (
+                        <div key={w.photo_ids[i]} className="relative">
+                          <a href={url} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-md bg-muted">
+                            <img src={url} alt={`${w.work_type ?? 'Work'} at ${w.place}`} className="size-full object-cover" loading="lazy" />
+                          </a>
+                          <RemovePhotoButton overlay activityId={w.id} photoId={w.photo_ids[i]} />
+                        </div>
                       ))}
                     </div>
                   )}

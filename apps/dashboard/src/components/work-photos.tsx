@@ -1,8 +1,9 @@
 import * as React from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, X } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Camera, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast-notification'
 import { fetchActivitiesApi } from '@/lib/api'
@@ -10,11 +11,11 @@ import { apiErrorMessage } from '@/lib/logo-upload'
 import { longDate, plural } from '@/lib/site-day'
 import { useSiteNames } from '@/lib/site-names'
 import { useReadOnly } from '@/lib/trial'
-import { addWorkPhotos, MAX_PHOTOS, PHOTO_ACCEPT } from '@/lib/work-photos'
+import { addWorkPhotos, removeWorkPhoto, MAX_PHOTOS, PHOTO_ACCEPT } from '@/lib/work-photos'
 import { cn } from '@/lib/utils'
 
 // WEB-106: site photos from the dashboard, in one place: the button on a piece of work (Site log, the site's day, Places),
-// the picker inside a form (Record a site's day), and the dialog that asks which work (Photos).
+// the button that takes a wrong one off, the picker inside a form (Record a site's day), and the dialog that asks which work (Photos).
 
 /** Sends photos to a piece of work, says how it went, and refreshes what shows them. */
 function useAddPhotos() {
@@ -61,6 +62,56 @@ export function AddPhotosButton({ activityId, onAdded, icon, className }: { acti
         <Camera className={cn('size-4', icon && sending && 'animate-pulse')} aria-hidden /> {!icon && (sending ? `Adding ${sending}` : 'Add photos')}
       </Button>
       {pick.field}
+    </>
+  )
+}
+
+/** Takes one photo off its work, after asking. `overlay`: a small bin on the corner of the picture. */
+export function RemovePhotoButton({ activityId, photoId, onRemoved, overlay }: { activityId: string; photoId: string; onRemoved?: () => void; overlay?: boolean }) {
+  const readOnly = useReadOnly()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [open, setOpen] = React.useState(false)
+  const [reason, setReason] = React.useState('')
+  const remove = useMutation({
+    mutationFn: () => removeWorkPhoto(activityId, photoId, reason),
+    onSuccess: () => {
+      setOpen(false)
+      toast.success('Photo removed')
+      onRemoved?.()
+      void queryClient.invalidateQueries()
+    },
+    onError: (err) => toast.error('Photo not removed', apiErrorMessage(err)),
+  })
+  if (readOnly) return null
+  return (
+    <>
+      {overlay ? (
+        <button type="button" aria-label="Remove photo" title="Remove photo" onClick={() => setOpen(true)}
+          className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Trash2 className="size-4" aria-hidden />
+        </button>
+      ) : (
+        <Button type="button" variant="ghost" size="sm" className="gap-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setOpen(true)}>
+          <Trash2 className="size-4" aria-hidden /> Remove
+        </Button>
+      )}
+      <Dialog open={open} onOpenChange={(o) => !remove.isPending && setOpen(o)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Remove this photo?</DialogTitle>
+            <DialogDescription>The client stops seeing it too. Reports already sent keep it.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`why-${photoId}`}>Why (optional)</Label>
+            <Input id={`why-${photoId}`} value={reason} maxLength={300} placeholder="Wrong site" onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={remove.isPending} onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>{remove.isPending ? 'Removing…' : 'Remove photo'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

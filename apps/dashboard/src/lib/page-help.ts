@@ -106,7 +106,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     parts: [
       { name: 'Everything', means: 'All entries from site, newest first' },
       { name: 'Work', means: 'Only work done' },
-      { name: 'Photos', means: 'Every site photo; Add photos puts more on a piece of work' },
+      { name: 'Photos', means: 'Every site photo; add more, or open one to remove it' },
     ],
     tip: 'A day in an approved report cannot be deleted: add a correction instead. The original is kept.',
   },

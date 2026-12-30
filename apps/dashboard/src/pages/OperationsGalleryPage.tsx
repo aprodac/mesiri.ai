@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { AddSitePhotosButton } from '@/components/work-photos'
+import { AddSitePhotosButton, RemovePhotoButton } from '@/components/work-photos'
 import { cn } from '@/lib/utils'
 
 // Gallery (WEB-24): every photo the sites sent, newest day first, one block
@@ -261,7 +261,8 @@ function Viewer({
                     {item.caption && item.parent_title ? ` · ${item.parent_title}` : ''}
                   </DialogDescription>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  {item.parent_type === 'ACTIVITY' && <RemovePhotoButton key={item.id} activityId={item.parent_id} photoId={item.id} onRemoved={() => onIndex(null)} />}
                   {item.url && (
                     <Button asChild variant="ghost" size="sm" className="gap-1">
                       <a href={item.url} target="_blank" rel="noreferrer">
