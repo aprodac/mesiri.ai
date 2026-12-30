@@ -47,7 +47,8 @@ async def project_name(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.U
 
 async def listing(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, *, see_restricted: bool,
                   folder: str | None = None, status: str = "current", q: str | None = None,
-                  work_package_id: uuid.UUID | None = None) -> list[dict[str, Any]]:
+                  work_package_id: uuid.UUID | None = None,
+                  work_order_id: uuid.UUID | None = None) -> list[dict[str, Any]]:
     where = ["d.organization_id = :org", "d.project_id = :p"]
     params: dict[str, Any] = {"org": org, "p": project_id}
     if status != "all":
@@ -59,6 +60,9 @@ async def listing(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, 
     if work_package_id:
         where.append("d.work_package_id = :wp")
         params["wp"] = work_package_id
+    if work_order_id:
+        where.append("d.work_order_id = :wo")
+        params["wo"] = work_order_id
     if q:
         where.append("(d.title ILIKE :q OR d.number ILIKE :q OR d.file_name ILIKE :q OR EXISTS (SELECT 1 FROM "
                      f"{_SHEETS} s WHERE s->>'number' ILIKE :q OR s->>'title' ILIKE :q))")
@@ -133,8 +137,8 @@ async def current_by_number(conn: AsyncConnection, org: uuid.UUID, project_id: u
     if not number:
         return None
     row = (await conn.execute(text(
-        "SELECT id, revision, title, folder, discipline, restricted, pages FROM project_documents WHERE organization_id = "
-        ":org AND project_id = :p AND status = 'current' AND lower(number) = lower(:n)"),
+        "SELECT id, revision, title, folder, discipline, restricted, pages, work_package_id, work_order_id "
+        "FROM project_documents WHERE organization_id = :org AND project_id = :p AND status = 'current' AND lower(number) = lower(:n)"),
         {"org": org, "p": project_id, "n": number})).mappings().first()
     return dict(row) if row else None
 
@@ -152,6 +156,15 @@ async def insert(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, v
     placeholders = ", ".join("CAST(:facts AS jsonb)" if c == "facts" else f":{c}" for c in cols)
     await conn.execute(text(f"INSERT INTO project_documents ({', '.join(cols)}) VALUES ({placeholders})"), params)
     return doc_id
+
+
+async def linked_here(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, table: str, row_id: uuid.UUID) -> bool:
+    """DOC-03: is this activity (``work_packages``) or work order (``work_orders``) one of this project's?"""
+    if table not in ("work_packages", "work_orders"):
+        raise ValueError(table)
+    return bool((await conn.execute(text(
+        f"SELECT 1 FROM {table} WHERE id = :id AND project_id = :p AND organization_id = :org"),
+        {"id": row_id, "p": project_id, "org": org})).scalar())
 
 
 async def update(conn: AsyncConnection, org: uuid.UUID, doc_id: uuid.UUID, values: dict[str, Any]) -> None:

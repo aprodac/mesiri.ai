@@ -9,6 +9,7 @@ import { formatQuantity } from '@/lib/boq'
 import { addDays, daysBetween, plural, shortDay, STATE_WORDS, type Activity, type ActivityUpdate, type Schedule } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 import { STATE_BAR } from './gantt'
+import { LinkedDocuments } from '@/components/documents/linked-documents'
 import { MakeTaskButton } from '@/components/tasks/make-task-button'
 import { ActionIcon } from '@/components/page/action-button'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -271,6 +272,8 @@ export function ActivityPanel({
         )}
         <Link to={`/projects/${projectId}/boq`} className="inline-flex items-center gap-1 text-xs text-primary-ink hover:underline">Open the BOQ <ArrowRight className="size-3" /></Link>
       </section>
+
+      <section className="border-b p-4"><LinkedDocuments projectId={projectId} link={{ work_package_id: a.id }} title="Drawings and documents" /></section>
 
       <section className="grid gap-3 p-4 text-sm sm:grid-cols-2">
         <div className="flex flex-col gap-1">

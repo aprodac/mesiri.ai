@@ -19,7 +19,7 @@ export const FOLDER_NAMES: Record<Folder, string> = {
 export const FOLDER_ORDER: Folder[] = ['drawing', 'approval', 'contract', 'boq', 'work_order', 'test_report', 'handover', 'other']
 export const DISCIPLINE_NAMES: Record<string, string> = { architectural: 'Architectural', structural: 'Structural', mep: 'MEP', other: 'Other' }
 
-export interface ProjectDocument {
+export interface ProjectDocument extends DocumentLink {
   id: string
   project_id: string
   folder: Folder
@@ -48,6 +48,12 @@ export interface ProjectDocument {
   notes?: string | null
 }
 
+/** DOC-03: what a paper belongs to: a schedule activity, or a work order. */
+export interface DocumentLink {
+  work_package_id?: string | null
+  work_order_id?: string | null
+}
+
 export interface DocumentsList {
   project: { id: string; name: string }
   documents: ProjectDocument[]
@@ -70,7 +76,7 @@ export interface Uploaded extends ProjectDocument {
   checks: number
 }
 
-export async function fetchDocuments(projectId: string, params: { folder?: string; q?: string; status?: string } = {}): Promise<DocumentsList> {
+export async function fetchDocuments(projectId: string, params: { folder?: string; q?: string; status?: string; work_package_id?: string; work_order_id?: string } = {}): Promise<DocumentsList> {
   return (await api.get<DocumentsList>(`/projects/${projectId}/documents`, { params })).data
 }
 
@@ -92,7 +98,7 @@ export async function uploadRevision(id: string, file: File, revision?: string):
   return (await api.post<Uploaded>(`/documents/${id}/revisions`, form)).data
 }
 
-export async function updateDocument(id: string, body: Partial<Pick<ProjectDocument, 'folder' | 'discipline' | 'number' | 'title' | 'revision' | 'valid_until' | 'restricted'>>) {
+export async function updateDocument(id: string, body: Partial<Pick<ProjectDocument, 'folder' | 'discipline' | 'number' | 'title' | 'revision' | 'valid_until' | 'restricted'> & DocumentLink>) {
   return (await api.patch<ProjectDocument>(`/documents/${id}`, body)).data
 }
 

@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowRight, CalendarDays, CalendarRange, Check, CheckCircle2, ChevronRight, FileSpreadsheet, Handshake, HardHat, MapPin,
+  ArrowRight, CalendarDays, CalendarRange, Check, CheckCircle2, ChevronRight, FileSpreadsheet, FolderOpen, Handshake, HardHat, MapPin,
   Lock, Rocket, ScrollText, Store, type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,13 +30,14 @@ import { DatePicker } from '@/components/ui/date-picker'
 // highlighted. Everything set here is used later by the DPR, purchasing, subcontracts and cost control.
 
 const ICONS: Record<StartStep['key'], LucideIcon> = {
-  dates: CalendarDays, contract: ScrollText, boq: FileSpreadsheet, schedule: CalendarRange, sites: MapPin, team: HardHat, suppliers: Store, work_orders: Handshake,
+  dates: CalendarDays, contract: ScrollText, documents: FolderOpen, boq: FileSpreadsheet, schedule: CalendarRange, sites: MapPin, team: HardHat, suppliers: Store, work_orders: Handshake,
 }
 
 // UX-27: why each step matters, in its "?" beside the title (read or listened to), not a grey line under every step.
 const WHY: Record<StartStep['key'], { text: string; example?: string }> = {
   dates: { text: 'When work starts, and the handover date the contract promises the client. Mesiri measures every delay against the handover date.', example: 'Start 2 Nov 2026, handover 31 Jul 2027: about 9 months.' },
   contract: { text: 'Who the client is and the money terms of the agreement: the contract value, retention held back, the advance and how it is paid back, GST and TDS. Every bill to the client is worked out from these.' },
+  documents: { text: 'The signed agreement and the drawings the site builds from. When a drawing changes, upload the new one: the site is told, and the old one is marked out of date.' },
   boq: { text: 'The BOQ is the list of every item of work with its quantity and the rate the client pays. Upload the estimate Excel you already have: it becomes the BOQ and your budget.', example: '4.1 Plastering, 1,200 sqm at ₹420 a sqm.' },
   schedule: { text: 'When each part of the work happens, and what has to finish first. It fills itself as the site reports work, so a delay shows the same day.' },
   sites: { text: 'The places where work happens in this project (a block, a tower). Each gets its own daily report.' },
@@ -206,6 +207,7 @@ function StepCard({
         <ContractDialog projectId={projectId} open={contractOpen} onOpenChange={setContractOpen} />
       </>
     ) : <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-muted-foreground" title="Set by the owner, an admin or finance"><Lock className="size-3" aria-hidden /> Owner · admin · finance</span>,
+    documents: <Button size="sm" variant="outline" asChild><Link to={`/planning/documents?project=${projectId}`}>{step.done ? 'Documents' : 'Add them'} <ArrowRight className="size-3.5" /></Link></Button>,
     boq: (
       <>
         {canEdit && <Button size="sm" variant={step.done ? 'outline' : 'default'} onClick={onImport} className="gap-1.5" data-guide="setup.boq"><FileSpreadsheet className="size-4" /> {step.done ? 'Import more' : 'Upload the BOQ Excel'}</Button>}

@@ -327,3 +327,91 @@ async def test_the_site_hears_of_a_new_revision_and_never_gets_an_old_one(client
                           files={"file": ("Permit 2.pdf", _drawing(number="", title="y"), "application/pdf")})
     assert r.status_code == 201, r.text
     assert len(await told()) == 2
+
+
+async def _activity(test_engine, ctx, project=None):
+    wp = uuid.uuid4()
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("INSERT INTO work_packages (id, organization_id, project_id, name, created_at, updated_at) "
+                                   "VALUES (:id, :org, :p, 'Columns', now(), now())"),
+                           {"id": wp, "org": ctx["org"], "p": project or ctx["project"]})
+    return wp
+
+
+async def test_a_paper_sits_on_its_activity_through_a_new_revision(client, ctx, test_engine):
+    """DOC-03: listed on the activity, kept there by the next revision, taken off, and never on another project's."""
+    wp, other = await _activity(test_engine, ctx), uuid.uuid4()
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("INSERT INTO projects (id, organization_id, name, created_at, updated_at) "
+                                   "VALUES (:id, :org, 'Other', now(), now())"), {"id": other, "org": ctx["org"]})
+    theirs = await _activity(test_engine, ctx, other)
+
+    async def on_it():
+        r = await client.get(f"/projects/{ctx['project']}/documents", headers=_h(ctx["engineer"]), params={"work_package_id": str(wp)})
+        return [d["revision"] for d in r.json()["documents"]]
+
+    assert (await _up(client, ctx, "S-101 B.pdf", _drawing(rev="B"), work_package_id=wp)).status_code == 201
+    assert await on_it() == ["B"]
+    c = (await _up(client, ctx, "S-101 C.pdf", _drawing(rev="C"))).json()
+    assert await on_it() == ["C"]
+
+    r = await client.patch(f"/documents/{c['id']}", headers=_h(ctx["pm"]), json={"work_package_id": str(theirs)})
+    assert r.status_code == 422, r.text
+    r = await client.patch(f"/documents/{c['id']}", headers=_h(ctx["pm"]), json={"work_order_id": str(uuid.uuid4())})
+    assert r.status_code == 422, r.text
+    assert (await _up(client, ctx, "S-102.pdf", _drawing(number="S-102"), work_package_id=theirs)).status_code == 422
+    r = await client.patch(f"/documents/{c['id']}", headers=_h(ctx["pm"]), json={"work_package_id": None})
+    assert r.status_code == 200 and await on_it() == []
+
+
+async def test_the_estimate_behind_the_boq_is_kept_once(client, ctx, storage, monkeypatch):
+    """DOC-03: importing keeps the Excel (office only), a second import of the same file keeps no copy, a preview keeps
+    nothing, and storage being down does not stop the import."""
+    import base64
+    import io
+
+    from openpyxl import Workbook
+
+    def sheet(work):
+        book, out = Workbook(), io.BytesIO()
+        for row in (["Work", "Unit", "Qty"], [work, "cum", 10]):
+            book.active.append(row)
+        book.save(out)
+        return {"file_base64": base64.b64encode(out.getvalue()).decode(), "file_name": "Villa estimate.xlsx"}
+
+    async def kept(who="pm"):
+        r = await client.get(f"/projects/{ctx['project']}/documents", headers=_h(ctx[who]), params={"folder": "boq"})
+        return [d["title"] for d in r.json()["documents"]]
+
+    url, body = f"/projects/{ctx['project']}/boq/import", sheet("PCC")
+    assert (await client.post(f"{url}/preview", json=body, headers=_h(ctx["pm"]))).status_code == 200
+    assert await kept() == []
+    first = (await client.post(url, json=body, headers=_h(ctx["pm"]))).json()
+    again = (await client.post(url, json=body, headers=_h(ctx["pm"]))).json()
+    assert first["source_document_id"] and first["source_document_id"] == again["source_document_id"]
+    assert await kept() == ["Villa estimate"] and await kept("engineer") == []
+
+    async def down(*a, **k):
+        raise OSError("storage is down")
+
+    monkeypatch.setattr(storage, "put_object", down)
+    r = await client.post(url, json=sheet("Brickwork"), headers=_h(ctx["pm"]))
+    assert r.status_code == 200 and r.json()["lines_added"] == 1 and r.json()["source_document_id"] is None
+
+
+async def test_project_start_asks_for_the_contract_and_drawings(client, ctx):
+    """DOC-03: done with both; an engineer hears of the drawings only."""
+    async def step(who="pm"):
+        r = (await client.get(f"/projects/{ctx['project']}/start", headers=_h(ctx[who]))).json()
+        assert ("contract_papers" in r["counts"]) is (who == "pm")
+        return next(s for s in r["steps"] if s["key"] == "documents")
+
+    s = await step()
+    assert s["done"] is False and s["optional"] is True and "signed contract and the drawings" in s["detail"]
+    await _up(client, ctx, "S-101.pdf", _drawing())
+    assert (await step())["detail"] == "1 drawing kept; still to add: the signed contract"
+    eng = await step("engineer")
+    assert eng["done"] is True and "contract" not in (eng["title"] + eng["detail"]).lower()
+    await _up(client, ctx, "Agreement.pdf", _drawing(number="", title="x"), folder="contract", number="AG-1")
+    s = await step()
+    assert s["done"] is True and s["detail"] == "The contract and 1 drawing kept"

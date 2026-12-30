@@ -338,6 +338,11 @@ async def checklist(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID
         "stock_moves": await n("SELECT count(*) FROM material_receipts WHERE project_id = :p AND organization_id = :org"),
         "work_orders": await n("SELECT count(*) FROM work_orders WHERE organization_id = :org AND project_id = :p "
                                "AND status <> 'cancelled'"),
+        # DOC-03: the signed contract and the drawings kept in Documents.
+        "contract_papers": await n("SELECT count(*) FROM project_documents WHERE organization_id = :org "
+                                   "AND project_id = :p AND folder = 'contract' AND status = 'current'"),
+        "drawings": await n("SELECT count(*) FROM project_documents WHERE organization_id = :org AND project_id = :p "
+                            "AND folder = 'drawing' AND status = 'current' AND NOT restricted"),
         "updates": await n("SELECT count(*) FROM activities WHERE organization_id = :org AND project_id = :p "
                            "AND deleted_at IS NULL"),
     }

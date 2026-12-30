@@ -157,7 +157,7 @@ export async function sequenceActivities(
 // -- project start ----------------------------------------------------------------------------------------------
 
 export interface StartStep {
-  key: 'dates' | 'contract' | 'boq' | 'schedule' | 'sites' | 'team' | 'suppliers' | 'work_orders'
+  key: 'dates' | 'contract' | 'documents' | 'boq' | 'schedule' | 'sites' | 'team' | 'suppliers' | 'work_orders'
   title: string
   done: boolean
   detail: string
@@ -226,6 +226,8 @@ export interface BoqImportReport {
   materials_sheet?: string | null
   material_lines_set?: number
   material_lines_kept?: number
+  /** DOC-03: the sheet itself, kept in Documents (null: it could not be kept). */
+  source_document_id?: string | null
   /** `sheet` is set on the rows of the materials sheet (their row numbers are that sheet's). */
   rows: { row: number; result: 'added' | 'kept' | 'section' | 'problem'; what: string; section: string | null; message: string | null; sheet?: string | null }[]
 }
@@ -239,7 +241,7 @@ export async function previewBoqImport(projectId: string, file: File): Promise<B
 }
 
 export async function runBoqImport(projectId: string, file: File): Promise<BoqImportReport> {
-  return (await api.post<BoqImportReport>(`/projects/${projectId}/boq/import`, { file_base64: await fileBase64(file) })).data
+  return (await api.post<BoqImportReport>(`/projects/${projectId}/boq/import`, { file_base64: await fileBase64(file), file_name: file.name })).data
 }
 
 // -- dates --------------------------------------------------------------------------------------------------------
