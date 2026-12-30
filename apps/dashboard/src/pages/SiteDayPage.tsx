@@ -58,7 +58,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { AddPhotosButton } from '@/components/work-photos'
+import { AddPhotosButton, RemovePhotoButton } from '@/components/work-photos'
 import { ActionIcon } from '@/components/page/action-button'
 import { appNow } from '@/lib/clock'
 
@@ -321,10 +321,13 @@ function SourcesSheet({ item, onClose }: { item: ReviewItem | null; onClose: () 
                   <div className="grid grid-cols-2 gap-2">
                     {data.photos.map((p, i) =>
                       p.url ? (
-                        <a key={i} href={p.url} target="_blank" rel="noreferrer" className="flex flex-col gap-1">
-                          <img src={p.url} alt={p.caption ?? 'Site photo'} className="aspect-square w-full rounded-lg object-cover" />
-                          {p.caption && <span className="text-xs text-muted-foreground line-clamp-2">{p.caption}</span>}
-                        </a>
+                        <div key={p.id ?? i} className="relative">
+                          <a href={p.url} target="_blank" rel="noreferrer" className="flex flex-col gap-1">
+                            <img src={p.url} alt={p.caption ?? 'Site photo'} className="aspect-square w-full rounded-lg object-cover" />
+                            {p.caption && <span className="text-xs text-muted-foreground line-clamp-2">{p.caption}</span>}
+                          </a>
+                          {p.id && item?.fact_type === 'activity' && <RemovePhotoButton overlay activityId={item.id} photoId={p.id} />}
+                        </div>
                       ) : (
                         <div key={i} className="flex aspect-square items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">
                           Photo unavailable

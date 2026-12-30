@@ -227,9 +227,11 @@ async def place_work(project_id: uuid.UUID, place_id: uuid.UUID,
     labels = {r["path"]: r["label"] for r in rows}
     entries = []
     for w in await store.place_work(conn, auth.organization_id, project_id, place["path"]):
-        photos = [u for u in [await signed_media_url(object_storage, k) for k in w["photo_keys"] or []] if u]
+        # `photos` and `photo_ids` go together, one for one.
+        photos = [(i, u) for i, u in [(i, await signed_media_url(object_storage, k)) for i, k in
+                                      zip(w["photo_ids"] or [], w["photo_keys"] or [], strict=True)] if u]
         entries.append({"id": str(w["id"]), "date": w["activity_date"].isoformat(), "work_type": w["work_type"],
                         "narrative": w["narrative"], "finished": bool(w["finished"]),
                         "place": labels.get(w["path"], w["place"]), "reported_by": w["reported_by"],
-                        "photos": photos})
+                        "photos": [u for _, u in photos], "photo_ids": [str(i) for i, _ in photos]})
     return {"place": _place_out(place), "work": entries}

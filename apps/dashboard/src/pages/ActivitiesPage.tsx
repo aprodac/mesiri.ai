@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, toLocalISODate } from '@/lib/utils'
-import { AddPhotosButton } from '@/components/work-photos'
+import { AddPhotosButton, RemovePhotoButton } from '@/components/work-photos'
 import { Hint } from '@/components/hint'
 import { ActionIcon } from '@/components/page/action-button'
 import { appNow } from '@/lib/clock'
@@ -783,7 +783,9 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
                 </div>
                 <div className="grid grid-cols-2 gap-3 empty:hidden">
                   {(detailData.attachments ?? []).map((att) => (
-                    <div key={att.id} className="overflow-hidden rounded-lg border">
+                    <div key={att.id} className="relative overflow-hidden rounded-lg border">
+                      <RemovePhotoButton overlay activityId={detailData.id} photoId={att.id}
+                        onRemoved={() => { refreshDetail(detailData.id).catch(() => undefined); void loadCorrections(detailData.id) }} />
                       {att.url ? (
                         <a href={att.url} target="_blank" rel="noreferrer" className="block aspect-video border-b bg-muted/40">
                           <img src={att.url} alt={att.caption || 'Site photo'} loading="lazy" className="size-full object-cover" />
@@ -816,16 +818,18 @@ export default function ActivitiesPage({ embedded = false }: { embedded?: boolea
                       {corrections.map((c) => (
                         <li key={c.id} className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium">{humanize(c.field_name)}</span>
+                            <span className="font-medium">{c.field_name === 'photo' ? 'Photo removed' : humanize(c.field_name)}</span>
                             <span className="text-xs text-muted-foreground">
                               {new Date(c.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                             </span>
                           </div>
-                          <p className="text-muted-foreground">
-                            <span className="line-through">{JSON.stringify(c.old_value)}</span>
-                            {' → '}
-                            <span className="font-medium text-foreground">{JSON.stringify(c.new_value)}</span>
-                          </p>
+                          {c.field_name !== 'photo' && (
+                            <p className="text-muted-foreground">
+                              <span className="line-through">{JSON.stringify(c.old_value)}</span>
+                              {' → '}
+                              <span className="font-medium text-foreground">{JSON.stringify(c.new_value)}</span>
+                            </p>
+                          )}
                           {c.reason && <p className="text-muted-foreground italic">"{c.reason}"</p>}
                         </li>
                       ))}

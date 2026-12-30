@@ -27,3 +27,8 @@ export async function addWorkPhotos(activityId: string, files: File[], onSent?: 
   }
   return { added, failed, error }
 }
+
+/** WEB-108: takes a wrong photo off the work, everywhere it shows. */
+export async function removeWorkPhoto(activityId: string, photoId: string, reason: string): Promise<void> {
+  await api.delete(`/progress/activities/${activityId}/photos/${photoId}`, { params: { reason: reason.trim() || undefined } })
+}

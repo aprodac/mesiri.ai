@@ -42,7 +42,7 @@ from mesiri.infrastructure.postgres.repositories.progress import PostgresProgres
 from mesiri_contracts.application.results.execution_result import ExecutionStatus
 from mesiri_contracts.common.storage import ObjectStoragePort
 
-from .photos import add_photos, keep_photo
+from .photos import add_photos, keep_photo, remove_photo
 from .responses import (
     ActivitiesListResponse,
     ActivityCorrectionsListResponse,
@@ -273,6 +273,24 @@ async def add_work_photos(
                                  body.file.content_type)]
     added, total = await add_photos(conn, auth_context.organization_id, activity_id, keys, auth_context.user_id)
     return {"id": str(activity_id), "added": added, "total": total}
+
+
+@router.delete("/activities/{activity_id}/photos/{photo_id}")
+async def remove_work_photo(
+    activity_id: uuid.UUID,
+    photo_id: uuid.UUID,
+    reason: str | None = Query(default=None, max_length=300),
+    auth_context: AuthorizationContext = Depends(get_auth_context),
+    conn: AsyncConnection = Depends(get_db_conn),
+):
+    """WEB-108: take a wrong photo off work this person can reach, on an approved day too (as a correction is). It
+    leaves the client's page, Places, the gallery, the handover pack and the day's report; a report already sent
+    stays as it was sent."""
+    await _authorized_activity_or_404(PostgresProgressReadRepository(conn), auth_context, activity_id)
+    if not await remove_photo(conn, auth_context.organization_id, activity_id, photo_id, auth_context.user_id,
+                              (reason or "").strip() or None):
+        raise HTTPException(status_code=404, detail="Photo not found")
+    return {"status": "success"}
 
 
 def boq_seen_by(role: str | None, placed: list[dict]) -> list[dict]:
