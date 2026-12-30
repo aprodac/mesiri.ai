@@ -300,7 +300,7 @@ async def position(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID,
         "advance_received": -by(lambda r: r["code"] == "advance_received"),
         "received": Decimal(flows[0]),
         "paid_out": Decimal(flows[1]),
-        "owed_to_suppliers": -by(lambda r: r["link_kind"] == "vendor"),
+        "owed_to_suppliers": -by(lambda r: r["link_kind"] == "vendor" or r["code"] == "goods_not_invoiced"),  # ACC-15
         "owed_to_staff": -by(lambda r: r["link_kind"] == "staff" or r["code"] == "expenses_payable"),
         "cost": cost,
         "overheads": overheads,
@@ -329,7 +329,7 @@ async def projects_table(conn: AsyncConnection, org: uuid.UUID, date_from: datet
         "COALESCE(SUM(CASE WHEN l.code = :oh AND jl.entry_date BETWEEN :f AND :t THEN jl.debit - jl.credit END), 0) AS overheads, "
         "COALESCE(SUM(CASE WHEN (l.link_kind = 'client' OR l.code = 'no_client') AND jl.entry_date <= :t "
         "    THEN jl.debit - jl.credit END), 0) AS receivable, "
-        "COALESCE(SUM(CASE WHEN l.link_kind = 'vendor' AND jl.entry_date <= :t THEN jl.credit - jl.debit END), 0) AS payable "
+        "COALESCE(SUM(CASE WHEN (l.link_kind = 'vendor' OR l.code = 'goods_not_invoiced') AND jl.entry_date <= :t THEN jl.credit - jl.debit END), 0) AS payable "
         "FROM projects p JOIN journal_lines jl ON jl.project_id = p.id AND jl.organization_id = p.organization_id "
         "JOIN ledgers l ON l.id = jl.ledger_id JOIN ledger_groups g ON g.id = l.group_id "
         "LEFT JOIN roots rt ON rt.id = g.id "

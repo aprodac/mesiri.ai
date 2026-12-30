@@ -599,7 +599,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     ],
   },
   '/accounts/projects': {
-    tip: 'Books profit leaves out deliveries and wages not billed yet: read it beside the real margin.',
+    tip: 'Books profit counts deliveries and wages once they are priced: read it beside the real margin.',
     parts: [
       { name: 'Direct cost', means: 'Site cost: materials, labour, subcontract' },
       { name: 'Indirect cost', means: 'Office costs on the project, with any head-office share' },

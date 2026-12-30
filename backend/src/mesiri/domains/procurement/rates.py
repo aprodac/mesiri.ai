@@ -85,6 +85,13 @@ def cost_rate(row: dict) -> Decimal:
     return gst_of(row).cost
 
 
+def cost_amount(row: dict) -> Decimal:
+    """What a delivery costs the company: its amount, less GST that can be claimed back (PRC-34 / D-CC8)."""
+    amount = Decimal(row["total_cost"]) if row.get("total_cost") is not None else Decimal(row["unit_cost"]) * Decimal(row["quantity"])
+    g = gst_of(row)
+    return amount * g.cost / g.entered if g.known and g.entered > 0 and g.cost != g.entered else amount
+
+
 def vendor_key(row: dict) -> str:
     if row.get("vendor_id"):
         return str(row["vendor_id"])

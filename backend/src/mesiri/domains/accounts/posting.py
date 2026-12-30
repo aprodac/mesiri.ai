@@ -251,6 +251,42 @@ def wage_row_entries(day: datetime.date, project_id: Any, site_id: Any, payee: s
     return out
 
 
+def unbilled_months(deliveries: list[dict[str, Any]], today: datetime.date) -> dict[tuple, dict[str, Any]]:
+    """ACC-15: what was delivered and not billed on each month's last day (the running month: today), per project and
+    site: ``{(project_id, site_id, first of month): {"day", "amount", "deliveries"}}``.
+
+    ``deliveries``: project_id, site_id, date, amount (its cost), billed_on (the date of its bill, or None). A delivery
+    counts from its own month up to the month before its bill's; a bill of the same month (or dated earlier) leaves
+    nothing to accrue."""
+    out: dict[tuple, dict[str, Any]] = {}
+    for d in deliveries:
+        start = d["date"].replace(day=1)
+        while start <= today:
+            nxt = (start + datetime.timedelta(days=32)).replace(day=1)
+            day = min(nxt - datetime.timedelta(days=1), today)
+            if d["billed_on"] is not None and d["billed_on"] <= day:
+                break
+            if d["date"] <= day:
+                m = out.setdefault((d["project_id"], d["site_id"], start), {"day": day, "amount": _ZERO, "deliveries": 0})
+                m["amount"] += Decimal(d["amount"])
+                m["deliveries"] += 1
+            start = nxt
+    return out
+
+
+def unbilled_entries(day: datetime.date, reverse_on: datetime.date | None, project_id: Any, site_id: Any, amount: Any,
+                     words: str) -> list[dict[str, Any]]:
+    """ACC-15 (D-ACC5): Dr Materials received, not billed; Cr Goods received not invoiced, and the same the other way
+    on the 1st of the next month (``reverse_on``; None while the month is still running)."""
+    if money(amount) <= 0:
+        return []
+    at = {"project_id": project_id, "site_id": site_id}
+    main = entry("main", day, "journal", words, [
+        line(code("materials_not_billed"), amount, True, cost_centre="materials", **at),
+        line(code("goods_not_invoiced"), amount, False, **at)], project_id)
+    return [main] if reverse_on is None else [main, reverse(main, "reversal", reverse_on, f"Reversed · {words}")]
+
+
 def overhead_entries(month_end: datetime.date, head_office: Decimal, shares: dict[str, Decimal],
                      basis: str, from_project: Any = None) -> list[dict[str, Any]]:
     """ACC-23: a month's head-office costs shared over the projects by ``basis`` (their cost or their billing that

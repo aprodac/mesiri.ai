@@ -393,6 +393,7 @@ export function sourceLink(s: EntrySource): { to: string; label: string } | null
   if (s.kind === 'expense' && s.id) return { to: `/finance/expenses/${s.id}`, label: 'Open the expense' }
   if (s.kind === 'ra_bill' && s.id) return { to: `/billing/ra-bills/${s.id}/document`, label: 'Open the RA bill' }
   if (s.kind === 'opening_vendor' && s.id) return { to: `/finance/vendors/${s.id}`, label: 'Open the supplier' }
+  if (s.kind === 'unbilled_deliveries') return { to: '/finance/vendors?view=unbilled', label: 'Open deliveries not billed' }
   if (s.kind === 'opening_account') return { to: '/finance/money', label: 'Open Money' }
   if (s.kind === 'money') {
     if (s.expense_id) return { to: `/finance/expenses/${s.expense_id}`, label: 'Open the expense it paid' }

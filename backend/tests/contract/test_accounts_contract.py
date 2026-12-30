@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
@@ -258,6 +259,67 @@ async def test_a_month_of_records_posts_balanced_books_that_agree_with_every_mod
         assert next(m for m in r.json()["months"] if m["month"] == f"{ids['month']:%Y-%m}")["reopen_reason"] == "late bill"
     finally:
         await _run(test_engine, "DELETE FROM organizations WHERE id = :id", id=ids["org"])
+
+
+async def test_deliveries_not_billed_are_owed_at_the_month_end_and_reversed(client, test_engine):
+    """ACC-15 (D-ACC5): cost and owed at the month's end, back on the 1st, still carried this month, gone when billed."""
+    ids = await _company(test_engine)
+    h = {"Authorization": f"Bearer {ids['admin']}"}
+    org, month_end = ids["org"], ids["month"].replace(day=1) + datetime.timedelta(days=32)
+    first = month_end.replace(day=1)
+    month_end = first - datetime.timedelta(days=1)
+    material, unit = uuid.uuid4(), "(SELECT id FROM units_of_measure WHERE code = 'bags')"
+
+    async def deliver(when, vendor=None, cost=400):
+        rid = uuid.uuid4()
+        await _run(test_engine, "INSERT INTO material_receipts (id, organization_id, project_id, site_id, material_id, unit_id, "
+                   "material_name, unit, quantity, unit_cost, gst_percent, rate_includes_gst, occurred_date, vendor_id, "
+                   f"created_by) VALUES (:id, :org, :p, :s, :m, {unit}, 'Cement', 'bags', 10, :c, 18, false, :d, :v, :u)",
+                   id=rid, org=org, p=ids["project"], s=ids["site"], m=material, c=cost, d=when, v=vendor, u=ids["admin_id"])
+        return rid
+
+    async def closing(name, to):
+        tb = (await client.get(f"/accounts/trial-balance?date_from={ids['month']}&date_to={to}", headers=h)).json()
+        assert tb["totals"]["balanced"] is True
+        row = next((r for r in tb["rows"] if r["name"] == name), None)
+        return row["closing"] if row else "0.00"
+
+    today = datetime.datetime.now(ZoneInfo("Asia/Kolkata")).date()  # the company's day
+    owed = "Goods received not invoiced"
+    try:
+        await _run(test_engine, "INSERT INTO materials_catalog (id, organization_id, name, default_unit_id, created_by) "
+                   f"VALUES (:id, :org, 'Cement', {unit}, :u)", id=material, org=org, u=ids["admin_id"])
+        before = (await client.get("/accounts/home", headers=h)).json()["payable"]
+        rid = await deliver(ids["day"], ids["malabar"])  # GSTIN: 18% on top can be claimed, so it costs 4,000
+        assert await closing(owed, month_end) == "-4000.00"
+        assert await closing("Materials received, not billed", month_end) == "4000.00"
+        assert await closing(owed, today) == "-4000.00"  # reversed on the 1st, and still owed today
+        home = (await client.get("/accounts/home", headers=h)).json()
+        assert Decimal(home["payable"]) - Decimal(before) == Decimal(4000)
+        assert Decimal(home["this_month"]["direct"]) == 0  # the reversal does not flatter this month
+        checks = (await client.get("/accounts/checks", headers=h)).json()
+        assert checks["suppliers"]["differ"] == 0
+        assert (await client.post("/accounts/post", headers=h)).json()["reposted"] == 0  # no churn
+
+        # Its bill comes this month: last month keeps what it owed, this month has the bill and nothing accrued.
+        bill, inv = uuid.uuid4(), uuid.uuid4()
+        await _run(test_engine, "INSERT INTO expenses (id, organization_id, project_id, site_id, category_id, vendor_id, amount, "
+                   "occurred_date, workflow_status, payment_status, created_by, expense_number) SELECT :id, organization_id, "
+                   "project_id, site_id, category_id, vendor_id, 4000, :d, workflow_status, 'unpaid', created_by, 'EXP-ACC15' "
+                   "FROM expenses WHERE id = :src", id=bill, d=today, src=ids["bill"])
+        await _run(test_engine, "INSERT INTO material_invoices (id, organization_id, project_id, vendor_id, invoice_number, expense_id, "
+                   "created_by) VALUES (:id, :org, :p, :v, 'INV-15', :e, :u)", id=inv, org=org, p=ids["project"],
+                   v=ids["malabar"], e=bill, u=ids["admin_id"])
+        await _run(test_engine, "UPDATE material_receipts SET invoice_id = :i WHERE id = :r", i=inv, r=rid)
+        assert await closing(owed, month_end) == "-4000.00" and await closing(owed, today) == "0.00"
+
+        # A closed month that never had the entry is left alone: a late delivery changes nothing in it.
+        await client.post(f"/accounts/periods/{ids['month']:%Y-%m}/close", headers=h)
+        await deliver(ids["day"], cost=100)
+        assert await closing(owed, month_end) == "-4000.00"  # the closed month is untouched
+        assert Decimal(await closing(owed, today)) == Decimal(-1180)  # no supplier GSTIN: GST stays in the cost
+    finally:
+        await _run(test_engine, "DELETE FROM organizations WHERE id = :id", id=org)
 
 
 async def test_the_chart_is_seeded_editable_and_kept_to_its_company(client, test_engine):

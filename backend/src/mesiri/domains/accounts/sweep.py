@@ -34,6 +34,9 @@ _ZERO = Decimal(0)
 EXPENSE, MONEY, RA_BILL, OPENING_ACCOUNT, OPENING_VENDOR = "expense", "money", "ra_bill", "opening_account", "opening_vendor"
 #: LW-06: a site's month of attendance at its wage; an advance taken back on a wage sheet.
 LABOUR_WAGES, WAGE_RECOVERY = "labour_wages", "wage_recovery"
+#: ACC-15: a site's deliveries not billed at a month's end.
+UNBILLED = "unbilled_deliveries"
+_UNBILLED_NS = uuid.UUID("b0d6a1f4-3c1e-4c55-8f0b-7a52c9e1d315")
 _LABOUR_NS = uuid.UUID("2c0c7a8e-5d1b-4f7e-9a63-1d6f0b9e4a71")
 
 
@@ -187,6 +190,7 @@ async def read_sources(conn: AsyncConnection, org: uuid.UUID) -> dict[tuple[str,
         out[(RA_BILL, str(b["id"]))] = posting.ra_bill_entries(
             {**b, "ref": ref, "words": " · ".join(x for x in (f"{ref} running bill", b["project"]) if x)})
     out.update(await labour_sources(conn, org))
+    out.update(await unbilled_sources(conn, org, vendor_start))
     for a in accounts.values():
         out[(OPENING_ACCOUNT, str(a["id"]))] = posting.opening_account_entries(a)
     for v in vendors.values():
@@ -224,6 +228,46 @@ async def labour_sources(conn: AsyncConnection, org: uuid.UUID) -> dict[tuple[st
         out[(WAGE_RECOVERY, str(r["id"]))] = posting.wage_row_entries(
             r["day"], r["project_id"], r["site_id"], r["payee_name"], r["advances_recovered"], r["overtime_amount"],
             deducted)
+    return out
+
+
+async def unbilled_sources(conn: AsyncConnection, org: uuid.UUID, vendor_start: Any) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    """ACC-15 (D-ACC5): each site's priced deliveries with no supplier bill at a month's end, at what they cost (the
+    cost rule: ``finance/costs.py``), reversed on the 1st of the next month. The running month carries them as of today,
+    so its profit is not flattered by the reversal. A delivery before its supplier's opening date is in the opening
+    balance already. A month closed before it ever had this entry is left alone: the entry and its reversal are nil."""
+    from mesiri.application.dpr import project_day
+    from mesiri.domains.procurement import rates
+
+    today = await project_day.company_today(conn, org)
+    billed_on = {r["id"]: r["day"] for r in await _rows(conn,
+        "SELECT i.id, e.occurred_date AS day FROM material_invoices i JOIN expenses e ON e.id = i.expense_id "
+        "WHERE e.organization_id = :org AND e.workflow_status = 'confirmed'", org)}
+    deliveries = []
+    names: dict[tuple, str] = {}
+    for r in await rates.fetch_purchases(conn, org, project_ids=None, date_from=None, date_to=today):
+        start = vendor_start(r["vendor_id"])
+        if start is not None and r["occurred_date"] < start:
+            continue
+        names[(r["project_id"], r["site_id"])] = " · ".join(x for x in (r["project_name"], r["site_name"]) if x)
+        deliveries.append({"project_id": r["project_id"], "site_id": r["site_id"], "date": r["occurred_date"],
+                           "amount": rates.cost_amount(r), "billed_on": billed_on.get(r["invoice_id"])})
+    months = posting.unbilled_months(deliveries, today)
+    if not months:
+        return {}
+    closed = {s for s, _ in await periods.closed_spans(conn, org)}
+    posted = {str(r["source_id"]) for r in await _rows(conn,
+        f"SELECT DISTINCT source_id FROM journal_entries WHERE organization_id = :org AND source_kind = '{UNBILLED}'", org)}
+    out: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for (project_id, site_id, start), m in months.items():
+        sid = str(uuid.uuid5(_UNBILLED_NS, f"{project_id}:{site_id}:{start}"))
+        if start in closed and sid not in posted:
+            continue
+        nxt = periods.month_end(start) + datetime.timedelta(days=1)
+        n = m["deliveries"]
+        words = f"{n} {'delivery' if n == 1 else 'deliveries'} not billed, {start:%B %Y} · {names[(project_id, site_id)]}"
+        out[(UNBILLED, sid)] = posting.unbilled_entries(m["day"], nxt if nxt <= today else None, project_id, site_id,
+                                                        m["amount"], words)
     return out
 
 

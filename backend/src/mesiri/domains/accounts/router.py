@@ -838,7 +838,8 @@ async def home(project_id: uuid.UUID | None = None, auth: AuthorizationContext =
             "cash_bank": {"accounts": cb["accounts"], "total": cb["total"]["closing"]},
             "receivable": sum((v for k, v in bal.items() if k in by_id and (by_id[k]["link_kind"] == "client"
                                                                               or by_id[k]["code"] == "no_client")), Decimal(0)),
-            "payable": -sum((v for k, v in bal.items() if k in by_id and by_id[k]["link_kind"] in ("vendor", "staff")),
+            "payable": -sum((v for k, v in bal.items() if k in by_id and (by_id[k]["link_kind"] in ("vendor", "staff")
+                                                                           or by_id[k]["code"] == "goods_not_invoiced")),
                             Decimal(0)),
             "gst_this_month": await statements.gst_for(conn, org, month, today),
             "tds_to_deposit": -bal.get(tds["id"], Decimal(0)) if tds else Decimal(0),

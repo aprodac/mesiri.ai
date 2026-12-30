@@ -143,13 +143,13 @@ function BooksOrReal({ booksMargin, booksSub, real, projectId, notBilled }: { bo
     <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <div className="flex flex-col gap-2">
         <div className="grid grid-cols-2 gap-2">
-          <MarginTile label="Books margin" v={booksMargin} sub={booksSub} hint={<Hint title="Books margin" text="Billed less the cost booked in the accounts in the period. Deliveries not yet billed by the supplier and wages not yet paid are not in it yet." />} />
+          <MarginTile label="Books margin" v={booksMargin} sub={booksSub} hint={<Hint title="Books margin" text="Billed less the cost booked in the accounts in the period. Priced deliveries and wages earned are in it, billed or not." />} />
           <MarginTile label="Real margin" v={real.margin} sub={`on work done ${short(real.work)} · cost ${short(real.spent)}`} hint={<Hint title="Real margin, on the work done" text="The work done so far at the client's rates (billed, plus measured work not billed yet) less Cost control's full cost so far: every delivery, attendance and bill, billed or not." />} />
         </div>
         {notBilled && <NotBilledLink row={notBilled} />}
         {gap !== null && gap > 15 && (
           <p className="rounded-lg bg-draft-soft px-2.5 py-1.5 text-xs text-draft">
-            <span className="font-semibold">Books look {Math.round(gap)} points better</span> · deliveries and wages not billed yet
+            <span className="font-semibold">Books look {Math.round(gap)} points better</span> · machine hire not billed yet, or another period
           </p>
         )}
       </div>

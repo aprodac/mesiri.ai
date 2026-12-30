@@ -252,8 +252,8 @@ async def balances(conn: AsyncConnection, org: uuid.UUID, as_of: datetime.date) 
 
 async def checks(conn: AsyncConnection, org: uuid.UUID, as_of: datetime.date) -> dict[str, Any]:
     """Do the books agree with the modules? Each money account against Finance › Money (opening + movements), each
-    supplier against the supplier ledger (bills and payments; deliveries not billed are not in the books until the
-    month-end accrual, ACC-15), and the client ledgers against Receivables."""
+    supplier against the supplier ledger (bills and payments; deliveries not billed are owed on
+    "Goods received not invoiced", not on the supplier, ACC-15), and the client ledgers against Receivables."""
     from mesiri.domains.billing import receipts as receipt_store
     from mesiri.domains.vendors import ledger as vendor_ledger
 
@@ -277,7 +277,7 @@ async def checks(conn: AsyncConnection, org: uuid.UUID, as_of: datetime.date) ->
     entries_, state = await vendor_ledger.fetch_entries(conn, org, vendor_id=None, projects=None, until=as_of)
     owed: dict[str, Decimal] = defaultdict(Decimal)
     for e in entries_:
-        # Deliveries not billed and debit notes (PRC-46) are not in the books yet: the books follow bills and payments.
+        # Deliveries not billed (their own ledger, ACC-15) and debit notes (PRC-46) are not on the supplier in the books.
         if e["kind"] not in ("delivery", "debit_note"):
             owed[str(e["vendor_id"])] += Decimal(e["owe"]) - Decimal(e["paid"])
     suppliers = []

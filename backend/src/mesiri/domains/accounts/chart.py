@@ -67,6 +67,11 @@ LEDGERS: tuple[tuple[str, str, str, str], ...] = (
     ("wages_payable", "Wages payable", "current_liabilities", "Wages earned on site and not yet paid"),
     ("labour_advances", "Advances to labour", "loans_advances",
      "Advances given to workers and labour contractors, until taken back from their wages"),
+    # ACC-15 (D-ACC5): deliveries with no supplier bill yet are cost and owed at a month's end, reversed on the 1st.
+    ("materials_not_billed", "Materials received, not billed", "direct_expenses",
+     "Deliveries whose supplier bill has not come; reversed on the 1st of the next month"),
+    ("goods_not_invoiced", "Goods received not invoiced", "current_liabilities",
+     "Owed for deliveries whose supplier bill has not come"),
 )
 
 #: The groups a linked ledger is made in (``link_kind`` -> group code). Money accounts depend on the account type.

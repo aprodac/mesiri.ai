@@ -56,10 +56,21 @@ Each source's entries carry a fingerprint (the rules' version + every line). Whe
 A record removed after close gets its whole closed entry reversed the same way. The sweep posts the oldest first, so
 a first posting numbers vouchers in date order.
 
+## Deliveries not billed (ACC-15, D-ACC5)
+
+A priced delivery with no supplier bill is cost and owed at the end of every month until its bill's month: one journal
+per project, site and month, Dr "Materials received, not billed", Cr "Goods received not invoiced", at the cost rule's
+amount (`rates.cost_amount`, less claimable GST), reversed on the 1st of the next month. The bill's own date decides:
+billed in the same month, nothing is accrued. The **running month** carries what is unbilled as of today (re-dated by
+the sweep, no reversal yet); without it the 1st's reversal would flatter the current month's profit. So a period ending
+on a month's end or today is right; one ending mid-month in the past shows the reversal without the accrual. Left out:
+deliveries with no price, and those before their supplier's opening date (in the opening balance). A month closed
+before it had this entry gets none (entry and reversal are nil together).
+
 ## Checks
 
 `GET /accounts/checks` compares each money account (books vs opening + movements), each supplier (books vs the
-supplier ledger's bills and payments; deliveries not billed wait for the month-end accrual, ACC-15) and each client
+supplier ledger's bills and payments; deliveries not billed are on "Goods received not invoiced", ACC-15) and each client
 (books vs Receivables). A difference is shown, never hidden: typically a payment row saved without its money
 movement (older data), which the books do not count because no money left an account.
 
@@ -103,5 +114,5 @@ money account; deposits are transfers into it, applied oldest month first; due o
 ## Not built yet
 
 Manual vouchers (ACC-12), bank reconciliation (ACC-13), the close checklist
-(ACC-14's rest), the delivery accrual (ACC-15), year end (ACC-16..18), Tally from the journals (ACC-19), WhatsApp
+(ACC-14's rest), year end (ACC-16..18), Tally from the journals (ACC-19), WhatsApp
 reads (ACC-20). The sweep runs before each read, not yet on the scheduler.
