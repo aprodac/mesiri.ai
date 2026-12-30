@@ -448,6 +448,8 @@ async def test_phase_c_gst_and_tds_registers_tie_to_the_books(client, test_engin
                    ":u, :c, 'confirmed', 90, true)", org=ids["org"], p=ids["project"], d=day, u=ids["admin_id"],
                    c=ids["materials"])
         g = (await client.get(f"/accounts/gst?date_from={month}&date_to={end}", headers=h)).json()
+        short = (await client.get(f"/accounts/gst?date_from={month}&date_to={end}&totals_only=true", headers=h)).json()
+        assert short == {k: v for k, v in g.items() if k not in ("sales", "purchases", "by_supplier")}  # ACC-20
         assert g["company_state"] == "32"
         assert (g["output"]["gst"], g["output"]["igst"]) == ("18000.00", "18000.00")  # client in Karnataka: IGST
         assert (g["input"]["gst"], g["input"]["cgst"], g["input"]["sgst"]) == ("1800.00", "900.00", "900.00")

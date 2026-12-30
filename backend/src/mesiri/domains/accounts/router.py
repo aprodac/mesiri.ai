@@ -888,6 +888,7 @@ async def _tax_period(conn, auth, date_from, date_to):
 
 @router.get("/gst")
 async def gst_summary(date_from: datetime.date | None = None, date_to: datetime.date | None = None,
+                      totals_only: bool = Query(False, description="Without each bill and supplier (WhatsApp)"),
                       auth: AuthorizationContext = Depends(get_auth_context), conn: AsyncConnection = Depends(get_db_conn)):
     """ACC-10: output and claimable input GST (IGST / CGST / SGST by place of supply), net payable per month, sales and
     purchases with GSTINs, credit missed and why, tied to the Output / Input GST ledgers. Company-wide (one return)."""
@@ -895,8 +896,10 @@ async def gst_summary(date_from: datetime.date | None = None, date_to: datetime.
 
     await _ready(conn, auth)
     date_from, date_to = await _tax_period(conn, auth, date_from, date_to)
-    return _out({"date_from": date_from, "date_to": date_to,
-                 **await tax.gst(conn, auth.organization_id, date_from, date_to)})
+    out = await tax.gst(conn, auth.organization_id, date_from, date_to)
+    if totals_only:
+        out = {k: v for k, v in out.items() if k not in ("sales", "purchases", "by_supplier")}
+    return _out({"date_from": date_from, "date_to": date_to, **out})
 
 
 @router.get("/gst/export")

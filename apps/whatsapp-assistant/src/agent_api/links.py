@@ -67,6 +67,10 @@ PAGES: dict[str, tuple[str, str]] = {
     "work_not_billed": ("/accounts/receivables", "work done and not billed yet, per project"),
     "retention_held": ("/accounts/receivables", "retention each client holds, and when it is due"),
     "cash_ahead": ("/accounts/cash-flow", "money expected in and out, week by week, and the cash it leaves"),
+    "money_today": ("/accounts", "cash, what is owed both ways, profit, GST and TDS on one page"),
+    "profit_and_loss": ("/accounts/pl", "income, costs and profit of a period"),
+    "cash_book": ("/accounts/cash-bank", "every cash box and bank account, in and out"),
+    "gst_summary": ("/accounts/gst", "GST to pay, credit to claim, and each bill"),
     # CC-11: cost control.
     "cost_today": ("/cost/green-red?project={project_id}", "green / amber / red per BOQ line: labour against the work it earned"),
     "budget_vs_actual": ("/cost/budget?project={project_id}", "budget against actual, and labour to put on BOQ lines"),

@@ -64,10 +64,12 @@ AREAS: dict[str, Area] = {
     "payments": Area(
         "money paid or owed: pay a bill or a supplier, an advance to a supplier, what we owe and to whom, money "
         "received from the client, client bills, bank and cash accounts, whether the cash will last the coming weeks, "
+        "cash in hand, profit or loss, GST and TDS to pay, "
         "vendors, expense categories, a bill photo for a saved expense",
         ("expense_categories", "money_accounts", "list_vendors", "add_bill_photo", "expense_payments", "pay_expense",
          "supplier_payables", "supplier_account", "pay_supplier", "link_bill_deliveries", "add_expense_category",
-         "ra_bills", "receivables", "work_not_billed", "retention_held", "cash_ahead", "record_client_receipt")),
+         "ra_bills", "receivables", "work_not_billed", "retention_held", "cash_ahead", "money_today", "profit_and_loss", "cash_book",
+         "gst_summary", "record_client_receipt")),
     "plan_and_cost": Area(
         "the plan and the budget: the schedule and its dates, the material plan, cost against budget, what is left "
         "before a project can be closed, materials "

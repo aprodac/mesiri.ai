@@ -446,6 +446,25 @@ ALLOWED: tuple[Allowed, ...] = (
             "should come in and go out by kind (kinds: tax is GST and TDS), closing, the lowest "
             "day, and short: from which day and by how much (null when it lasts). late_in: overdue money owed to them, counted "
             "as coming today; short_if_late_unpaid: short if it does not come."),
+    # ACC-20 (30 Dec 2026): the books, read only. Owner, admin and finance; a project manager their own project's profit
+    # (the API checks). Suppliers' and clients' accounts are supplier_account and receivables.
+    Allowed("money_today", "GET", "/accounts/home",
+            "The company's money at a glance: cash_bank (each account and the total today), receivable (owed to "
+            "us), payable (we owe suppliers and staff), this_month / last_month / year (income, net_profit, "
+            "net_margin), gst_this_month, tds_to_deposit, projects (billed, cost, profit). project_id: that project's "
+            "own position instead."),
+    Allowed("profit_and_loss", "GET", "/accounts/pl",
+            "Income, costs and profit of a period (date_from / date_to, both; the financial year so far when left out) for the "
+            "company or one project (project_id) or site (site_id): totals (income, direct, gross_profit, indirect, "
+            "net_profit, net_margin), sections with the biggest costs. compare previous or last_year adds "
+            "prior_totals."),
+    Allowed("cash_book", "GET", "/accounts/cash-bank",
+            "Money in and out of each cash box and bank account over a period (date_from / date_to, both): opening, in, "
+            "out, closing, total, and per day."),
+    Allowed("gst_summary", "GET", "/accounts/gst",
+            "GST of a period (date_from / date_to, both: a calendar month for a return): output, input that can be claimed, "
+            "payable (below zero: credit left), missed credit and warnings (why), per month. totals_only true, "
+            "unless they ask for the bills themselves."),
     Allowed("record_client_receipt", "POST", "/billing/receipts",
             "Prepare recording money a client paid into one of the company's accounts (account_id from "
             "money_accounts): kind bill with ra_bill_id (from ra_bills) when they named a bill; advance for a "
