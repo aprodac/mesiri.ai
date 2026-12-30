@@ -70,6 +70,27 @@ def ledger_statement(company: str, scope: str, date_from, date_to, st: dict[str,
     return _save(book)
 
 
+def cash_flow(company: str, date_from, date_to, st: dict[str, Any]) -> bytes:
+    """ACC-18: the cash flow statement, each row's ledgers under it."""
+    from openpyxl import Workbook
+
+    rows: list[list[Any]] = []
+    for s in st["sections"]:
+        for r in s["rows"]:
+            rows.append([s["name"], r["name"], "", r["in"] or None, r["out"] or None, r["net"]])
+            rows += [["", "", x["name"], x["in"] or None, x["out"] or None, x["net"]] for x in r["ledgers"]]
+        rows.append([s["name"], "Net cash", "", s["in"], s["out"], s["net"]])
+    rows += [["", "Net change in cash and bank", "", None, None, st["net"]],
+             ["", f"Cash and bank on {date_from} (opening)", "", None, None, st["opening"]],
+             ["", f"Cash and bank on {date_to} (closing)", "", None, None, st["closing"]]]
+    book = Workbook()
+    sheet = _sheet(book, "Cash flow", ["Activity", "Line", "Ledger", "Received", "Paid", "Net"], rows,
+                   [24, 44, 36, 16, 16, 16])
+    sheet.insert_rows(1, 2)
+    sheet["A1"] = f"{company}: cash flow statement (direct method), {date_from} to {date_to}"
+    return _save(book)
+
+
 def day_book(company: str, scope: str, date_from, date_to, book_: dict[str, Any]) -> bytes:
     from openpyxl import Workbook
 

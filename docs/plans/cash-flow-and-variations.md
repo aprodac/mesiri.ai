@@ -47,6 +47,8 @@ days, supplier days, the kinds and the opened week are all in the address. Expor
 **Not yet:** spend that is planned on the BOQ but not ordered (MP-06's "plan × rates"); payment terms stored on the
 contract (today a page setting); the past period's cash flow statement for the CA (ACC-18).
 
+**30 Dec: ACC-18 built.** "Past" on the same page: `domains/accounts/cashstatement.py`, direct method, company only.
+
 ## Variations: `/billing/variations`
 
 **Question it answers:** "What extra work did the client ask for, is it priced and approved before we build it, and

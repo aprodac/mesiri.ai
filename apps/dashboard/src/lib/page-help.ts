@@ -626,6 +626,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
       { name: 'Clients pay in', means: 'Days after a bill the client pays; change it to see a slower client', find: 'cashflow.assume' },
       { name: '≈', means: 'A guessed date: no credit days set, no expected day on the order, or an estimate' },
       { name: 'One project picked', means: 'Its money in and out only: the bank is the company\'s' },
+      { name: 'Past', means: 'What came in and went out in a period gone by, opening to closing, for your CA', find: 'cashflow.view' },
     ],
     steps: ['See the week the cash runs short.', 'Open it: chase a client bill, or move a payment.'],
   },

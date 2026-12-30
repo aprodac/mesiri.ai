@@ -668,6 +668,33 @@ async def cash_flow(project_id: uuid.UUID | None = None, weeks: int = Query(defa
                  **cashflow.totals(items, today, weeks, opening)})
 
 
+@router.get("/cash-flow/statement")
+async def cash_flow_statement(date_from: datetime.date | None = None, date_to: datetime.date | None = None,
+                              auth: AuthorizationContext = Depends(get_auth_context),
+                              conn: AsyncConnection = Depends(get_db_conn)):
+    """ACC-18: a past period's cash flow statement (direct method): cash from operating, investing and financing
+    activities, opening to closing. The company's (a project has no bank of its own). ``cashstatement.py``."""
+    from mesiri.domains.accounts import cashstatement
+
+    await _ready(conn, auth)
+    date_from, date_to = await _period(conn, auth, date_from, date_to)
+    return _out({"date_from": date_from, "date_to": date_to,
+                 **await cashstatement.statement(conn, auth.organization_id, date_from, date_to)})
+
+
+@router.get("/cash-flow/statement/export")
+async def cash_flow_statement_export(date_from: datetime.date | None = None, date_to: datetime.date | None = None,
+                                     auth: AuthorizationContext = Depends(get_auth_context),
+                                     conn: AsyncConnection = Depends(get_db_conn)):
+    from mesiri.domains.accounts import cashstatement
+
+    await _ready(conn, auth)
+    date_from, date_to = await _period(conn, auth, date_from, date_to)
+    st = await cashstatement.statement(conn, auth.organization_id, date_from, date_to)
+    content = export.cash_flow(await _company(conn, auth.organization_id), date_from, date_to, st)
+    return _xlsx(content, f"cash-flow-{date_from}-to-{date_to}.xlsx")
+
+
 @router.get("/cash-flow/ahead")
 async def cash_ahead(days: int = Query(default=30, ge=7, le=90),
                      client_days: int = Query(default=30, ge=0, le=180, description="Days a client takes to pay a bill"),

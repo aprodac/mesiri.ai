@@ -6,6 +6,7 @@ import {
   ArrowDownLeft, ArrowUpRight, Banknote, CalendarClock, ChevronDown, ChevronRight, Hammer, HardHat, Landmark, Percent,
   Lock, ReceiptText, ShoppingCart, TrendingDown, TriangleAlert, Truck, Wallet,
 } from 'lucide-react'
+import { CashFlowPast } from '@/components/accounts/cash-flow-past'
 import { DprHeader, PageError, Segmented } from '@/components/dpr-page'
 import { ActionButton, ActionChip, KpiStrip, NoAccess, NoteChip, Pill } from '@/components/page/page-kit'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -50,7 +51,14 @@ const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-
 const money = (n: number) => formatRupeesShort(String(Math.round(n)))
 const full = (n: number) => formatRupees(String(Math.round(n)))
 
+// ACC-18: "Past" is the statement of a period gone by, for the CA (components/accounts/cash-flow-past.tsx).
 export default function CashFlowPage() {
+  const [view, setView] = useUrlState<string>('view', 'ahead')
+  const tabs = <Segmented label="Ahead or past" value={view === 'past' ? 'past' : 'ahead'} options={[{ value: 'ahead', label: 'Ahead' }, { value: 'past', label: 'Past' }]} onChange={setView} guide="cashflow.view" />
+  return view === 'past' ? <CashFlowPast tabs={tabs} /> : <CashFlowAhead tabs={tabs} />
+}
+
+function CashFlowAhead({ tabs }: { tabs: React.ReactNode }) {
   const { me } = useAuth()
   const { scope } = useScope()
   const [params] = useSearchParams()
@@ -93,11 +101,14 @@ export default function CashFlowPage() {
       title="Cash flow"
       date={cf ? `From ${day(cf.as_of)}, week by week` : undefined}
       action={
-        cf && (
-          <ActionButton kind="export-excel" size="sm" onClick={() => exportItems(cf.items.filter((i) => on.has(i.kind)))} title="Every payment counted, as a CSV file (opens in Excel)">
-            <span className="hidden sm:inline">Export</span>
-          </ActionButton>
-        )
+        <div className="flex flex-wrap items-center gap-2">
+          {tabs}
+          {cf && (
+            <ActionButton kind="export-excel" size="sm" onClick={() => exportItems(cf.items.filter((i) => on.has(i.kind)))} title="Every payment counted, as a CSV file (opens in Excel)">
+              <span className="hidden sm:inline">Export</span>
+            </ActionButton>
+          )}
+        </div>
       }
     />
   )

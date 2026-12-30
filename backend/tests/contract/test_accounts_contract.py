@@ -348,6 +348,15 @@ async def test_phase_b_statements_agree_with_the_books_for_the_company_and_the_p
         assert {a["name"]: a["closing"] for a in cb["accounts"]} == {"SBI current": "160000.00", "Block A petty cash": "3000.00"}
         assert cb["total"]["in"] == "173000.00"  # opening 1,00,000 + 20,000 put in + 50,000 + 3,000 moved in
 
+        # ACC-18: the past period's cash flow statement, on the same opening and closing.
+        cf = (await client.get(f"/accounts/cash-flow/statement?date_from={month}&date_to={end}", headers=h)).json()
+        assert cf["agrees"] is True and (cf["opening"], cf["closing"]) == (cb["total"]["opening"], cb["total"]["closing"])
+        by = {r["code"]: (r["in"], r["out"]) for s in cf["sections"] for r in s["rows"]}
+        assert by == {"clients": ("50000.00", "0.00"), "suppliers": ("0.00", "7000.00"), "capital": ("20000.00", "0.00"),
+                      "opening": ("100000.00", "0.00")}  # the 3,000 moved to petty cash is not a flow
+        x = await client.get(f"/accounts/cash-flow/statement/export?date_from={month}&date_to={end}", headers=h)
+        assert x.status_code == 200 and x.content[:2] == b"PK"
+
         pb = (await client.get(f"/accounts/projects/{ids['project']}?date_from={month}&date_to={end}", headers=h)).json()
         pos = pb["position"]
         assert (pos["billed"], pos["receivable"], pos["retention_held_by_client"], pos["tds_deducted_by_client"]) == (
@@ -386,7 +395,8 @@ async def test_phase_b_statements_agree_with_the_books_for_the_company_and_the_p
         p = {"Authorization": f"Bearer {pm}"}
         assert (await client.get(f"/accounts/projects/{ids['project']}", headers=p)).status_code == 200
         assert (await client.get(f"/accounts/home?project_id={ids['project']}", headers=p)).status_code == 200
-        for path in ("/accounts/balance-sheet", "/accounts/pl", "/accounts/home", "/accounts/cash-bank"):
+        for path in ("/accounts/balance-sheet", "/accounts/pl", "/accounts/home", "/accounts/cash-bank",
+                     "/accounts/cash-flow/statement"):
             assert (await client.get(path, headers=p)).status_code == 403, path
         _, eng = await _user(test_engine, ids["org"], "SITE_ENGINEER")
         assert (await client.get(f"/accounts/projects/{ids['project']}",

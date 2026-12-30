@@ -519,6 +519,28 @@ export async function fetchCashBank(period: Partial<Period>, scope: Scope): Prom
   return (await api.get('/accounts/cash-bank', { params: clean({ ...period, ...scope }) })).data
 }
 
+/** ACC-18: a past period's cash flow statement (direct method). Backend: domains/accounts/cashstatement.py. */
+interface CashFlowSums {
+  in: string
+  out: string
+  net: string
+}
+export interface CashFlowSection extends CashFlowSums {
+  code: 'operating' | 'investing' | 'financing' | 'unclassified'
+  name: string
+  rows: (CashFlowSums & { code: string; name: string; ledgers: (CashFlowSums & { ledger_id: string; name: string })[] })[]
+}
+export interface CashFlowStatement extends Period {
+  sections: CashFlowSection[]
+  opening: string
+  net: string
+  closing: string
+  agrees: boolean
+}
+export async function fetchCashFlowStatement(period: Partial<Period>): Promise<CashFlowStatement> {
+  return (await api.get('/accounts/cash-flow/statement', { params: clean({ ...period }) })).data
+}
+
 export interface ProjectRow {
   project_id: string
   name: string
