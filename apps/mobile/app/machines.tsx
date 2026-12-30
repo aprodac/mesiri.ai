@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { useWords } from '../src/lib/i18n'
 import { newKey } from '../src/lib/mesiri'
@@ -28,6 +29,7 @@ export default function MachinesPage() {
   const { t } = useWords()
   const m = t.machines
   const outbox = useOutbox()
+  const router = useRouter()
   const { me } = useSession()
   const { current } = useSite()
   const date = todayFor(me)
@@ -108,12 +110,15 @@ export default function MachinesPage() {
                     <Stepper label={`${r.name}: ${m.broken}`} value={f.broken} onChange={(broken) => set({ broken })} unit={m.hours} max={24} />
                     {Number(f.broken) ? <Input accessibilityLabel={m.whyBroken} placeholder={m.whyBroken} value={f.why} onChangeText={(why) => set({ why })} maxLength={200} /> : null}
                   </>
-                ) : (
-                  <Button small kind="text" label={m.more} onPress={() => setOpen((x) => ({ ...x, [r.id]: true }))} style={{ alignSelf: 'flex-start' }} />
-                )}
+                ) : null}
+                <View style={styles.links}>
+                  {more ? null : <Button small kind="text" label={m.more} onPress={() => setOpen((x) => ({ ...x, [r.id]: true }))} />}
+                  <Button small kind="text" label={m.whereIs} onPress={() => router.push({ pathname: '/machine/[id]', params: { id: r.id } })} />
+                </View>
               </Card>
             )
           })}
+          {day.isSuccess ? <Button kind="secondary" label={m.came} onPress={() => router.push('/machine-came')} /> : null}
         </ScrollView>
         {rows.length ? <SaveBar save={save} check={check} /> : null}
       </KeyboardAvoidingView>
@@ -124,5 +129,6 @@ export default function MachinesPage() {
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 32, gap: space.lg },
   card: { padding: space.md, gap: space.md },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 })

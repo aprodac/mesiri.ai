@@ -67,6 +67,26 @@ export const machinesQuery = (projectId: string, siteId: string, date: string) =
   queryFn: kept(`machines:${siteId}:${date}`, () => get<MachineDay>('/equipment/logs', { date, project_id: projectId, site_id: siteId })),
 })
 
+// MOB-43: where a machine is, and its hire. A machine is at one site at a time; the server keeps the history.
+export interface Machine {
+  id: string
+  ref: string
+  name: string
+  status: 'active' | 'off_hire' | 'retired'
+  ownership: string
+  site_id: string | null
+  site_name: string | null
+  operator_name: string | null
+  last_service_on: string | null
+  service: { left: string; status: 'ok' | 'soon' | 'due'; last_on: string | null } | null
+}
+/** Every machine the person may see that is not retired. */
+export const fleetQuery = { queryKey: ['machines', 'fleet'], queryFn: kept('fleet', async () => (await get<{ items: Machine[] }>('/equipment', { status: 'current' })).items) }
+export const moveMachine = (id: string, siteId: string) => post<unknown>(`/equipment/${id}/move`, { site_id: siteId })
+export const hireBack = (id: string, siteId: string) => post<unknown>(`/equipment/${id}/on-hire`, { site_id: siteId })
+export const offHire = (id: string, notes: string) => post<unknown>(`/equipment/${id}/off-hire`, { notes: notes || null })
+export const serviced = (id: string, notes: string) => post<unknown>(`/equipment/${id}/service`, { notes: notes || null })
+
 export const COUNT_REASONS = ['wastage', 'theft', 'wrong_entry', 'unrecorded_use', 'found', 'other'] as const
 export type CountReason = (typeof COUNT_REASONS)[number]
 
