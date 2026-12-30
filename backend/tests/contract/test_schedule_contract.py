@@ -498,7 +498,14 @@ async def test_late_work_queues_one_delay_note_a_day_to_the_people_who_run_the_p
     delay = [r for r in rows if r["rule_key"] == "schedule_delays"]
     assert first >= 1 and [r["recipient_user_id"] for r in delay] == [ctx["admin_id"]]  # not the engineer
     note = delay[0]["payload"]["message"]
-    assert "*Excavation* is 2 days late" in note and "pushes Footings" in note
+    # ST-11: no language chosen is Manglish, like the other reminders; a chosen one is used.
+    assert "*Excavation* 2 divasam late aanu" in note and "Footings" in note
+    await _exec(test_engine, "UPDATE users SET reply_language = 'english' WHERE id = :u", u=ctx["admin_id"])
+    async with test_engine.begin() as conn:
+        await queue_schedule_reminders(conn, ctx["org"], today + D)
+    notes = (await _exec(test_engine, "SELECT payload FROM notifications WHERE organization_id = :org "
+                                      "AND rule_key = 'schedule_delays'", org=ctx["org"])).scalars().all()
+    assert any("*Excavation* is 3 days late" in n["message"] and "pushes Footings" in n["message"] for n in notes)
 
 
 async def test_nothing_is_sent_for_a_schedule_on_time_or_a_tender(client, test_engine, ctx):

@@ -67,7 +67,7 @@ remaining quantity drops; the schedule moves, the need moves.
   `order_now`. `plan_router.load_plan` gathers the inputs once for the route, the note and (next) WhatsApp.
   `domains/materials/plan_reminders.py`: one grouped note a day per project, rule `material_order_by`, to owner /
   admin / PM on the project, only for materials whose order-by is within 2 days (or passed); queued in
-  `alerts.queue_reminders` after the schedule notes. English only for now (ST-11 will translate). Dashboard: Order
+  `alerts.queue_reminders` after the schedule notes. English only for now (ST-15 will translate). Dashboard: Order
   column and an Order button that opens the existing purchase order form filled in (supplier, site, material,
   shortfall rounded up).
 

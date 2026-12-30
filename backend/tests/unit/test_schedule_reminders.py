@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import datetime
+import string
 
-from mesiri.domains.schedule.reminders import delay_message, week_message
+from mesiri.domains.schedule.reminders import _WORDS, delay_message, week_message
 
 MON = datetime.date(2026, 11, 9)
 
@@ -61,3 +62,19 @@ def test_delay_note_says_not_started_instead_of_zero_percent_behind():
     a = _a("s", "Superstructure", MON - datetime.timedelta(17), MON + datetime.timedelta(20), "behind", progress=0)
     note = delay_message("Villa", _sched([a]))
     assert "*Superstructure* has not started (planned Fri 23 Oct)." in note and "0% done" not in note
+
+
+def test_every_language_has_the_same_words_and_blanks():
+    fields = {lang: {k: sorted(f[1] for f in string.Formatter().parse(v) if f[1]) for k, v in words.items()}
+              for lang, words in _WORDS.items()}
+    assert fields["manglish"] == fields["english"] and fields["malayalam"] == fields["english"]
+
+
+def test_notes_in_manglish_and_malayalam_keep_the_work_names():
+    late = _a("d", "Excavation", MON - datetime.timedelta(9), MON - datetime.timedelta(3), "late", days_late=3,
+              progress=60, slip_days=4, forecast_end=MON + datetime.timedelta(1))
+    assert "*Excavation* 3 divasam late aanu, 60% theernnu: ee reethiyil poyaal Tue 10 Nov-nu theerum." in delay_message(
+        "Villa", _sched([late]), "manglish")
+    note = week_message("Villa", _sched([late]), MON, "malayalam")
+    assert note.startswith("📅 *Villa: ഈ ആഴ്ച* (Mon 9 Nov - Sun 15 Nov)")
+    assert "⚠️ വൈകിയത്: Excavation (3 ദിവസം)" in note
