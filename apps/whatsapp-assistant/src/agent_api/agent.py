@@ -2069,7 +2069,32 @@ class ApiAgent:
                 kept_texts(result.calls, [e for e in waiting if e is not None] + new, asked, result.text),
                 *_place_names(places)])) if (new or changed) else []  # "Tower 2" is a name
 
+        async def materials_lost_now() -> list[str]:
+            """WA-292: the company's materials this message names that nothing prepared, asked or answered has."""
+            if not any(e.body.get("material_id") and e not in code_prepared for e in new):
+                return []  # a line the CODE prepared (an answer to its question) is not the model reading an update
+            held_now = [e for e in waiting if e is not None] + new
+            rows = await catalogue(client)
+            ids = {str(e.body.get("material_id") or "") for e in held_now}
+            return named_and_lost(own_words(text), rows, " ".join([
+                kept_texts(result.calls, held_now, asked, result.text), *_place_names(places),
+                *(n for r in rows if str(r["id"]) in ids for n in [str(r.get("name") or ""), *map(str, r.get("aliases") or [])])]))
+
         lost = lost_now()
+        materials_lost = [] if again_asked else await materials_lost_now()
+        if materials_lost:
+            # WA-292 (live, 13 Nov: "Site B il 15 bag cement vannu, steel um vannu": only the cement came on the card,
+            # and nobody asked about the steel). One more try, with any number that is lost too; once the line is
+            # prepared, WA-284 holds it and the code asks how much.
+            also = f"said {', '.join(lost)}, and " if lost else ""
+            again = await ask_model([*messages, ChatMessage(role="model", text=result.text or ""), check_note(text=(
+                f"(My message also {also}names {', '.join(materials_lost)}, and nothing you prepared, asked or answered "
+                "has it. If it is an update, prepare its line now; when I gave no amount, prepare it with quantity 1 "
+                "and no number in its confirm_line: the CODE asks me how much. Keep everything already prepared. If it "
+                "is not an update (what the work is for, a place), just answer.)"))])
+            result = again.model_copy(update={"calls": [*result.calls, *again.calls]})
+            again_asked = True
+            lost = lost_now()
         if lost and not again_asked:
             # WA-198 (basic 2, lose nothing): a number they said is in nothing this turn prepared, asked or answered
             # ("20 bag cement, 6 mason" with only the cement on the card). One more try, told which; never a loop.
@@ -2657,6 +2682,27 @@ def left_over(text: str, kept: str) -> list[str]:
     said += [(f"{word} ({value:g})", value) for word, value in said_words(plain)]
     return list(dict.fromkeys(shown for shown, value in said if value not in have
                               and not _A_TIME.match(said_phrase(plain, shown).split(" ", 1)[-1])))
+
+
+def named_and_lost(text: str, rows: list[dict[str, Any]], kept: str) -> list[str]:
+    """WA-292: the words of ``text`` that are in the name of a material on the company's list (``rows``) and nowhere in
+    ``kept`` (what the turn prepared, asked and answered, the places, the names of the materials on the card). Unit
+    words and numbers name no material. "steelum" (steel too) is steel."""
+    from runtime.unit_words import canonical_unit
+
+    known = {w for r in rows for n in [str(r.get("name") or ""), *map(str, r.get("aliases") or [])]
+             for w in _LETTERS.findall(n.casefold()) if len(w) >= 3 and canonical_unit(w) is None}
+    have = set(_LETTERS.findall(kept.casefold()))
+    out: list[str] = []
+    for word in _LETTERS.findall((text or "").casefold()):
+        name = word if word in known else word.removesuffix("um")
+        if name in known and not {name, name + "s", name.removesuffix("s"), word} & have and name not in out:
+            out.append(name)
+    return out
+
+
+#: Runs of letters and their marks (Malayalam and Hindi vowel signs are marks, not letters).
+_LETTERS = re.compile(r"[^\W\d_](?:[^\W\d_]|[\u0900-\u0D7F\u200c\u200d])*")
 
 
 def own_words(text: str) -> str:
