@@ -11,6 +11,7 @@ import {
   fetchSiteIssueApi,
   fetchSiteIssuesApi,
   createSiteIssueApi,
+  updateSiteIssueApi,
   resolveSiteIssueApi,
   acknowledgeSiteIssueApi,
   wontFixSiteIssueApi,
@@ -379,12 +380,46 @@ export default function OperationsIssuesPage() {
   const [newSeverity, setNewSeverity] = React.useState('MEDIUM')
   const [newNarrative, setNewNarrative] = React.useState('')
   const [newDelay, setNewDelay] = React.useState('30')
+  // WEB-98: the same form corrects an open issue (its site stays: another site's issue is another issue).
+  const [editing, setEditing] = React.useState<SiteIssueItem | null>(null)
+  const openEdit = (i: SiteIssueItem) => {
+    setEditing(i)
+    setNewSiteId(i.site_id)
+    setNewKind(i.issue_type.toUpperCase())
+    setNewSeverity(i.severity.toUpperCase())
+    setNewNarrative(i.narrative ?? '')
+    setNewDelay(String(i.delay_duration_minutes ?? 0))
+    openAfterClose.current = i.id
+    setOpenId('')
+    setReportOpen(true)
+  }
   const openReport = () => {
+    if (editing) {
+      setEditing(null)
+      setNewKind('OTHER')
+      setNewSeverity('MEDIUM')
+      setNewNarrative('')
+      setNewDelay('30')
+    }
     setNewSiteId(siteId || where || (siteChoices.length === 1 ? siteChoices[0][0] : ''))
     setReportOpen(true)
   }
   const report = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (editing) {
+      setBusy(true)
+      try {
+        await updateSiteIssueApi(editing.id, { issue_type: newKind, severity: newSeverity, narrative: newNarrative, delay_duration_minutes: parseInt(newDelay, 10) || 0 })
+        toast.success('Issue corrected')
+        setReportOpen(false)
+        reload()
+      } catch {
+        toast.error('Could not change the issue', 'It may have been closed. Please try again.')
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     const site = names.get(newSiteId)
     if (!site) {
       toast.error('Pick a site', 'Choose which site the issue is on.')
@@ -624,13 +659,13 @@ export default function OperationsIssuesPage() {
         >
           <form onSubmit={report}>
             <DialogHeader>
-              <DialogTitle className="text-base font-semibold">Report an issue</DialogTitle>
-              <DialogDescription>Something stopping or slowing work on a site.</DialogDescription>
+              <DialogTitle className="text-base font-semibold">{editing ? 'Change the issue' : 'Report an issue'}</DialogTitle>
+              <DialogDescription>{editing ? 'Correct what was reported. A report already sent keeps what it said.' : 'Something stopping or slowing work on a site.'}</DialogDescription>
             </DialogHeader>
             <div className="space-y-3.5 py-4 text-sm">
               <div className="space-y-1">
                 <label className="font-medium" htmlFor="issue-site">Site</label>
-                <Select value={newSiteId} onValueChange={setNewSiteId}>
+                <Select value={newSiteId} onValueChange={setNewSiteId} disabled={!!editing}>
                   <SelectTrigger id="issue-site" className="h-9"><SelectValue placeholder="Pick a site" /></SelectTrigger>
                   <SelectContent>
                     {siteChoices.map(([id, n]) => <SelectItem key={id} value={id}>{n.name} · {n.project}</SelectItem>)}
@@ -690,7 +725,7 @@ export default function OperationsIssuesPage() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setReportOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={busy || !newSiteId} className="font-semibold">{busy ? 'Reporting…' : 'Report issue'}</Button>
+              <Button type="submit" disabled={busy || !newSiteId} className="font-semibold">{editing ? (busy ? 'Saving…' : 'Save') : busy ? 'Reporting…' : 'Report issue'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -750,6 +785,7 @@ export default function OperationsIssuesPage() {
               onSeen={() => acknowledge([openIssue.id])}
               onFixed={() => setClosing({ ids: [openIssue.id], how: 'resolve' })}
               onWontFix={() => setClosing({ ids: [openIssue.id], how: 'wontfix' })}
+              onEdit={() => openEdit(openIssue)}
               onCopy={() => {
                 const url = `${window.location.origin}/issues?id=${openIssue.id}`
                 navigator.clipboard?.writeText(url).then(() => toast.success('Link copied'), () => toast.error('Could not copy the link'))
@@ -945,7 +981,7 @@ function columns(
 // ─── The panel ────────────────────────────────────────────────────────────────
 
 function IssuePanel({
-  issue, now, site, reporter, tasks, tasksOn, sameSite, position, onStep, onOpen, onSeen, onFixed, onWontFix, onCopy,
+  issue, now, site, reporter, tasks, tasksOn, sameSite, position, onStep, onOpen, onSeen, onFixed, onWontFix, onEdit, onCopy,
 }: {
   issue: SiteIssueItem
   now: number
@@ -960,6 +996,7 @@ function IssuePanel({
   onSeen: () => void
   onFixed: () => void
   onWontFix: () => void
+  onEdit: () => void
   onCopy: () => void
 }) {
   const severity = issue.severity.toUpperCase()
@@ -1115,7 +1152,10 @@ function IssuePanel({
             title: issue.narrative ? `Fix: ${issue.narrative}`.slice(0, 200) : `Fix the ${kindWord(issue.issue_type).toLowerCase()}`,
             from: `From the issue: ${kindWord(issue.issue_type)} on ${site}${issue.narrative ? ` — ${issue.narrative}` : ''}`,
           }} />
-          <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground" onClick={onWontFix}>
+          <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground" onClick={onEdit}>
+            Change
+          </Button>
+          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={onWontFix}>
             Won't fix
           </Button>
         </SheetFooter>

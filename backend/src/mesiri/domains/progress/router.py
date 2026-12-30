@@ -55,6 +55,7 @@ from .responses import (
     SiteIssueResponse,
     SiteIssuesListResponse,
     UpdateOperationsSettingsRequest,
+    UpdateSiteIssueRequest,
     VoidActivityRequest,
     VoidProgressUpdateRequest,
     WontFixSiteIssueRequest,
@@ -686,6 +687,34 @@ async def create_issue(
             {"key": key, "result": json.dumps({"issue_id": str(item["id"])})},
         )
     return item
+
+
+@router.patch("/issues/{issue_id}", response_model=SiteIssueResponse)
+async def update_issue(
+    issue_id: uuid.UUID,
+    payload: UpdateSiteIssueRequest,
+    auth_context: AuthorizationContext = Depends(get_auth_context),
+    conn: AsyncConnection = Depends(get_db_conn),
+):
+    """WEB-98: correct an open issue's kind, seriousness, words or time lost. A closed one stays as it was closed,
+    and a report already sent keeps what it said."""
+    repo = PostgresProgressReadRepository(conn)
+    existing = await repo.get_issue(auth_context.organization_id, issue_id)
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    _project_ids, denied = _resolve_project_ids(auth_context, existing["project_id"])
+    if denied or _site_filter_denied(auth_context, existing["project_id"], existing["site_id"]):
+        raise HTTPException(status_code=403, detail="Not authorized for this issue")
+    changes = {k: v.strip() if isinstance(v, str) else v for k, v in payload.model_dump(exclude_unset=True).items()}
+    if any(changes.get(k, "x") is None for k in ("issue_type", "severity")):
+        raise HTTPException(status_code=422, detail="An issue has a kind and says how bad it is.")
+    try:
+        changed = await repo.update_issue(auth_context.organization_id, issue_id, changes)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not changed:
+        raise HTTPException(status_code=409, detail="This issue is closed; it cannot be changed.")
+    return await repo.get_issue(auth_context.organization_id, issue_id)
 
 
 @router.post("/issues/{issue_id}/acknowledge")

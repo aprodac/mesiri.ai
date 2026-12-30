@@ -122,6 +122,14 @@ class CreateSiteIssueRequest(BaseModel):
     occurred_at: AwareDatetime | None = None
 
 
+class UpdateSiteIssueRequest(BaseModel):
+    """WEB-98: what was reported wrongly. Only the fields sent change."""
+    issue_type: str | None = Field(default=None, json_schema_extra={"enum": sorted(ISSUE_TYPES)})
+    severity: str | None = Field(default=None, json_schema_extra={"enum": sorted(ISSUE_SEVERITIES)})
+    narrative: str | None = Field(default=None, max_length=4000)
+    delay_duration_minutes: int | None = Field(default=None, ge=0)
+
+
 class ResolveSiteIssueRequest(BaseModel):
     resolution_notes: str | None = None
 

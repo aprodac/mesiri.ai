@@ -109,6 +109,8 @@ page shows it (`placeOf` in `src/lib/approvals.ts`); a trade with no matching wo
 `app/give-task.tsx` (MOB-32: a task or a snag, with a photo) and `app/move.tsx` (MOB-33: material to another site) go through the
 outbox like the other site forms.
 
+`app/problem/[id].tsx` also corrects an open problem's words, kind or how bad it is (WEB-98).
+
 `app/place-order.tsx` (MOB-34) makes a purchase order from a site's request, live. If something is already ordered or asked
 for, the server says so and the person decides.
 

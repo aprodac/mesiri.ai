@@ -1,4 +1,4 @@
-import { get, post } from './api'
+import { get, patch, post } from './api'
 import { kept } from './kept'
 
 // MOB-18: the site's work, from the dashboard's own routes: the schedule (GET /projects/{id}/schedule), the person's
@@ -119,4 +119,5 @@ export const openIssuesQuery = (projectId: string, siteId: string) => ({
   }),
 })
 
+export const correctIssue = (id: string, change: { issue_type: string; severity: string; narrative: string }) => patch<Issue>(`/progress/issues/${id}`, change)
 export const resolveIssue = (id: string, notes: string) => post<unknown>(`/progress/issues/${id}/resolve`, { resolution_notes: notes || null })

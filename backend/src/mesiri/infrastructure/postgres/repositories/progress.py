@@ -493,6 +493,26 @@ class PostgresProgressReadRepository:
             )
         return res.rowcount > 0
 
+    #: What a person may correct on an open issue (WEB-98).
+    ISSUE_EDITABLE = ("issue_type", "severity", "narrative", "delay_duration_minutes")
+
+    async def update_issue(self, organization_id: uuid.UUID, issue_id: uuid.UUID, changes: dict[str, Any]) -> bool:
+        """Correct an open issue; False when it is closed. Nothing to change is no error."""
+        changes = {k: v for k, v in changes.items() if k in self.ISSUE_EDITABLE}
+        if "issue_type" in changes and changes["issue_type"] not in VALID_ISSUE_TYPES:
+            raise ValueError(f"invalid issue_type: {changes['issue_type']}")
+        if "severity" in changes and changes["severity"] not in VALID_ISSUE_SEVERITIES:
+            raise ValueError(f"invalid severity: {changes['severity']}")
+        sets = "".join(f"{k} = :{k}, " for k in changes)
+        res = await self._conn.execute(
+            text(f"UPDATE site_issues SET {sets}updated_at = :now "  # noqa: S608 -- names from ISSUE_EDITABLE
+                 "WHERE organization_id = :org_id AND id = :id AND status IN ('OPEN', 'ACKNOWLEDGED')"),
+            {**changes, "org_id": organization_id, "id": issue_id, "now": clock.at(datetime.datetime.now(datetime.UTC))},
+        )
+        if res.rowcount > 0 and changes:
+            await self._emit_issue_event(issue_id=issue_id, event_type="SiteIssueCorrected", payload=changes)
+        return res.rowcount > 0
+
     async def resolve_issue(
         self, organization_id: uuid.UUID, issue_id: uuid.UUID, notes: str | None
     ) -> bool:
