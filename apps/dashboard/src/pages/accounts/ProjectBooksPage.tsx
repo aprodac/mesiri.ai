@@ -201,8 +201,8 @@ export default function ProjectBooksPage() {
   const q = useQuery({ queryKey: ['accounts', 'project', id, period], queryFn: () => fetchProjectBooks(id, period), enabled: allowed && !!id })
   const port = useQuery({ queryKey: ['cost', 'portfolio'], queryFn: fetchPortfolio, enabled: allowed && maySeeBoq(me?.role), retry: false })
   const billing = allowed && mayBill(me?.role)
-  const toBill = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: fetchToBill, enabled: billing, retry: false })
-  const owed = useQuery({ queryKey: ['billing', 'receivables'], queryFn: fetchReceivables, enabled: billing, retry: false })
+  const toBill = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: () => fetchToBill(), enabled: billing, retry: false })
+  const owed = useQuery({ queryKey: ['billing', 'receivables'], queryFn: () => fetchReceivables(), enabled: billing, retry: false })
   const name = q.data?.scope.replace(/^project /, '')
   usePageTitle(name ? `${name}: books` : 'Project books')
   if (!allowed) return <BooksClosed />

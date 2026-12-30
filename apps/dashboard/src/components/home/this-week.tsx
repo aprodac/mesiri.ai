@@ -117,9 +117,9 @@ export function ThisWeek({ onCount }: { onCount?: (count: { total: number; urgen
   // The same keys as the role's tiles (components/home/role-home.tsx) and the bell: one request each.
   const opts = { retry: false, staleTime: 60_000 } as const
   const waiting = useQuery({ queryKey: ['approvals', 'waiting'], queryFn: fetchWaiting, enabled: wants.waiting, ...opts })
-  const toBill = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: fetchToBill, enabled: wants.toBill, ...opts })
-  const receivables = useQuery({ queryKey: ['home', 'receivables'], queryFn: fetchReceivables, enabled: wants.receivables, ...opts })
-  const retention = useQuery({ queryKey: ['billing', 'retention'], queryFn: fetchRetention, enabled: wants.receivables && mayBill(role), ...opts })
+  const toBill = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: () => fetchToBill(), enabled: wants.toBill, ...opts })
+  const receivables = useQuery({ queryKey: ['home', 'receivables'], queryFn: () => fetchReceivables(), enabled: wants.receivables, ...opts })
+  const retention = useQuery({ queryKey: ['billing', 'retention'], queryFn: () => fetchRetention(), enabled: wants.receivables && mayBill(role), ...opts })
   const payables = useQuery({ queryKey: ['home', 'payables', projectId], queryFn: () => fetchPayables({ project_id: projectId }), enabled: wants.payables, ...opts })
   const home = useQuery({ queryKey: ['home', 'accounts', projectId], queryFn: () => fetchHome(projectId), enabled: wants.home, ...opts })
   const cash = useCashAhead(wants.cash)

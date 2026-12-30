@@ -20,6 +20,7 @@ import { formatRupees } from '@/lib/boq'
 import { mayManageMoney } from '@/lib/cost'
 import { apiErrorMessage } from '@/lib/logo-upload'
 import { usePageTitle } from '@/lib/page-title'
+import { useScope } from '@/lib/ScopeContext'
 import { BUCKET_LABEL, cancelClientReceipt, fetchClientReceipts, fetchReceivables, type Bucket, type OpenBill } from '@/lib/receivables'
 import { cn } from '@/lib/utils'
 import { ActionIcon } from '@/components/page/action-button'
@@ -47,8 +48,10 @@ export default function ReceivablesPage() {
   const qc = useQueryClient()
   usePageTitle('Receivables')
   const allowed = mayManageMoney(me?.role)
-  const owed = useQuery({ queryKey: ['billing', 'receivables'], queryFn: fetchReceivables, enabled: allowed })
-  const receipts = useQuery({ queryKey: ['billing', 'receipts'], queryFn: fetchClientReceipts, enabled: allowed })
+  const { scope } = useScope()
+  const projectId = scope.mode !== 'portfolio' ? scope.projectId : undefined
+  const owed = useQuery({ queryKey: ['billing', 'receivables', projectId ?? ''], queryFn: () => fetchReceivables(projectId), enabled: allowed })
+  const receipts = useQuery({ queryKey: ['billing', 'receipts', projectId ?? ''], queryFn: () => fetchClientReceipts(projectId), enabled: allowed })
   const [dialog, setDialog] = React.useState<{ open: boolean; bill: OpenBill | null; retention?: string }>({ open: false, bill: null })
   const [age, setAge] = React.useState<Bucket | null>(null)
   const [find, setFind] = React.useState('')
@@ -85,7 +88,7 @@ export default function ReceivablesPage() {
           </div>
         }
       />
-      <PaymentAlertsCallout />
+      <PaymentAlertsCallout projectId={projectId} />
       {owed.isLoading || !d ? (
         <Skeleton className="h-48 rounded-lg" />
       ) : (
@@ -263,8 +266,8 @@ export default function ReceivablesPage() {
           </section>
         </>
       )}
-      <WorkNotBilled />
-      <RetentionHeld onReceive={(projectId) => setDialog({ open: true, bill: null, retention: projectId })} />
+      <WorkNotBilled projectId={projectId} />
+      <RetentionHeld projectId={projectId} onReceive={(projectId) => setDialog({ open: true, bill: null, retention: projectId })} />
       <DprSection icon={HandCoins} title="Money received" meta={receipts.data?.length || undefined}>
         {receipts.isLoading ? (
           <Skeleton className="h-24 rounded-lg" />

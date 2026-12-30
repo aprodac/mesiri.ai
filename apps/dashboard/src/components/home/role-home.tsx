@@ -105,7 +105,7 @@ export function RoleHome({ rail = false, list = false }: { rail?: boolean; list?
   }
   const opts = { retry: false, staleTime: 60_000 } as const
   const home = useQuery({ queryKey: ['home', 'accounts', projectId], queryFn: () => fetchHome(projectId), enabled: wants.home, ...opts })
-  const receivables = useQuery({ queryKey: ['home', 'receivables'], queryFn: fetchReceivables, enabled: wants.receivables, ...opts })
+  const receivables = useQuery({ queryKey: ['home', 'receivables'], queryFn: () => fetchReceivables(), enabled: wants.receivables, ...opts })
   // FB-01: a milestone reached and the client's stage payment not in. The same people as Receivables.
   const stagePay = useQuery({ queryKey: ['payment-alerts', projectId ?? null], queryFn: () => fetchPaymentAlerts(projectId), enabled: wants.receivables, ...opts })
   const payables = useQuery({ queryKey: ['home', 'payables', projectId], queryFn: () => fetchPayables({ project_id: projectId }), enabled: wants.payables, ...opts })

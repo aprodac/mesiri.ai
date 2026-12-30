@@ -362,6 +362,34 @@ async def _invoice(client, w, lines, total=None, supplier="Malabar Hardware", da
     return r.json()
 
 
+async def test_finance_reports_follow_the_project_and_the_period(client, world):
+    """SCP-08. The supplier report failed with any supplier; the period and the project changed nothing."""
+    w = world
+    h = w["admin"]["h"]
+    v = await _vendor(client, h, "Kerala Steel")
+    await _bill(client, w, v, "10000", days_ago=40)
+    await _bill(client, w, v, "5000", days_ago=5, project="flats")
+    await _vendor(client, h, "Never Used")
+
+    async def report(kind: str, **params):
+        r = await client.get("/finance/reports/statement", params={"report_type": kind, **params}, headers=h)
+        assert r.status_code == 200, r.text
+        d = r.json()
+        return float(d["total_outflows"]), {x["title"]: (float(x["amount"]), x["notes"]) for x in d["rows"]}
+
+    total, rows = await report("vendor_ledger")
+    assert total == 15000 and rows["Kerala Steel"] == (15000, "Unpaid: ₹15000.00") and "Never Used" in rows
+    total, rows = await report("vendor_ledger", project_id=str(w["flats"]))
+    assert total == 5000 and rows == {"Kerala Steel": (5000, "Unpaid: ₹5000.00")}
+    total, rows = await report("vendor_ledger", date_from=_day(10))
+    assert total == 5000 and rows == {"Kerala Steel": (5000, "Unpaid: ₹15000.00")}  # owed is always today's
+    for kind in ("pnl", "category_breakdown"):
+        total, rows = await report(kind, project_id=str(w["villa"]))
+        assert total == 10000 and sum(a for a, _ in rows.values()) == total
+    for kind in ("cashflow", "petty_cash"):
+        assert (await report(kind, project_id=str(w["villa"])))[0] == 10000
+
+
 async def test_a_bill_for_a_delivery_already_recorded_is_linked_not_added_again(client, world, test_engine):
     w = world
     await _came(client, w, "cement", "100", None, days_ago=4, supplier="Malabar Hardware")   # site: no rate

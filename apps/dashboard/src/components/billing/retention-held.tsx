@@ -33,10 +33,10 @@ function stateWord(r: RetentionRow): string {
   return `In ${d} ${d === 1 ? 'day' : 'days'}`
 }
 
-export function RetentionHeld({ onReceive }: { onReceive: (projectId: string) => void }) {
+export function RetentionHeld({ onReceive, projectId }: { onReceive: (projectId: string) => void; projectId?: string }) {
   const toast = useToast()
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['billing', 'retention'], queryFn: fetchRetention })
+  const q = useQuery({ queryKey: ['billing', 'retention', projectId ?? ''], queryFn: () => fetchRetention(projectId) })
   const save = useMutation({
     mutationFn: ({ id, value }: { id: string; value: string }) => setDefectsEnd(id, value || null),
     onSuccess: () => {

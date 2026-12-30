@@ -153,8 +153,8 @@ export default function ProjectsBooksPage() {
   const port = useQuery({ queryKey: ['cost', 'portfolio'], queryFn: fetchPortfolio, enabled: allowed && maySeeBoq(me?.role), retry: false })
   // UX-60: work measured but on no bill yet, and how old the unpaid bills are (the billing people's figures).
   const billing = allowed && mayBill(me?.role)
-  const toBill = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: fetchToBill, enabled: billing, retry: false })
-  const owed = useQuery({ queryKey: ['billing', 'receivables'], queryFn: fetchReceivables, enabled: billing, retry: false })
+  const toBill = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: () => fetchToBill(), enabled: billing, retry: false })
+  const owed = useQuery({ queryKey: ['billing', 'receivables'], queryFn: () => fetchReceivables(), enabled: billing, retry: false })
   const pickedRef = React.useRef<HTMLElement | null>(null)
   React.useEffect(() => {
     if (picked && q.data) window.setTimeout(() => pickedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)

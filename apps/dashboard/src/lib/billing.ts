@@ -218,8 +218,8 @@ export function notBilledRows(t: ToBill | undefined): NotBilledRow[] {
   }
   return [...rows.values()].map((r) => ({ ...r, total: r.open + r.draft })).sort((a, b) => b.total - a.total)
 }
-export async function fetchToBill(): Promise<ToBill> {
-  return (await api.get<ToBill>('/billing/to-bill')).data
+export async function fetchToBill(projectId?: string): Promise<ToBill> {
+  return (await api.get<ToBill>('/billing/to-bill', { params: { project_id: projectId } })).data
 }
 
 // FB-01: payment stages. The client's payment schedule, each stage reached when its schedule activity is done.

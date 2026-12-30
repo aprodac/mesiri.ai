@@ -11,8 +11,8 @@ import { formatRupees } from '@/lib/boq'
 // and on a draft bill nobody has sent. At the BOQ's client rates, before retention, advance recovery and GST. A row
 // opens the project's RA bills, or the draft itself. Backend: GET /billing/to-bill.
 
-export function WorkNotBilled() {
-  const q = useQuery({ queryKey: ['billing', 'to-bill'], queryFn: fetchToBill })
+export function WorkNotBilled({ projectId }: { projectId?: string }) {
+  const q = useQuery({ queryKey: ['billing', 'to-bill', projectId ?? ''], queryFn: () => fetchToBill(projectId) })
   if (q.isError) {
     return (
       <DprSection icon={Hammer} title="Work not billed">

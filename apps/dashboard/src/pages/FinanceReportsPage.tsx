@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { toLocalISODate } from '@/lib/utils'
+import { useScope } from '@/lib/ScopeContext'
+import { presetPeriod } from '@/lib/accounts'
 import {
   Table,
   TableHeader,
@@ -45,6 +47,9 @@ const REPORT_TYPES = [
   { id: 'petty_cash', label: 'Petty Cash Reconciliation', icon: Wallet, desc: 'Custodian float allocation & claims' },
 ]
 
+/** The period picked; the dates are the books' own presets. */
+const PERIODS: Record<string, Parameters<typeof presetPeriod>[0]> = { THIS_MONTH: 'this_month', LAST_MONTH: 'last_month', THIS_QUARTER: 'this_quarter', YTD: 'fy' }
+
 export default function FinanceReportsPage() {
   const toast = useToast()
 
@@ -53,18 +58,22 @@ export default function FinanceReportsPage() {
   const [search, setSearch] = React.useState('')
   const [statement, setStatement] = React.useState<FinanceReportStatementItem | null>(null)
   const [loading, setLoading] = React.useState(true)
+  const [failed, setFailed] = React.useState(false)
+  const { scope } = useScope()
+  const projectId = scope.mode !== 'portfolio' ? scope.projectId : undefined
 
   const loadStatement = React.useCallback(async () => {
     setLoading(true)
     try {
-      const data = await fetchFinanceReportApi({ report_type: activeReport })
-      if (data) setStatement(data)
-    } catch (err) {
-      console.warn('Failed to load financial report statement:', err)
+      setStatement(await fetchFinanceReportApi({ report_type: activeReport, project_id: projectId, ...(PERIODS[datePreset] ? presetPeriod(PERIODS[datePreset]) : {}) }))
+      setFailed(false)
+    } catch {
+      setStatement(null)
+      setFailed(true)
     } finally {
       setLoading(false)
     }
-  }, [activeReport])
+  }, [activeReport, projectId, datePreset])
 
   React.useEffect(() => {
     loadStatement()
@@ -204,13 +213,14 @@ export default function FinanceReportsPage() {
         // UX-15: the page kit's KPI strip; the margin is green or red by its sign.
         const inflow = parseFloat(String(statement?.total_inflows || 0))
         const outflow = parseFloat(String(statement?.total_outflows || 0))
+        const seesIncome = statement?.total_inflows != null
         const net = parseFloat(String(statement?.net_margin || 0))
         return (
           <KpiStrip
             stats={[
-              { label: 'Money in', value: formatCurrency(inflow), icon: TrendingUp, hint: 'client payments and inflows' },
+              ...(seesIncome ? [{ label: 'Money in', value: formatCurrency(inflow), icon: TrendingUp, hint: 'received from clients' }] : []),
               { label: 'Money out', value: formatCurrency(outflow), icon: TrendingDown, share: inflow > 0 ? outflow / inflow : undefined, hint: 'confirmed spending' },
-              { label: 'Net margin', value: formatCurrency(net), kind: 'margin', tone: net >= 0 ? 'good' : 'bad', hint: 'in minus out' },
+              ...(seesIncome ? [{ label: 'Net margin', value: formatCurrency(net), kind: 'margin' as const, tone: net >= 0 ? ('good' as const) : ('bad' as const), hint: 'in minus out' }] : []),
             ]}
           />
         )
@@ -280,7 +290,7 @@ export default function FinanceReportsPage() {
               ) : filteredRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="h-32 text-center text-xs text-muted-foreground">
-                    No statement line items found matching your criteria.
+                    {failed ? 'The report could not be loaded. Press Refresh.' : 'No statement line items found matching your criteria.'}
                   </TableCell>
                 </TableRow>
               ) : (

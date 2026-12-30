@@ -214,9 +214,9 @@ class FinanceReportStatementResponse(BaseModel):
     title: str
     subtitle: str
     generated_at: str
-    total_inflows: Decimal
+    total_inflows: Decimal | None = None  # None: the role does not see what clients paid
     total_outflows: Decimal
-    net_margin: Decimal
+    net_margin: Decimal | None = None
     rows: list[FinanceReportRow]
 
 
@@ -528,69 +528,67 @@ async def simulate_whatsapp_sandbox(
 @router.get("/reports/statement", response_model=FinanceReportStatementResponse)
 async def generate_financial_report_statement(
     report_type: str = "pnl",
+    project_id: uuid.UUID | None = None,
+    date_from: datetime.date | None = None,
+    date_to: datetime.date | None = None,
     auth_context: AuthorizationContext = Depends(get_auth_context),
     conn: AsyncConnection = Depends(get_db_conn),
 ):
-    """Generate executive financial statement report with calculated line items."""
+    """Generate executive financial statement report with calculated line items.
+
+    SCP-08: ``project_id`` and the period narrow the spending, the suppliers and the money received. An account belongs
+    to the company, so the two account reports are always its balances today. ``total_inflows`` is what clients paid
+    (confirmed receipts), null for a role that does not see them (D-N3)."""
     # 8 Nov 2026: had no role check (every expense, account and vendor of the company to any user with Finance).
-    from mesiri.authorization.roles import may_view_expenses
+    from mesiri.authorization.roles import may_manage_money, may_view_expenses
+    from mesiri.domains.billing import receipts as client_receipts
+    from mesiri.domains.vendors import ledger as supplier_ledger
 
     if not may_view_expenses(auth_context.role) or not auth_context.project_scope.grants_all_org_projects:
         raise HTTPException(status_code=403, detail="Company reports are for the roles that see all spending.")
-    exp_repo = PostgresExpenseRepository(conn)
+    org = auth_context.organization_id
     acc_repo = PostgresMoneyAccountRepository(conn)
-    cat_repo = PostgresExpenseCategoryRepository(conn)
-    vendor_repo = PostgresVendorRepository(conn)
+    projects = {project_id} if project_id is not None else None
+    narrowed = bool(project_id or date_from or date_to)
 
-    expenses = await exp_repo.list_confirmed(auth_context.organization_id)
-    accounts = await acc_repo.list_accounts(auth_context.organization_id)
-    cat_metrics = await cat_repo.list_with_metrics(auth_context.organization_id)
-    vendor_metrics = await vendor_repo.list_with_metrics(auth_context.organization_id)
-
+    expenses = await PostgresExpenseRepository(conn).list_confirmed(
+        org, project_id=project_id, start_date=date_from, end_date=date_to)
+    accounts = await acc_repo.list_accounts(org)
     total_outflows = sum((e.amount for e in expenses), Decimal("0"))
-    total_inflows = Decimal("0")
-    net_margin = total_inflows - total_outflows
+    total_inflows = net_margin = None
+    if may_manage_money(auth_context.role):
+        came = await client_receipts.list_receipts(conn, org, projects, date_from=date_from, date_to=date_to,
+                                                   confirmed_only=True)
+        total_inflows = sum((Decimal(r["amount"]) for r in came), Decimal("0"))
+        net_margin = total_inflows - total_outflows
 
     rows: list[FinanceReportRow] = []
 
-    if report_type == "pnl":
-        title = "Income & Operational Expense Statement (P&L)"
-        subtitle = "Cumulative summary of revenues and operational expenditure"
-        for m in cat_metrics:
-            pct = (m["total_amount"] / total_outflows * 100) if total_outflows > 0 else Decimal("0")
-            rows.append(
-                FinanceReportRow(
-                    id=str(m["category"].id),
-                    code=m["category"].code,
-                    title=m["category"].name,
-                    category="Expense Category",
-                    amount=m["total_amount"],
-                    percentage=pct.round(2),
-                    status=m["category"].status,
-                    notes=f"{m['expense_count']} records logged",
-                )
-            )
+    if report_type in ("pnl", "category_breakdown"):
+        pnl = report_type == "pnl"
+        title = "Income & Operational Expense Statement (P&L)" if pnl else "Category Expenditure Audit Statement"
+        subtitle = ("Cumulative summary of revenues and operational expenditure" if pnl
+                    else "Detailed audit line items per expense classification")
+        spent: dict[uuid.UUID | None, list[Decimal]] = {}
+        for e in expenses:
+            spent.setdefault(e.category_id, []).append(e.amount)
 
-    elif report_type == "category_breakdown":
-        title = "Category Expenditure Audit Statement"
-        subtitle = "Detailed audit line items per expense classification"
-        for m in cat_metrics:
-            pct = (m["total_amount"] / total_outflows * 100) if total_outflows > 0 else Decimal("0")
-            rows.append(
-                FinanceReportRow(
-                    id=str(m["category"].id),
-                    code=m["category"].code,
-                    title=m["category"].name,
-                    category="Disbursement",
-                    amount=m["total_amount"],
-                    percentage=pct.round(2),
-                    status=m["category"].status,
-                )
-            )
+        def line(key: uuid.UUID | None, name: str, code: str | None, status: str) -> FinanceReportRow:
+            amounts = spent.get(key, [])
+            total = sum(amounts, Decimal("0"))
+            return FinanceReportRow(
+                id=str(key or "none"), code=code, title=name, category="Expense Category" if pnl else "Disbursement",
+                amount=total, percentage=(total / total_outflows * 100).quantize(Decimal("0.01")) if total_outflows else Decimal("0"),
+                status=status, notes=f"{len(amounts)} records logged" if pnl else None)
+
+        categories = [m["category"] for m in await PostgresExpenseCategoryRepository(conn).list_with_metrics(org)]
+        rows = [line(c.id, c.name, c.code, c.status) for c in categories if c.id in spent or not narrowed]
+        if None in spent:  # so the lines add up to the total
+            rows.append(line(None, "No category", None, "active"))
 
     elif report_type == "cashflow":
         title = "Cash Flow & Money Account Movement Statement"
-        subtitle = "Liquidity statement across bank accounts and cash floats"
+        subtitle = "Liquidity statement across bank accounts and cash floats: whole company, today"
         for acc in accounts:
             try:
                 bal = await acc_repo.get_balance(auth_context.organization_id, acc.id)
@@ -610,23 +608,36 @@ async def generate_financial_report_statement(
 
     elif report_type == "vendor_ledger":
         title = "Vendor Outstandings & Supplier Payable Statement"
-        subtitle = "Audit statement of total vendor payouts and unpaid liabilities"
-        for v in vendor_metrics:
+        subtitle = "What was spent with each supplier in the period, and what is owed to them today"
+        # The supplier ledger's balance (CC-09), as in the summary above. This read ``unpaid_amount``, a key
+        # list_with_metrics never had, so the report failed with any supplier.
+        entries, _ = await supplier_ledger.fetch_entries(conn, org, vendor_id=None, projects=projects)
+        owed: dict[uuid.UUID, Decimal] = {}
+        for e in entries:
+            owed[e["vendor_id"]] = owed.get(e["vendor_id"], Decimal("0")) + e["owe"] - e["paid"]
+        bought: dict[uuid.UUID | None, Decimal] = {}
+        for e in expenses:
+            bought[e.vendor_id] = bought.get(e.vendor_id, Decimal("0")) + e.amount
+        for m in await PostgresVendorRepository(conn).list_with_metrics(org):
+            v = m["vendor"]
+            unpaid = max(owed.get(v.id, Decimal("0")), Decimal("0"))
+            if narrowed and not unpaid and v.id not in bought:
+                continue
             rows.append(
                 FinanceReportRow(
-                    id=str(v["vendor"].id),
-                    code=v["vendor"].tax_id,
-                    title=v["vendor"].name,
+                    id=str(v.id),
+                    code=v.gstin,
+                    title=v.name,
                     category="Supplier / Payee",
-                    amount=v["total_amount"],
-                    status=v["vendor"].status,
-                    notes=f"Unpaid: ₹{v['unpaid_amount']}",
+                    amount=bought.get(v.id, Decimal("0")),
+                    status=v.status,
+                    notes=f"Unpaid: ₹{unpaid:.2f}",
                 )
             )
 
     else:
         title = "Petty Cash Reconciliation Statement"
-        subtitle = "Custodian cash float allocation and utilization report"
+        subtitle = "Custodian cash float allocation and utilization report: whole company, today"
         petty_accs = [a for a in accounts if a.account_type in ("cash", "employee_advance")]
         for acc in petty_accs:
             try:

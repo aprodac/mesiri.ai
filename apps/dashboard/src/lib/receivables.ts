@@ -67,8 +67,8 @@ export interface ReceiptInput {
 
 export const BUCKET_LABEL: Record<Bucket, string> = { '0_30': '0–30 days', '31_60': '31–60 days', '61_90': '61–90 days', '90_plus': 'Over 90 days' }
 
-export async function fetchReceivables(): Promise<Receivables> {
-  return (await api.get<Receivables>('/billing/receivables')).data
+export async function fetchReceivables(projectId?: string): Promise<Receivables> {
+  return (await api.get<Receivables>('/billing/receivables', { params: { project_id: projectId } })).data
 }
 
 /** UXA-12: due: the day has come; soon: within 30 days; no_date: nobody has set the day. */
@@ -95,16 +95,16 @@ export interface Retention {
   projects: RetentionRow[]
 }
 
-export async function fetchRetention(): Promise<Retention> {
-  return (await api.get<Retention>('/billing/retention')).data
+export async function fetchRetention(projectId?: string): Promise<Retention> {
+  return (await api.get<Retention>('/billing/retention', { params: { project_id: projectId } })).data
 }
 
 export async function setDefectsEnd(projectId: string, day: string | null) {
   return (await api.put(`/projects/${projectId}/defects-end`, { defects_end_on: day })).data
 }
 
-export async function fetchClientReceipts(): Promise<ClientReceipt[]> {
-  return (await api.get<{ receipts: ClientReceipt[] }>('/billing/receipts')).data.receipts
+export async function fetchClientReceipts(projectId?: string): Promise<ClientReceipt[]> {
+  return (await api.get<{ receipts: ClientReceipt[] }>('/billing/receipts', { params: { project_id: projectId } })).data.receipts
 }
 
 export async function recordClientReceipt(body: ReceiptInput) {

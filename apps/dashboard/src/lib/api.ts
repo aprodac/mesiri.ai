@@ -1292,15 +1292,18 @@ export interface FinanceReportStatementItem {
   title: string
   subtitle: string
   generated_at: string
-  total_inflows: number
+  /** null: this role does not see what clients paid. */
+  total_inflows: number | null
   total_outflows: number
-  net_margin: number
+  net_margin: number | null
   rows: FinanceReportRow[]
 }
 
 export async function fetchFinanceReportApi(params?: {
   report_type?: string
   project_id?: string
+  date_from?: string
+  date_to?: string
 }): Promise<FinanceReportStatementItem> {
   const res = await api.get('/finance/reports/statement', { params })
   return res.data

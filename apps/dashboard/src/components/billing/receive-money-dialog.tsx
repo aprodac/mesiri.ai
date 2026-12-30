@@ -44,7 +44,7 @@ export function ReceiveMoneyDialog({ open, onOpenChange, bills, preselect, reten
   const qc = useQueryClient()
   const accounts = useQuery({ queryKey: ['finance', 'accounts', 'payable'], queryFn: () => fetchAccountsApi(), enabled: open, staleTime: 30_000 })
   const projects = useQuery({ queryKey: ['scope-projects'], queryFn: fetchProjects, enabled: open })
-  const retention = useQuery({ queryKey: ['billing', 'retention'], queryFn: fetchRetention, enabled: open })
+  const retention = useQuery({ queryKey: ['billing', 'retention'], queryFn: () => fetchRetention(), enabled: open })
   const held = (retention.data?.projects ?? []).filter((r) => Number(r.left) > 0)
   const heldLeft = held.find((r) => r.project_id === retentionOf)?.left ?? ''
   const active = ((accounts.data ?? []) as Account[]).filter((a) => a.status !== 'inactive' && !a.name.startsWith('TDS payable'))

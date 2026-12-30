@@ -397,6 +397,16 @@ async def test_money_received_settles_bills_oldest_first_and_an_advance_never(cl
     assert (await client.get("/billing/receivables", headers=h)).json()["outstanding"] == "127160.00"
     assert len((await client.get("/billing/receipts", headers=h)).json()["receipts"]) == 3
 
+    # SCP-08: one project's receivables, and Finance reports' money in (it was always nothing) and its narrowing.
+    mine, other = f"?project_id={ctx['project']}", f"?project_id={uuid.uuid4()}"
+    assert (await client.get(f"/billing/receivables{mine}", headers=h)).json()["outstanding"] == "127160.00"
+    assert (await client.get(f"/billing/receivables{other}", headers=h)).json()["clients"] == []
+    whole = (await client.get("/finance/reports/statement", headers=h)).json()
+    assert Decimal(whole["total_inflows"]) == Decimal("1850000")
+    assert Decimal(whole["net_margin"]) == Decimal(whole["total_inflows"]) - Decimal(whole["total_outflows"])
+    for narrowed in (other, "?date_to=2020-01-01"):
+        assert Decimal((await client.get(f"/finance/reports/statement{narrowed}", headers=h)).json()["total_inflows"]) == 0
+
     pm = await _user(test_engine, ctx["org"], "PROJECT_MANAGER")
     for method, url in (("get", "/billing/receivables"), ("get", "/billing/receipts")):
         assert (await getattr(client, method)(url, headers=_h(pm))).status_code == 403
