@@ -8,6 +8,7 @@ export interface OpenBill {
   id: string
   ref: string
   project: string | null
+  project_id?: string | null
   bill_date: string
   left: string
   days: number
@@ -42,5 +43,5 @@ export const seesMoney = (role?: string | null) => ['ADMIN', 'OWNER', 'SUPER_ADM
 export const paySupplier = (key: string, vendorId: string, body: { amount: string; paid_date: string; account_id: string; method: string | null; reference: string | null }) =>
   request<{ advance_left: string }>('POST', `/finance/vendors/${vendorId}/payments`, { json: body, headers: { 'Idempotency-Key': key } })
 
-export const recordReceipt = (key: string, body: { ra_bill_id: string; amount: string; received_on: string; account_id: string; method: string | null; reference: string | null }) =>
-  request<{ bill_left: string | null }>('POST', '/billing/receipts', { json: { kind: 'bill', ...body }, headers: { 'Idempotency-Key': key } })
+export const recordReceipt = (key: string, body: { kind: 'bill' | 'on_account'; ra_bill_id?: string; project_id?: string; amount: string; received_on: string; account_id: string; method: string | null; reference: string | null }) =>
+  request<{ bill_left: string | null }>('POST', '/billing/receipts', { json: body, headers: { 'Idempotency-Key': key } })

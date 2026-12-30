@@ -1,19 +1,21 @@
 import * as React from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { useWords } from '../src/lib/i18n'
 import { fleetQuery, hireBack, moveMachine } from '../src/lib/site-ops'
 import { useSession, useSite } from '../src/lib/session'
 import { Decision } from '../src/components/Decision'
 import { Field } from '../src/components/FormBits'
-import { BackHeader, Chip, Label, Loading, Notice, Screen } from '../src/components/ui'
+import { BackHeader, Button, Chip, Label, Loading, Notice, Screen } from '../src/components/ui'
 import { space } from '../src/theme'
 
-// MOB-43: a machine came to this site: from another site, or back on hire. A new one is added on the dashboard.
+// MOB-43: a machine came to this site: from another site, or back on hire; or a new one (MOB-50).
 
 export default function MachineCame() {
   const { t } = useWords()
   const m = t.machines
+  const router = useRouter()
   const { me } = useSession()
   const { current } = useSite()
   const fleet = useQuery({ ...fleetQuery, enabled: !!me })
@@ -38,7 +40,7 @@ export default function MachineCame() {
           </Field>
         ) : null}
         {it ? <Label>{it.status === 'off_hire' ? m.offHire : it.site_name ? m.nowAt(it.site_name) : m.nowhere}</Label> : null}
-        {away.length ? <Label>{m.newOne}</Label> : null}
+        {siteId ? <Button label={m.newOne} kind="secondary" onPress={() => router.push('/machine-new')} /> : null}
       </ScrollView>
       <Decision choices={it && siteId ? [{ id: 'came', label: m.itCame, kind: 'accent', run: () => (it.status === 'off_hire' ? hireBack(it.id, siteId) : moveMachine(it.id, siteId)) }] : []} stale={['machines']} back="/machines" />
     </Screen>

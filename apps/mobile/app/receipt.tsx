@@ -11,7 +11,7 @@ import { digits, Field, Input, SaveBar } from '../src/components/FormBits'
 import { BackHeader, Chip, Loading, Notice, Screen } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
 
-// MOB-30: money a client paid on one bill (?bill=), or paid to a supplier (?vendor=, MOB-31). Sent live: with no signal it says so and
+// MOB-30: money a client paid on one bill (?bill=) or on account of its project (MOB-50), or paid to a supplier (?vendor=, MOB-31). Sent live: with no signal it says so and
 // keeps what was typed. The same key goes with a second try, so a lost answer never records it twice.
 
 export default function ReceiptPage() {
@@ -28,13 +28,14 @@ export default function ReceiptPage() {
   const owner = collect.data?.clients.find((c) => c.open_bills.some((b) => b.id === id))
   const open = owner?.open_bills.find((b) => b.id === id)
   const supplier = pay.data?.vendors.find((v) => v.id === vendor)
-  const found = supplier ? { left: String(Math.max(0, num(supplier.balance))), names: [supplier.name] } : open ? { left: open.left, names: [open.ref, owner?.client, open.project] } : undefined
+  const found = supplier ? { left: String(Math.max(0, num(supplier.balance))), names: [supplier.name], project: null } : open ? { left: open.left, names: [open.ref, owner?.client, open.project], project: open.project_id } : undefined
   // Held while the page is open: once paid in full the bill leaves the list.
   const [bill, setBill] = React.useState(found)
   const [amount, setAmount] = React.useState('')
   const [account, setAccount] = React.useState<string | null>(null)
   const [method, setMethod] = React.useState<string | null>(null)
   const [reference, setReference] = React.useState('')
+  const [onAccount, setOnAccount] = React.useState(false)
   const [when, setWhen] = React.useState<'today' | 'yesterday'>('today')
   React.useEffect(() => {
     if (found && !bill) setBill(found)
@@ -45,7 +46,7 @@ export default function ReceiptPage() {
   const list = (accounts.data ?? []).filter((a) => a.status.toLowerCase() === 'active')
 
   // One key per entry as it reads: a changed entry is a new one, the same entry sent again is not.
-  const entry = [amount, account, method, reference, when].join('|')
+  const entry = [amount, account, method, reference, when, onAccount].join('|')
   const key = React.useRef({ entry, key: newKey() })
   if (key.current.entry !== entry) key.current = { entry, key: newKey() }
 
@@ -53,11 +54,11 @@ export default function ReceiptPage() {
     const day = when === 'today' ? today : before.toISOString().slice(0, 10)
     const body = { amount, account_id: account as string, method, reference: reference.trim() || null }
     if (vendor) await paySupplier(key.current.key, vendor, { ...body, paid_date: day })
-    else await recordReceipt(key.current.key, { ...body, ra_bill_id: id as string, received_on: day })
+    else await recordReceipt(key.current.key, { ...body, ...(onAccount ? { kind: 'on_account', project_id: bill?.project as string } : { kind: 'bill', ra_bill_id: id as string }), received_on: day })
     for (const k of ['money', 'office']) void client.invalidateQueries({ queryKey: [k] })
     return { status: 'answered' as const, answer: null }
   }
-  const check = () => (!(num(amount) > 0) ? t.expense.sayAmount : !vendor && num(amount) > num(bill?.left) ? m.tooMuch(rupees(bill?.left)) : !account ? (vendor ? m.sayFrom : m.sayAccount) : null)
+  const check = () => (!(num(amount) > 0) ? t.expense.sayAmount : !vendor && !onAccount && num(amount) > num(bill?.left) ? m.tooMuch(rupees(bill?.left)) : !account ? (vendor ? m.sayFrom : m.sayAccount) : null)
 
   return (
     <Screen>
@@ -77,6 +78,15 @@ export default function ReceiptPage() {
                 ) : null}
                 {vendor && num(amount) > num(bill.left) ? <Text style={[font.small, { color: colors.warn }]}>{m.advance(rupees(num(amount) - num(bill.left)))}</Text> : null}
               </Field>
+              {bill.project ? (
+                <Field label={m.forWhat}>
+                  <View style={styles.wrap}>
+                    <Chip label={m.thisBill} selected={!onAccount} onPress={() => setOnAccount(false)} />
+                    <Chip label={m.onAcc} selected={onAccount} onPress={() => setOnAccount(true)} />
+                  </View>
+                  {onAccount ? <Text style={font.small}>{m.onAccHow}</Text> : null}
+                </Field>
+              ) : null}
               <Field label={vendor ? m.from : m.into}>
                 <View style={styles.wrap}>
                   {list.map((a) => (
