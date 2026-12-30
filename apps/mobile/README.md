@@ -111,6 +111,9 @@ outbox like the other site forms.
 
 `app/problem/[id].tsx` also corrects an open problem's words, kind or how bad it is (WEB-98).
 
+`app/quality/` (MOB-36) is quality checks and cube tests. An answer goes through the outbox with `inOrder`, so a point
+answered twice with no signal keeps its last answer; starting and passing a check are live.
+
 `app/entry/[id].tsx` (MOB-35) opens one thing told today: work is corrected (what, how much, note) or taken back; a delivery
 or a use is taken back and told again, by the office once it is in the books. Live, never queued.
 

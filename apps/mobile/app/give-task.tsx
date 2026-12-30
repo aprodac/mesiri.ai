@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useLocalSearchParams } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { Camera, X } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
@@ -24,8 +25,10 @@ export default function GiveTask() {
   const { current } = useSite()
   const projectId = current?.project.id ?? ''
   const options = useQuery({ ...taskOptionsQuery(projectId), enabled: !!me && !!projectId })
-  const [kind, setKind] = React.useState<'task' | 'snag'>('task')
-  const [title, setTitle] = React.useState('')
+  // MOB-36: a point of a check that is not OK comes here as a snag, kept with its check.
+  const from = useLocalSearchParams<{ snag?: string; check?: string }>()
+  const [kind, setKind] = React.useState<'task' | 'snag'>(from.snag ? 'snag' : 'task')
+  const [title, setTitle] = React.useState(from.snag ?? '')
   const [who, setWho] = React.useState<string | null>(null)
   const [due, setDue] = React.useState<(typeof DUE)[number]>('none')
   const [urgent, setUrgent] = React.useState(false)
@@ -50,6 +53,7 @@ export default function GiveTask() {
         project_id: projectId,
         site_id: current?.site.id,
         kind,
+        ...(kind === 'snag' && from.check ? { quality_check_id: from.check } : {}),
         title: title.trim(),
         due_date: dueDate(),
         priority: urgent ? 'urgent' : 'normal',

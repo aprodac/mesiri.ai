@@ -38,7 +38,8 @@ help says an engineer decides.
 - **API:** `/quality/options`, `/quality/checks…`, `/quality/cubes…`; `GET /tasks?kind=`; `POST /tasks` takes `kind`,
   `quality_check_id` and a photo.
 - **Dashboard:** `/site/quality` (checks, cube tests) and `/site/snags` (the Tasks page for snags, room by room).
-- Web only, like Tasks (decided 9 Nov 2026): the assistant has no quality tools.
+- The assistant has no quality tools, like Tasks (decided 9 Nov 2026). **On the phone since 30 Dec 2026 (MOB-36):**
+  `apps/mobile/app/quality/`, the same routes; answers wait on the phone when there is no signal.
 
 ## Risks and rollback
 

@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter, type Href } from 'expo-router'
-import { Building2, ChevronRight, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp, CalendarDays, Forklift, ReceiptIndianRupee, Ruler, Sun, Wallet, type LucideIcon } from 'lucide-react-native'
+import { Building2, ChevronRight, ClipboardCheck, Hammer, Languages, LayoutGrid, LogOut, MapPin, Stamp, CalendarDays, Forklift, ReceiptIndianRupee, Ruler, Sun, Wallet, type LucideIcon } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
 import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
@@ -33,6 +33,7 @@ export default function More() {
     ...(seesMoney(me?.role) ? [{ label: t.money.title, to: '/money' as Href, Icon: Wallet }] : []),
     { label: t.machines.title, to: '/machines', Icon: Forklift },
     { label: t.expense.title, to: '/expense', Icon: ReceiptIndianRupee },
+    { label: t.quality.title, to: '/quality', Icon: ClipboardCheck },
     { label: t.past.title, to: '/history', Icon: CalendarDays },
     { label: t.drawings.title, to: '/drawings', Icon: Ruler },
     ...(team ? [{ label: t.duty.team, to: '/team' as Href, Icon: MapPin }] : duty.info?.enabled ? [{ label: t.duty.title, to: '/duty' as Href, Icon: MapPin }] : []),
