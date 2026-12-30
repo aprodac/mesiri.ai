@@ -177,7 +177,7 @@ Nothing in Labour, Attendance, Workforce or Payroll changes. Labour sheets and t
 ## 11. Order of work
 
 1. **DOC-01** register (table, storage, API, Documents page, upload, preview, folders, search).
-2. **DOC-02** revisions (supersede, history, the revision alert).
+2. **DOC-02** revisions (supersede, history, the revision alert; done 30 Dec 2026).
 3. **DOC-03** connections (schedule panel, project start step, BOQ source file, work orders).
 4. **DOC-05** WhatsApp out (find and send), then **DOC-04** WhatsApp in (after D-DOC3).
 5. **DOC-06** expiry reminders (done 30 Dec 2026).

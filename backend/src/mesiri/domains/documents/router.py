@@ -41,7 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from mesiri.authorization.context import AuthorizationContext
 from mesiri.authorization.roles import may_view_expenses
-from mesiri.domains.documents import live, naming, store
+from mesiri.domains.documents import live, naming, revisions, store
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.media import signed_media_url
 from mesiri.domains.shared.modules import require_module
@@ -301,6 +301,8 @@ async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storag
         "notes": _clean(given.get("notes")),
     })
     doc = await store.one(conn, org, doc_id)
+    if doc and old:
+        await revisions.tell_the_site(conn, org, doc, old, by=auth.user_id, today=store.today())
     out = _row(doc or {})
     out["guessed"] = guessed
     out["superseded"] = {"id": str(old["id"]), "revision": old.get("revision")} if old else None
@@ -522,6 +524,7 @@ async def archive_document(doc_id: uuid.UUID, auth: AuthorizationContext = Depen
         raise HTTPException(status_code=403, detail="Only the owner, an admin or a project manager can archive a "
                                                     "document")
     await store.archive(conn, auth.organization_id, doc_id)
+    await revisions.drop_waiting(conn, auth.organization_id, doc_id)
     return {"id": str(doc_id), "status": "archived"}
 
 

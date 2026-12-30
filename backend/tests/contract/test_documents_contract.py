@@ -287,3 +287,43 @@ async def test_the_owner_hears_twice_before_a_permit_runs_out(client, ctx, test_
     assert await run(dt.date(2026, 11, 30)) == 1
     await client.delete(f"/documents/{doc['id']}", headers=_h(ctx["pm"]))
     assert await run(dt.date(2026, 12, 8)) == 0
+
+
+async def test_the_site_hears_of_a_new_revision_and_never_gets_an_old_one(client, ctx, test_engine):
+    """DOC-02: the project's engineers and managers, not the uploader, with the PDF; a message still waiting when the
+    drawing is replaced again or archived is dropped; other papers say nothing."""
+    from mesiri.domains.documents.revisions import RULE
+
+    async with test_engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE users SET whatsapp_number = '+91' || (9000000000 + floor(random() * 999999999))::text "
+                                   "WHERE organization_id = :org"), {"org": ctx["org"]})
+        await conn.execute(sa.text("INSERT INTO project_members (id, project_id, user_id) "
+                                   "SELECT gen_random_uuid(), :p, id FROM users WHERE organization_id = :org"),
+                           {"org": ctx["org"], "p": ctx["project"]})
+
+    async def told():
+        async with test_engine.begin() as conn:
+            return (await conn.execute(sa.text(
+                "SELECT u.role, n.status, n.payload FROM notifications n JOIN users u ON u.id = n.recipient_user_id "
+                "WHERE n.organization_id = :org AND n.rule_key = :rule ORDER BY n.created_at"),
+                {"org": ctx["org"], "rule": RULE})).all()
+
+    assert (await _up(client, ctx, "S-101 B.pdf", _drawing(rev="B"))).status_code == 201
+    assert await told() == []  # the first one replaces nothing
+
+    c = (await _up(client, ctx, "S-101 C.pdf", _drawing(rev="C"))).json()
+    [(role, status, payload)] = await told()
+    assert (role, status) == ("site_engineer", "pending")
+    assert "S-101" in payload["message"] and "Rev B is out of date: use rev C." in payload["message"]
+    assert payload["document_filename"] == "S-101 rev C.pdf" and c["id"] in payload["document_object_key"]
+
+    d = (await _up(client, ctx, "S-101 D.pdf", _drawing(rev="D"))).json()
+    assert [r.status for r in await told()] == ["skipped", "pending"]
+    await client.delete(f"/documents/{d['id']}", headers=_h(ctx["pm"]))
+    assert [r.status for r in await told()] == ["skipped", "skipped"]
+
+    a = (await _up(client, ctx, "Permit.pdf", _drawing(number="", title="x"), folder="approval", number="BP-1", revision="1")).json()
+    r = await client.post(f"/documents/{a['id']}/revisions", headers=_h(ctx["pm"]), data={"revision": "2"},
+                          files={"file": ("Permit 2.pdf", _drawing(number="", title="y"), "application/pdf")})
+    assert r.status_code == 201, r.text
+    assert len(await told()) == 2
