@@ -1703,6 +1703,8 @@ export interface CorrectActivityPayload {
   contractor?: string | null
   narrative?: string | null
   activity_date?: string | null
+  /** The amount the work was saved with; its unit stays. */
+  quantity?: string
   reason?: string | null
 }
 

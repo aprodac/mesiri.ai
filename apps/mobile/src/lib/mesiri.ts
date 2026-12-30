@@ -1,4 +1,5 @@
 import { get, patch, post, request, saveToken } from './api'
+import type { EntryType } from './entries'
 import type { AttendanceLine, AttendanceReport } from './attendance'
 export { newKey } from './keys'
 
@@ -105,6 +106,7 @@ export interface SiteDayReport {
 
 export interface ReviewItem {
   id: string
+  fact_type: EntryType
   section: 'work' | 'labour' | 'materials' | 'issues'
   title: string | null
   detail: string | null

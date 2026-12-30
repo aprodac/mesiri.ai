@@ -1,9 +1,9 @@
 import * as React from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { tradeName } from '../../src/lib/attendance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, ClipboardPen, Images, Keyboard, Mic } from 'lucide-react-native'
+import { Camera, ChevronRight, ClipboardPen, Images, Keyboard, Mic } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { fetchSiteDay, setConditions, type Weather } from '../../src/lib/mesiri'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
@@ -53,7 +53,7 @@ export default function DaySection() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['site-day'] }),
   })
 
-  const lines: { title: string; detail?: string | null; draft?: boolean }[] = []
+  const lines: { title: string; detail?: string | null; draft?: boolean; open?: Href }[] = []
   if (day.data) {
     const report = reportOf(day.data)
     if (section === 'labour') {
@@ -62,11 +62,15 @@ export default function DaySection() {
     } else if (section === 'work' || section === 'issues') {
       for (const item of day.data.items.filter((i) => i.section === section)) {
         const q = item.quantities?.map((x) => `${amount(x.quantity)} ${x.unit}`).join(', ')
-        lines.push({ title: words(item.title), detail: [q, item.detail, words(item.status)].filter(Boolean).join(' · '), draft: item.review === 'draft' })
+        lines.push({ title: words(item.title), detail: [q, item.detail, words(item.status)].filter(Boolean).join(' · '), draft: item.review === 'draft', open: section === 'work' ? { pathname: '/entry/[id]', params: { id: item.id } } : /OPEN|ACK/i.test(item.status ?? '') ? { pathname: '/problem/[id]', params: { id: item.id } } : undefined })
       }
     } else if (section === 'received' || section === 'used') {
       for (const m of report.materials.filter((x) => num(x[section]) > 0)) {
         lines.push({ title: `${show(num(m[section]))} ${m.unit ?? ''} ${m.material_name ?? ''}`, detail: m.closing !== null ? `Stock ${show(num(m.closing))} ${m.unit ?? ''}` : null })
+      }
+      // MOB-35: each delivery or use under the totals, so a wrong one can be opened and taken back.
+      for (const item of day.data.items.filter((i) => i.fact_type === (section === 'received' ? 'material_receipt' : 'material_usage'))) {
+        lines.push({ title: words(item.title), detail: item.detail, draft: item.review === 'draft', open: { pathname: '/entry/[id]', params: { id: item.id } } })
       }
     } else if (section === 'photos') {
       const n = day.data.day?.photos ?? report.evidence_count
@@ -107,7 +111,7 @@ export default function DaySection() {
               <SectionHead label={t.toldToday} count={lines.length} />
               <Card>
                 {lines.map((line, i) => (
-                  <View key={i} style={[styles.row, i > 0 && styles.line]}>
+                  <Pressable key={i} accessibilityRole={line.open ? 'button' : undefined} disabled={!line.open} onPress={() => line.open && router.push(line.open)} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}>
                     <CategoryTile cat={SECTION_CATEGORY[section]} size={34} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.title}>{line.title}</Text>
@@ -115,7 +119,8 @@ export default function DaySection() {
                       {line.draft ? <Label style={{ color: colors.blueprint }}>{t.draftMark}</Label> : null}
                     </View>
                     <StateMark state={line.draft ? 'waiting' : section === 'issues' && /OPEN|ACK/i.test(line.detail ?? '') ? 'warn' : 'done'} />
-                  </View>
+                    {line.open ? <ChevronRight size={18} color={colors.muted} /> : null}
+                  </Pressable>
                 ))}
               </Card>
             </View>

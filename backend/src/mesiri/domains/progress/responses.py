@@ -172,6 +172,11 @@ class CorrectActivityRequest(BaseModel):
     contractor: str | None = None
     narrative: str | None = None
     activity_date: datetime.date | None = None
+    # MOB-35: the amount the work was saved with ("180 sqm", then "that was 150"). The unit stays unless one is sent.
+    # `quantity_id` only when the entry has several amounts.
+    quantity: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=3)
+    unit_id: uuid.UUID | None = None
+    quantity_id: uuid.UUID | None = None
     reason: str | None = None
 
 
