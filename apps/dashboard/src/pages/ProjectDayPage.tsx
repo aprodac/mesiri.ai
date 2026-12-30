@@ -229,6 +229,8 @@ export default function ProjectDayPage() {
     },
   ]
   const lineFor = (site: SiteDayItem) => report.sites.find((s) => s.site_name === site.site_name)
+  // UX-84: open at the sites but not on this report yet (their day is not confirmed), so "None" is never said of them.
+  const openAtSites = sites.reduce((n, s) => n + s.open_issues, 0)
   const severe = report.issues.filter((i) => ['CRITICAL', 'HIGH'].includes((i.severity ?? '').toUpperCase())).length
 
   return (
@@ -328,7 +330,9 @@ export default function ProjectDayPage() {
                   title="Issues"
                   className="py-3"
                   meta={
-                    detail.report_source === 'preview' && report.reported_site_count === 0
+                    detail.report_source === 'preview' && openAtSites > 0
+                      ? `${plural(openAtSites, 'open issue')} at the sites: on the report once their day is confirmed`
+                      : detail.report_source === 'preview' && report.reported_site_count === 0
                       ? 'Show here once a site is confirmed'
                       : 'None reported'
                   }

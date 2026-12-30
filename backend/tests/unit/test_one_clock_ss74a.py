@@ -42,6 +42,15 @@ def test_a_sample_company_gets_its_own_date_with_the_real_time_of_day():
     assert clock.override() is None  # restored after the block
 
 
+def test_a_saved_moment_is_the_samples_day_in_india_at_any_hour():
+    """UX-86: an order's history and a stock count show the sample's date, in the evening and after midnight too."""
+    india = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    with clock.scope(GAME):
+        assert clock.stamp().astimezone(india).date() == GAME
+    with clock.scope(None):
+        assert abs(clock.stamp() - dt.datetime.now(dt.UTC)) < dt.timedelta(seconds=5)
+
+
 def test_only_a_sandbox_token_names_a_date():
     with clock.scope(None):
         clock.bind_from_token({"sub": "u", "org": "o", "sandbox": "real-org", "today": GAME.isoformat()})

@@ -443,7 +443,7 @@ async def site_work(wo_id: uuid.UUID, auth_context: AuthorizationContext = Depen
                     conn: AsyncConnection = Depends(get_db_conn)):
     """CC-04: work recorded on site (daily work updates) that may be this work order's, not counted on any line yet:
     same project (and site), last 90 days, with a quantity; the line it most likely is (same unit; the contractor named
-    or the words of the line in the work)."""
+    or the line and the work naming the same trade, ``rules.shared_work``)."""
     wo = await _one(conn, auth_context, wo_id)
     p = {"org": auth_context.organization_id, "proj": wo["project_id"], "from": (await _today(conn, auth_context.organization_id)) - datetime.timedelta(days=90)}
     sql = ("SELECT q.id, q.quantity, q.work_type AS q_work, u.code AS unit, a.activity_date, a.work_type, a.contractor, "
@@ -460,14 +460,14 @@ async def site_work(wo_id: uuid.UUID, auth_context: AuthorizationContext = Depen
     for r in rows:
         words = " ".join(x for x in (r["work_type"], r["q_work"], r["narrative"]) if x).lower()
         fits = [line for line in wo["lines"] if _same_unit(line["unit"], r["unit"])]
-        best = max(fits, key=lambda line: _overlap(line["description"], words), default=None)
-        named = bool(r["contractor"] and vendor_word in r["contractor"].lower())
+        best = max(fits, key=lambda line: rules.shared_work(line["description"], words), default=None)
+        named = bool(r["contractor"] and vendor_word in r["contractor"].lower().split())
         if not fits:
             continue
         out.append({"activity_quantity_id": str(r["id"]), "date": r["activity_date"].isoformat(), "quantity": rules.qty(r["quantity"]),
                     "unit": r["unit"], "work": r["work_type"] or r["q_work"], "contractor": r["contractor"], "site": r["site"],
                     "line_id": best["id"] if best else None, "line": best["description"] if best else None,
-                    "likely": named or (best is not None and _overlap(best["description"], words) > 0)})
+                    "likely": named or (best is not None and rules.shared_work(best["description"], words) > 0)})
     out.sort(key=lambda x: (not x["likely"], x["date"]), reverse=False)
     return out
 
@@ -476,10 +476,6 @@ def _same_unit(a: str, b: str) -> bool:
     norm = {"m3": "cum", "m³": "cum", "cum": "cum", "cu.m": "cum", "m2": "sqm", "m²": "sqm", "sqm": "sqm", "sq.m": "sqm",
             "sqft": "sqft", "sq ft": "sqft", "sft": "sqft", "rft": "rft", "rmt": "rmt", "m": "rmt", "nos": "nos", "no": "nos", "kg": "kg"}
     return norm.get(a.strip().lower(), a.strip().lower()) == norm.get(b.strip().lower(), b.strip().lower())
-
-
-def _overlap(desc: str, words: str) -> int:
-    return sum(1 for w in desc.lower().replace("-", " ").split() if len(w) > 3 and w in words)
 
 
 class LinkWorkIn(BaseModel):

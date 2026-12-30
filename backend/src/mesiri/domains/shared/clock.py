@@ -21,6 +21,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+_INDIA = dt.timezone(dt.timedelta(hours=5, minutes=30))
 _today: ContextVar[dt.date | None] = ContextVar("mesiri_today", default=None)
 
 
@@ -45,6 +46,12 @@ def at(moment: dt.datetime) -> dt.datetime:
     code whose tests fake its own clock: ``clock.at(dt.datetime.now(zone))`` keeps the fake and the game's date."""
     day = _today.get()
     return moment.replace(year=day.year, month=day.month, day=day.day) if day else moment
+
+
+def stamp() -> dt.datetime:
+    """The moment to save with a record a person later reads the date of (UX-86), in place of SQL ``now()``: the real
+    moment for a real company; inside a sample company its own date at this time of day in India, where it is set."""
+    return now(_INDIA)
 
 
 def bind(day: dt.date | None) -> None:

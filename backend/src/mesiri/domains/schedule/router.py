@@ -190,6 +190,22 @@ async def projects_lifecycle(auth: AuthorizationContext = Depends(get_auth_conte
     return _iso(out)
 
 
+def _papers_step(c: dict) -> dict:
+    """DOC-03: the signed contract and the drawings, in Documents. Someone who may not see the contract paper
+    (D-DOC1: ``contract_papers`` is taken out for them) is told about the drawings only."""
+    office = "contract_papers" in c
+    drawings = f"{c['drawings']} drawing{'s' if c['drawings'] != 1 else ''}" if c["drawings"] else ""
+    contract = "the contract" if c.get("contract_papers") else ""
+    kept = " and ".join(x for x in (contract, drawings) if x)
+    missing = " and ".join(x for x in ("the signed contract" if office and not contract else "",
+                                       "the drawings" if not drawings else "") if x)
+    return {"key": "documents", "title": "Contract and drawings" if office else "Drawings", "done": not missing,
+            "detail": (f"{kept[0].upper()}{kept[1:]} kept" if kept else "")
+            + (f"{'; still to add: ' if kept else 'Keep '}{missing}{'' if kept else ' here, so the site always has the latest'}"
+               if missing else ""),
+            "optional": True}
+
+
 def _steps(proj: dict, c: dict) -> list[dict]:
     """The project start checklist, in the order a contractor does it, each with what is done and a next step."""
     dated = proj["start_date"] is not None and proj["planned_finish"] is not None
@@ -201,6 +217,7 @@ def _steps(proj: dict, c: dict) -> list[dict]:
                     else "Who the client is, the contract value, retention and advance: the RA bills use them"),
          # Optional: only the owner, an admin or finance can set it (D-N3), so it never becomes a PM's "next" step.
          "optional": True},
+        _papers_step(c),
         {"key": "boq", "title": "BOQ and budget", "done": c["lines"] > 0,
          "detail": (f"{c['lines']} lines in {c['sections']} sections, {c['priced_lines']} priced"
                     if c["lines"] else "Upload your estimate Excel: it becomes the BOQ, the budget and the schedule")},
@@ -228,6 +245,8 @@ async def project_start(project_id: uuid.UUID, auth: AuthorizationContext = Depe
                         conn: AsyncConnection = Depends(get_db_conn)):
     proj = await _project(conn, auth, project_id)
     counts = await store.checklist(conn, auth.organization_id, project_id)
+    if not may_view_expenses(auth.role):
+        counts.pop("contract_papers")
     steps = _steps(proj, counts)
     required = [s for s in steps if not s.get("optional")]
     nxt = next((s["key"] for s in required if not s["done"]), None) or next(
@@ -268,6 +287,7 @@ async def get_schedule(project_id: uuid.UUID, auth: AuthorizationContext = Depen
     sched = await store.load(conn, auth.organization_id, project_id, await _today(conn, auth))
     sched["project"] = _project_out(sched["project"])
     sched["can_edit"] = _may_edit(auth)
+    await _add_shares(conn, auth, project_id, sched)
     return _iso(sched)
 
 
@@ -314,11 +334,20 @@ async def create_activity(project_id: uuid.UUID, body: ActivityCreate,
     return await _respond(conn, auth, project_id, moved=[], focus=new_id)
 
 
+async def _add_shares(conn: AsyncConnection, auth: AuthorizationContext, project_id: uuid.UUID, sched: dict) -> None:
+    """UX-83: ``work_share`` on each activity, only for those who plan (the money roles)."""
+    if sched["can_edit"]:
+        shares = await store.work_shares(conn, auth.organization_id, project_id)
+        for a in sched["activities"]:
+            a["work_share"] = shares.get(a["id"])
+
+
 async def _respond(conn: AsyncConnection, auth: AuthorizationContext, project_id: uuid.UUID, *,
                    moved: list[dict], focus: uuid.UUID | None, saved: bool = True, finish_before: Any = None) -> dict:
     sched = await store.load(conn, auth.organization_id, project_id, await _today(conn, auth))
     sched["project"] = _project_out(sched["project"])
     sched["can_edit"] = _may_edit(auth)
+    await _add_shares(conn, auth, project_id, sched)
     after = sched["summary"]["planned_finish"]
     return _iso({"saved": saved, "focus": focus, "moved": moved,
                  "finish_moves": (after - finish_before).days if after and finish_before else 0,

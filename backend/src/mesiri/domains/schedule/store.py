@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
 from mesiri.domains.progress.boq import line_amounts
 from mesiri.domains.schedule import logic
 from mesiri.domains.shared import clock
@@ -108,7 +109,8 @@ async def _work_orders(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.U
 async def _open_issues(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID) -> list[dict]:
     """Open site issues (hindrances) with the site and section they were reported on, newest first."""
     return [dict(r) for r in (await conn.execute(text(
-        "SELECT id, site_id, work_package_id, issue_type, severity, narrative, occurred_at FROM site_issues "
+        "SELECT id, site_id, work_package_id, issue_type, severity, narrative, occurred_at, "
+        f"{local_date_sql('occurred_at', ':org')} AS occurred_day FROM site_issues "
         "WHERE organization_id = :org AND project_id = :p AND status IN ('OPEN', 'ACKNOWLEDGED') "
         "ORDER BY occurred_at DESC"), {"org": org, "p": project_id})).mappings()]
 
@@ -130,7 +132,7 @@ ISSUES_LISTED = 3
 
 def _issues_listed(issues: list[dict], section_id: Any, site_id: Any) -> list[dict]:
     return [{"id": i["id"], "what": (i["narrative"] or i["issue_type"].replace("_", " ").lower())[:120],
-             "severity": i["severity"], "since": i["occurred_at"].date() if i["occurred_at"] else None}
+             "severity": i["severity"], "since": i["occurred_day"]}
             for i in issues if _on_section(i, section_id, site_id)][:ISSUES_LISTED]
 
 
@@ -246,6 +248,17 @@ async def load(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, tod
             "summary": summary}
 
 
+async def work_shares(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID) -> dict[Any, float]:
+    """UX-83: each section's share of the priced work, 0 to 1 (Quick plan's days). Sections with no price are left
+    out. Not part of ``load``: that also feeds the client's page and the reports, and a share says something of money."""
+    worth: dict[Any, Decimal] = defaultdict(Decimal)
+    for line in await _lines(conn, org, project_id):
+        value = line_amounts({"planned_quantity": line["planned_quantity"], "client_rate": line["client_rate"]})
+        worth[line["work_package_id"]] += Decimal(value["contract_value"] or 0)
+    total = sum(worth.values(), Decimal(0))
+    return {k: round(float(v / total), 6) for k, v in worth.items() if v > 0} if total else {}
+
+
 # -- writes -----------------------------------------------------------------------------------------------------------
 
 async def section(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, section_id: uuid.UUID) -> dict | None:
@@ -296,6 +309,8 @@ async def checklist(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID
     """The counts behind each step of the project start page."""
     one = {"org": org, "p": project_id}
 
+    from mesiri.domains.progress.boq import PRICED_SQL
+
     async def n(sql: str) -> int:
         return int((await conn.execute(text(sql), one)).scalar() or 0)
 
@@ -309,7 +324,7 @@ async def checklist(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID
                          "AND i.superseded_by_id IS NULL"),
         "priced_lines": await n("SELECT count(*) FROM work_package_planned_items i JOIN work_packages w ON w.id = "
                                 "i.work_package_id WHERE w.organization_id = :org AND w.project_id = :p "
-                                "AND i.superseded_by_id IS NULL AND i.client_rate IS NOT NULL"),
+                                f"AND i.superseded_by_id IS NULL AND {PRICED_SQL}"),
         "scheduled": await n("SELECT count(*) FROM work_packages WHERE organization_id = :org AND project_id = :p "
                              "AND planned_start IS NOT NULL AND planned_end IS NOT NULL"),
         "links": await n("SELECT count(*) FROM work_package_links l JOIN work_packages w ON w.id = l.successor_id "
@@ -323,6 +338,11 @@ async def checklist(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID
         "stock_moves": await n("SELECT count(*) FROM material_receipts WHERE project_id = :p AND organization_id = :org"),
         "work_orders": await n("SELECT count(*) FROM work_orders WHERE organization_id = :org AND project_id = :p "
                                "AND status <> 'cancelled'"),
+        # DOC-03: the signed contract and the drawings kept in Documents.
+        "contract_papers": await n("SELECT count(*) FROM project_documents WHERE organization_id = :org "
+                                   "AND project_id = :p AND folder = 'contract' AND status = 'current'"),
+        "drawings": await n("SELECT count(*) FROM project_documents WHERE organization_id = :org AND project_id = :p "
+                            "AND folder = 'drawing' AND status = 'current' AND NOT restricted"),
         "updates": await n("SELECT count(*) FROM activities WHERE organization_id = :org AND project_id = :p "
                            "AND deleted_at IS NULL"),
     }

@@ -75,6 +75,8 @@ class ClientIn(BaseModel):
     address: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=1000)
 
+    active: bool = Field(default=True, description="WEB-97: false: switched off, kept but not offered for a new contract")
+
     _clean_text = field_validator("name", "contact_person", "phone", "email", "gstin", "address", "notes")(_clean)
 
     @field_validator("gstin")
@@ -147,8 +149,10 @@ async def _project_name(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.
 async def _new_client(conn: AsyncConnection, auth: AuthorizationContext, body: ClientIn) -> Any:
     if not body.name:
         raise HTTPException(status_code=422, detail="A client needs a name")
-    if await contracts.client_named(conn, auth.organization_id, body.name):
-        raise HTTPException(status_code=409, detail=f"A client called '{body.name}' is already saved: pick them")
+    if same := await contracts.client_named(conn, auth.organization_id, body.name):
+        saved = await contracts.get_client(conn, auth.organization_id, same)
+        what = "pick them" if saved["active"] else "they are switched off, switch them back on in Clients"
+        raise HTTPException(status_code=409, detail=f"A client called '{body.name}' is already saved: {what}")
     return await contracts.create_client(conn, auth.organization_id, body.model_dump(exclude_unset=True), auth.user_id)
 
 

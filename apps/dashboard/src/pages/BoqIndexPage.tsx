@@ -105,7 +105,7 @@ function ProjectCard({ id, name, totals, loading }: { id: string; name: string; 
   const margin = num(totals.margin)
   const earned = num(totals.earned)
   const tone = marginTone(margin, contract)
-  const unpriced = Math.max(totals.lines_without_client_rate, totals.lines_without_budget_rate)
+  const unpriced = totals.lines_priced !== undefined ? totals.line_count - totals.lines_priced : Math.max(totals.lines_without_client_rate, totals.lines_without_budget_rate)
   const earnedPct = budget && earned !== null ? Math.min(100, Math.round((earned / budget) * 100)) : 0
   return (
     <li>

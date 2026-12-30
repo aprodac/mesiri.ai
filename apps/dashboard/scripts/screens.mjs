@@ -6,11 +6,15 @@
 //   BASE=http://localhost:5199 node scripts/screens.mjs
 //   TOKEN=<jwt> API=http://localhost:8000 node scripts/screens.mjs   # against a real local API
 //   ONLY=/today,/accounts WIDTHS=390 THEMES=light node scripts/screens.mjs
-//   OUT=/path/to/dir ROLE=FINANCE node scripts/screens.mjs           # stubbed role (stub mode only)
+//   RECORD=1 TOKEN=<jwt of a company with no data> node scripts/screens.mjs   # save its answers for the stub
+//   JOBS=4 (pages opened side by side) OUT=/path/to/dir ROLE=FINANCE node scripts/screens.mjs           # stubbed role (stub mode only)
 //
 // The page list is read from src/lib/module-map.ts (every page with status 'built') plus the pages
 // outside the module map (EXTRA below), so a new built page is checked without editing this file.
-import { readFileSync, mkdirSync } from 'node:fs'
+//
+// The stub answers as the real API answers a company with no data (UX-17): screens-empty.json, saved by RECORD. A read
+// it does not know is printed and answered with [], so record again when a page reads something new.
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -31,6 +35,10 @@ const ROLE = process.env.ROLE || 'ADMIN'
 const OUT = process.env.OUT || join(here, '..', '.screens')
 const WIDTHS = (process.env.WIDTHS || '390,1440').split(',').map(Number)
 const THEMES = (process.env.THEMES || 'light,dark').split(',')
+const JOBS = Number(process.env.JOBS || 4)
+const EMPTY = join(here, 'screens-empty.json')
+const RECORD = !!process.env.RECORD
+if (RECORD && !TOKEN) throw new Error('RECORD needs TOKEN: the sign-in of a company with no data')
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 
 const EXTRA = ['/today', '/reports', '/issues', '/site-log', '/analytics', '/labour', '/projects', '/team', '/company', '/whatsapp', '/settings', '/live', '/learn']
@@ -46,8 +54,12 @@ function builtPages() {
 const pages = (ONLY || [...PUBLIC, ...builtPages()]).map((u) => ({ url: u, auth: !PUBLIC.includes(u) }))
 mkdirSync(OUT, { recursive: true })
 
-// Stub mode: the signed-in user, and an empty answer for everything else. Pages must survive "no data".
+// Stub mode: the signed-in user, and a company with no data for everything else. Pages must survive "no data".
 const ME = { id: 'u1', name: 'Asha Menon', role: ROLE, org_name: 'Acme Builders', organization_id: 'o1', access_policy: { mode: 'all_projects' } }
+
+const empty = existsSync(EMPTY) ? JSON.parse(readFileSync(EMPTY, 'utf8')) : {}
+const unknown = new Set()
+const recorded = {}
 
 const browser = await chromium.launch()
 const failures = []
@@ -58,12 +70,24 @@ for (const width of WIDTHS) {
       await ctx.route((url) => url.href.startsWith(API), (route) => {
         const u = route.request().url()
         if (u.includes('/auth/me')) return route.fulfill({ json: ME })
-        return route.fulfill({ json: [] })
+        const path = new URL(u).pathname
+        if (route.request().method() === 'GET' && !(path in empty)) unknown.add(path)
+        return route.fulfill({ json: empty[path] ?? [] })
       })
     }
-    for (const page of pages) {
+    const queue = [...pages]
+    const check = async (page) => {
       const pg = await ctx.newPage()
       const errors = []
+      if (RECORD) {
+        pg.on('response', async (res) => {
+          if (!res.url().startsWith(API) || res.request().method() !== 'GET' || res.status() !== 200) return
+          const path = new URL(res.url()).pathname
+          if (path.includes('/auth/')) return
+          const json = await res.json().catch(() => undefined)
+          if (json !== undefined) recorded[path] = json
+        })
+      }
       pg.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
       pg.on('console', (m) => {
         if (m.type() !== 'error') return
@@ -99,6 +123,9 @@ for (const width of WIDTHS) {
       if (errors.length) failures.push({ page: page.url, width, theme, landed: state.path, errors })
       await pg.close()
     }
+    await Promise.all(Array.from({ length: JOBS }, async () => {
+      while (queue.length) await check(queue.shift())
+    }))
     await ctx.close()
   }
 }
@@ -107,4 +134,9 @@ await browser.close()
 const total = pages.length * WIDTHS.length * THEMES.length
 console.log(`${total - failures.length}/${total} screens clean · screenshots in ${OUT}`)
 for (const f of failures) console.log(`FAIL ${f.page} ${f.width}px ${f.theme}${f.landed !== f.page ? ` (landed ${f.landed})` : ''}: ${f.errors.join('; ')}`)
+if (unknown.size) console.log(`not in screens-empty.json (answered []): ${[...unknown].sort().join(', ')}`)
+if (RECORD) {
+  writeFileSync(EMPTY, `${JSON.stringify(Object.fromEntries(Object.entries(recorded).sort(([a], [b]) => (a < b ? -1 : 1))), null, 1)}\n`)
+  console.log(`${Object.keys(recorded).length} answers saved in ${EMPTY}`)
+}
 process.exit(failures.length ? 1 : 0)

@@ -28,6 +28,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
 from mesiri.domains.procurement import gst
 
 REASONS: dict[str, str] = {
@@ -81,13 +82,14 @@ async def returned_from(conn: AsyncConnection, *, receipt_ids: list[uuid.UUID] |
     return {str(r.id): Decimal(r.q) for r in rows}
 
 
-_SELECT = """
+_SELECT = f"""
     SELECT r.id, r.number, r.vendor_id, v.name AS vendor_name, v.phone AS vendor_phone, v.gstin AS vendor_gstin,
            v.address AS vendor_address, r.project_id, p.name AS project_name, r.site_id, s.name AS site_name,
            r.goods_receipt_id, g.number AS grn_number, po.id AS order_id, po.number AS order_number,
            r.status, r.returned_on, r.notes, r.photo_keys, r.source, r.sent_on, r.collected_by, r.settled_how,
            r.settled_receipt_id, r.settled_expense_id, e.expense_number AS settled_expense_number,
            r.settled_payment_id, r.settled_note, r.settled_on, r.cancel_reason, r.status_at,
+           {local_date_sql('r.status_at', 'r.organization_id')} AS status_day,
            sb.full_name AS status_by_name, cb.full_name AS created_by_name, r.created_at
       FROM material_returns r
       JOIN vendors v ON v.id = r.vendor_id
@@ -177,11 +179,11 @@ def describe(row: dict[str, Any], *, with_money: bool) -> dict[str, Any]:
     if row["status"] == "settled":
         how = "by a replacement delivery" if row["settled_how"] == "replacement" else (
             f"by credit on {row['settled_expense_number']}" if row["settled_expense_number"] else "by credit")
-        timeline.append({"on": (row["settled_on"] or row["status_at"].date()).isoformat(),
+        timeline.append({"on": (row["settled_on"] or row["status_day"]).isoformat(),
                          "what": f"Settled {how}" + (f": {row['settled_note']}" if row["settled_note"] else ""),
                          "by": row["status_by_name"]})
     if row["status"] == "cancelled":
-        timeline.append({"on": row["status_at"].date().isoformat(), "what": f"Cancelled: {row['cancel_reason']}",
+        timeline.append({"on": row["status_day"].isoformat(), "what": f"Cancelled: {row['cancel_reason']}",
                          "by": row["status_by_name"]})
     lines = []
     for x in row["lines"]:

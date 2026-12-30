@@ -41,6 +41,7 @@ async def render_and_store_version(
     payload: dict[str, Any] | str,
     letterhead: Any = None,
     summary: str | None = None,
+    draft: bool = False,
 ) -> str:
     """Render one DPR version to PDF and store it; returns the object key.
     The caller records the key on the version (`set_rendered_object_key`).
@@ -48,12 +49,14 @@ async def render_and_store_version(
     sending so the owner gets the PDF itself (BE-16). ``letterhead`` (BE-19,
     channel/dpr_document/letterhead.py) adds the company's branding; without
     it the plain header is used. ``summary`` (BE-18) is the version's AI
-    summary, printed under the header."""
+    summary, printed under the header. ``draft`` (BE-43): the report is not
+    confirmed yet, so its PDF is named apart and made again once it is."""
     import json
 
     from channel.dpr_document.data import build_document_data
     from channel.dpr_document.photos import embed_photos
     from channel.dpr_document.template import render_html
+    from mesiri.infrastructure.postgres.repositories.dpr import DRAFT_PDF_SUFFIX
 
     if isinstance(payload, str):
         payload = json.loads(payload)
@@ -62,7 +65,7 @@ async def render_and_store_version(
         build_document_data(code=code or "DPR", payload=payload, summary=summary), letterhead
     )
     pdf_bytes = await renderer.render_pdf(html)
-    object_key = f"dpr/{daily_report_id}/{version_id}.pdf"
+    object_key = f"dpr/{daily_report_id}/{version_id}{DRAFT_PDF_SUFFIX if draft else '.pdf'}"
     await object_storage.put_object(object_key, pdf_bytes, content_type="application/pdf")
     return object_key
 
@@ -150,6 +153,7 @@ async def run() -> dict[str, int]:
                     payload=payload,
                     letterhead=letterhead,
                     summary=summary,
+                    draft=not row.get("frozen"),
                 )
 
                 async with db.transaction() as conn:

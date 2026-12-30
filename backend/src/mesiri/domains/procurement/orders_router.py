@@ -245,7 +245,7 @@ async def _one(conn: AsyncConnection, auth: AuthorizationContext, order_id: uuid
     item["unlinked_deliveries"] = await store.unlinked_deliveries(
         conn, auth.organization_id, site_id=rows[0]["site_id"],
         material_ids=[line["material_id"] for line in rows[0]["lines"]],
-        since=rows[0]["created_at"].date()) if item["status"] in ("open", "part") else []
+        since=rows[0]["created_day"]) if item["status"] in ("open", "part") else []
     # PRC-50: the manual rating, asked once when the order is finished (closed short or all came); a skip is kept.
     rated = (await conn.execute(text("SELECT stars, note, created_at FROM vendor_ratings WHERE purchase_order_id = :id"),
                                 {"id": order_id})).mappings().first()

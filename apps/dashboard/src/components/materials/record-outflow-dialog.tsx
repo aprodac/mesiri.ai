@@ -28,11 +28,11 @@ import {
 } from '@/lib/materials'
 import type { AppScope } from '@/lib/scope-types'
 import { Combobox } from '@/components/ui/combobox'
-import { appNow } from '@/lib/clock'
+import { toLocalISODate } from '@/lib/utils'
 import { DatePicker } from '@/components/ui/date-picker'
 
 function todayIso(): string {
-  return appNow().toISOString().slice(0, 10)
+  return toLocalISODate()
 }
 
 interface RecordOutflowDialogProps {

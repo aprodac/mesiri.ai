@@ -270,3 +270,20 @@ async def test_quality_goes_with_the_tasks_module(test_engine, monkeypatch, co):
     app = _app(test_engine, monkeypatch, modules=["dpr"])
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as c:
         assert (await c.get("/quality/checks", headers=co["pm"])).status_code == 403
+
+
+async def test_a_check_and_a_cube_set_sent_twice_are_kept_once(client, co):
+    """MOB-36: the phone sends again when a reply is lost on a weak signal."""
+    key = {**co["arun"], "Idempotency-Key": uuid.uuid4().hex}
+    body = {"project_id": str(co["project"]), "site_id": str(co["main"]), "checklist": "slab"}
+    first, again = [await client.post("/quality/checks", json=body, headers=key) for _ in range(2)]
+    assert (first.status_code, again.status_code) == (201, 200), again.text
+    assert first.json()["id"] == again.json()["id"]
+    assert len((await client.get("/quality/checks", headers=co["arun"])).json()["items"]) == 1
+
+    key = {**co["arun"], "Idempotency-Key": uuid.uuid4().hex}
+    body = {"project_id": str(co["project"]), "site_id": str(co["main"]), "title": "Slab", "grade": 25,
+            "cast_on": "2026-01-05"}
+    first, again = [await client.post("/quality/cubes", json=body, headers=key) for _ in range(2)]
+    assert first.json()["id"] == again.json()["id"]
+    assert len((await client.get("/quality/cubes", headers=co["arun"])).json()["items"]) == 1

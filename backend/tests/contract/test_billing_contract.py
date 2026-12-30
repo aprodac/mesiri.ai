@@ -170,6 +170,16 @@ async def test_client_details_change_and_names_stay_unique(client, ctx):
     assert r.status_code == 409
     r = await client.patch(f"/billing/clients/{a['id']}", json={"address": "Kondotty"}, headers=h)
     assert r.json()["address"] == "Kondotty" and r.json()["phone"] == "98470 00000"
+    # WEB-97: switched off, it is kept (last in the list), and its name says where to find it; then back on.
+    assert r.json()["active"] is True
+    r = await client.patch(f"/billing/clients/{a['id']}", json={"active": False}, headers=h)
+    assert (r.json()["active"], r.json()["phone"]) == (False, "98470 00000")
+    listed = (await client.get("/billing/clients", headers=h)).json()
+    assert [(c["name"], c["active"]) for c in listed] == [("Kaleido", True), ("Abdullakutty", False)]
+    r = await client.post("/billing/clients", json={"name": "abdullakutty"}, headers=h)
+    assert r.status_code == 409 and "switched off" in r.json()["detail"]
+    r = await client.patch(f"/billing/clients/{a['id']}", json={"active": True}, headers=h)
+    assert r.json()["active"] is True
 
 
 async def test_project_start_lists_the_contract_step_without_money(client, ctx):

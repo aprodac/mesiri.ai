@@ -46,8 +46,9 @@ async def next_number(conn: AsyncConnection, org: uuid.UUID) -> int:
 async def log(conn: AsyncConnection, org: uuid.UUID, wo_id: Any, kind: str, what: str, user_id: Any = None,
               name: str | None = None) -> None:
     await conn.execute(text(
-        "INSERT INTO work_order_events (organization_id, work_order_id, kind, what, by_user, by_name) "
-        "VALUES (:org, :wo, :k, :w, :u, :n)"), {"org": org, "wo": wo_id, "k": kind, "w": what, "u": user_id, "n": name})
+        "INSERT INTO work_order_events (organization_id, work_order_id, kind, what, by_user, by_name, at) "
+        "VALUES (:org, :wo, :k, :w, :u, :n, :at)"), {"org": org, "wo": wo_id, "k": kind, "w": what, "u": user_id, "n": name,
+                                                 "at": clock.stamp()})
 
 
 async def fetch(conn: AsyncConnection, org: uuid.UUID, *, project_ids: set[uuid.UUID] | None = None,

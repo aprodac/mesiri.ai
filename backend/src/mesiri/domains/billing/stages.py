@@ -31,6 +31,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
+
 _ZERO = Decimal(0)
 CONTRACT_TYPES = ("measured", "lump_sum")
 STAGE_FIELDS = ("name", "amount", "work_package_id", "reached_on", "sort_order", "notes")
@@ -82,7 +84,7 @@ def summarise(stages: Iterable[Mapping[str, Any]], received: Decimal) -> dict[st
 _SELECT = (
     "SELECT s.id, s.project_id, s.name, s.amount, s.work_package_id, s.reached_on, s.sort_order, s.notes, "
     "w.name AS activity_name, CAST(w.status AS text) AS activity_status, w.actual_end AS activity_actual_end, "
-    "CAST(w.updated_at AS date) AS activity_updated_on, w.is_milestone AS activity_is_milestone, "
+    f"{local_date_sql('w.updated_at', ':org')} AS activity_updated_on, w.is_milestone AS activity_is_milestone, "
     "(SELECT b.number FROM ra_bill_lines l JOIN ra_bills b ON b.id = l.ra_bill_id WHERE l.payment_stage_id = s.id "
     " AND b.status <> 'cancelled' ORDER BY b.number LIMIT 1) AS bill_number "
     "FROM payment_stages s LEFT JOIN work_packages w ON w.id = s.work_package_id "

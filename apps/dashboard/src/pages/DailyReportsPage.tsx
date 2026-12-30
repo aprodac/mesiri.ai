@@ -70,7 +70,8 @@ function money(value: string): string {
 
 function figures(item: DprHistoryItem): string {
   if (unsentProject(item)) return 'Open it to see what would go out now'
-  if (item.version_no === null) return 'Nothing recorded'
+  // UX-84: a day is only counted here once it is confirmed; before that, work may be in (Today counts it live).
+  if (item.version_no === null) return item.workflow_status === 'not_reported' ? 'Nothing recorded' : 'Open it to see what came in and confirm it'
   const parts = [plural(item.workers, 'worker'), plural(item.work_items, 'work item')]
   if (item.level === 'project' && item.total_sites !== null) {
     parts.unshift(`${item.reported_sites ?? 0} of ${item.total_sites} sites`)
@@ -91,7 +92,7 @@ function ReportRow({ item, onPdf, nested }: { item: DprHistoryItem; onPdf: (item
   const status = historyStatus(item)
   const sent = item.workflow_status === 'published'
   const confirmed = item.workflow_status === 'approved' && !unsentProject(item)
-  const quiet = item.workflow_status === 'not_reported' || unsentProject(item) || item.version_no === null
+  const quiet = item.workflow_status === 'not_reported' || unsentProject(item)
   return (
     // WEB-37: a left stripe says the state at a glance -- green confirmed or
     // sent, amber waiting on the engineer, none when there is nothing to do.

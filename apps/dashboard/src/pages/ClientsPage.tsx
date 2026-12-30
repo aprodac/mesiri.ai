@@ -68,7 +68,7 @@ export default function ClientsPage() {
             return (
               <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
                 <div className="min-w-0">
-                  <p className="font-medium">{c.name}</p>
+                  <p className={c.active === false ? 'font-medium text-muted-foreground' : 'font-medium'}>{c.name}{c.active === false && ' · Switched off'}</p>
                   <p className="text-xs text-muted-foreground">
                     {[c.contact_person, c.phone, c.gstin ? `GSTIN ${c.gstin}` : null, c.address].filter(Boolean).join(' · ') || 'No contact details yet'}
                   </p>
@@ -85,7 +85,10 @@ export default function ClientsPage() {
                     </p>
                   )}
                 </div>
+                <div className="flex shrink-0 items-center gap-1">
+                <SwitchButton client={c} />
                 <Button size="sm" variant="ghost" className="gap-1.5" data-guide="clients.edit" onClick={() => setEditing(c)}><Pencil className="size-3.5" /> Edit</Button>
+                </div>
               </li>
             )
           })}
@@ -95,6 +98,27 @@ export default function ClientsPage() {
       )}
       <ClientDialog editing={editing} onClose={() => setEditing(null)} />
     </div>
+  )
+}
+
+/** WEB-97: a client the company no longer builds for: kept with its projects and bills, not offered for a new contract. */
+function SwitchButton({ client }: { client: Client }) {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const off = client.active === false
+  const flip = useMutation({
+    mutationFn: () => updateClient(client.id, { active: off }),
+    onSuccess: () => {
+      if (off) toast.success(`${client.name} is back on`)
+      else toast.success(`${client.name} switched off`, 'Their projects and bills stay as they are.')
+      queryClient.invalidateQueries({ queryKey: ['billing-clients'] })
+    },
+    onError: (e) => toast.error('Could not change the client', apiErrorMessage(e)),
+  })
+  return (
+    <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={flip.isPending} onClick={() => flip.mutate()}>
+      {off ? 'Switch on' : 'Switch off'}
+    </Button>
   )
 }
 

@@ -55,6 +55,7 @@ from .responses import (
     SiteIssueResponse,
     SiteIssuesListResponse,
     UpdateOperationsSettingsRequest,
+    UpdateSiteIssueRequest,
     VoidActivityRequest,
     VoidProgressUpdateRequest,
     WontFixSiteIssueRequest,
@@ -442,13 +443,31 @@ async def correct_activity(
     conn: AsyncConnection = Depends(get_db_conn),
 ):
     """Correct one or more Activity header fields (ADR-D14) -- work_type,
-    location_id, contractor, narrative, activity_date. Allowed even once
+    location_id, contractor, narrative, activity_date -- or the amount it was
+    saved with (quantity, unit_id). Allowed even once
     the day is part of an approved daily report; that report is revised
     instead of left silently wrong."""
     repo = PostgresProgressReadRepository(conn)
-    await _authorized_activity_or_404(repo, auth_context, activity_id)
+    item = await _authorized_activity_or_404(repo, auth_context, activity_id)
 
-    changes = payload.model_dump(exclude_unset=True, exclude={"reason"})
+    amount = ("quantity", "unit_id", "quantity_id")
+    changes = payload.model_dump(exclude_unset=True, exclude={"reason", *amount})
+    if payload.quantity is None and (payload.unit_id or payload.quantity_id):
+        raise HTTPException(status_code=422, detail="Say the right quantity too.")
+    if payload.quantity is not None:
+        rows = [q for q in item["quantities"] if payload.quantity_id in (None, q["id"])]
+        if len(rows) != 1:
+            raise HTTPException(status_code=422, detail=(
+                "This work has more than one amount: say which one (quantity_id)." if rows
+                else "This work was saved without an amount of its own."))
+        await repo.correct_activity_quantity_row(
+            organization_id=auth_context.organization_id,
+            quantity_id=rows[0]["id"],
+            quantity=payload.quantity,
+            unit_id=payload.unit_id,
+            reason=payload.reason,
+            corrected_by_user_id=auth_context.user_id,
+        )
     try:
         updated = await repo.correct_activity_fields(
             organization_id=auth_context.organization_id,
@@ -686,6 +705,34 @@ async def create_issue(
             {"key": key, "result": json.dumps({"issue_id": str(item["id"])})},
         )
     return item
+
+
+@router.patch("/issues/{issue_id}", response_model=SiteIssueResponse)
+async def update_issue(
+    issue_id: uuid.UUID,
+    payload: UpdateSiteIssueRequest,
+    auth_context: AuthorizationContext = Depends(get_auth_context),
+    conn: AsyncConnection = Depends(get_db_conn),
+):
+    """WEB-98: correct an open issue's kind, seriousness, words or time lost. A closed one stays as it was closed,
+    and a report already sent keeps what it said."""
+    repo = PostgresProgressReadRepository(conn)
+    existing = await repo.get_issue(auth_context.organization_id, issue_id)
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    _project_ids, denied = _resolve_project_ids(auth_context, existing["project_id"])
+    if denied or _site_filter_denied(auth_context, existing["project_id"], existing["site_id"]):
+        raise HTTPException(status_code=403, detail="Not authorized for this issue")
+    changes = {k: v.strip() if isinstance(v, str) else v for k, v in payload.model_dump(exclude_unset=True).items()}
+    if any(changes.get(k, "x") is None for k in ("issue_type", "severity")):
+        raise HTTPException(status_code=422, detail="An issue has a kind and says how bad it is.")
+    try:
+        changed = await repo.update_issue(auth_context.organization_id, issue_id, changes)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not changed:
+        raise HTTPException(status_code=409, detail="This issue is closed; it cannot be changed.")
+    return await repo.get_issue(auth_context.organization_id, issue_id)
 
 
 @router.post("/issues/{issue_id}/acknowledge")

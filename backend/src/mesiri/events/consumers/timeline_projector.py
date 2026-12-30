@@ -213,6 +213,7 @@ EVENT_SUMMARY_BUILDERS: dict[str, Callable[[dict[str, Any]], str]] = {
         + (f" ({p['severity'].title()})" if p.get("severity") else "")
     ),
     "SiteIssueAcknowledged": lambda p: "Site issue acknowledged",
+    "SiteIssueCorrected": lambda p: "Site issue corrected",
     "SiteIssueResolved": lambda p: "Site issue resolved",
     "SiteIssueWontFix": lambda p: "Site issue marked as won't fix",
     "SiteIssueCancelled": lambda p: "Site issue withdrawn (reported in error)",

@@ -408,6 +408,7 @@ async def _labour_groups(conn: AsyncConnection, repo, org: uuid.UUID, project_id
                               if shared["not_on_a_line"]["cost"] is not None else None},
             "over_allocated": shared["over_allocated"],
             "suggested_line_id": suggestion,
+            "suggested_work": (line_by_id.get(suggestion) or {}).get("work_type") if suggestion else None,
         })
     return out
 

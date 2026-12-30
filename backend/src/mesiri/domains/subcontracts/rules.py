@@ -21,6 +21,7 @@ Worked example: bill ₹15,200; retention 5% = ₹760; advance ₹20,000 on a �
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -124,3 +125,29 @@ def deductions(
         advance = max(Decimal(0), advance + net)
         net = gross - retention - advance - tds
     return {"gross": gross, "retention": retention, "advance": money(advance), "tds": tds, "net": money(net)}
+
+
+#: Words that say where work is, or are in every work order, not which trade it is: "floor" in "brick work, ground
+#: floor" does not make it floor tiling (UX-92).
+_NOT_A_TRADE = {
+    "floor", "ground", "first", "second", "third", "fourth", "block", "building", "main", "tower", "level", "wall",
+    "room", "side", "area", "inside", "outside", "internal", "external", "work", "works", "labour", "material",
+    "materials", "supply", "charges", "providing", "fixing", "laying", "including", "with", "and", "for", "the", "all",
+    "complete", "done", "new",
+}
+
+
+def _trade_words(value: str) -> set[str]:
+    out = set()
+    for w in re.split(r"[\s\-_/.,:;()&+]+", value.lower()):
+        if len(w) < 3 or w in _NOT_A_TRADE or any(ch.isdigit() for ch in w):  # a grade or size (M20) names no trade
+            continue
+        w = w.removesuffix("work")
+        # tile, tiles, tiling; plaster, plastering: one trade.
+        out.add(next((w[: -len(end)] for end in ("ing", "ed", "es", "s", "e") if w.endswith(end) and len(w) - len(end) > 2), w))
+    return out - {""}
+
+
+def shared_work(line: str, said: str) -> int:
+    """How many trade words a work order's line and a site update share (whole words, places left out)."""
+    return len(_trade_words(line) & _trade_words(said))

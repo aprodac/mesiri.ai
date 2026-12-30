@@ -11,7 +11,7 @@ import type { BoqWork } from '@/lib/boq'
 import { formatQuantity, formatRupees } from '@/lib/boq'
 import { appNow } from '@/lib/clock'
 import { fetchProjectLabour } from '@/lib/cost'
-import { cn } from '@/lib/utils'
+import { cn, toLocalISODate } from '@/lib/utils'
 
 export interface LineForDetail {
   id: string
@@ -26,7 +26,6 @@ export interface LineForDetail {
   labour_difference?: string | null
 }
 
-const iso = (d: Date) => d.toISOString().slice(0, 10)
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const dayReport = (date: string, siteId: string | null) => (siteId ? `/reports/${date}/sites/${siteId}` : null)
 
@@ -45,7 +44,7 @@ export function LineDetailSheet({ projectId, line, onOpenChange }: {
   const today = appNow()
   const labour = useQuery({
     queryKey: ['cost-labour', projectId, 'line-detail'],
-    queryFn: () => fetchProjectLabour(projectId, { date_from: iso(new Date(today.getTime() - 365 * 86400000)), date_to: iso(today) }),
+    queryFn: () => fetchProjectLabour(projectId, { date_from: toLocalISODate(new Date(today.getTime() - 365 * 86400000)), date_to: toLocalISODate(today) }),
     enabled: open,
     staleTime: 60_000,
   })

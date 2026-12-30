@@ -94,7 +94,7 @@ export function ContractDialog({ projectId, open, onOpenChange }: { projectId: s
                 <SelectTrigger id="ct-client" aria-label="Client" className="h-10 w-full"><SelectValue placeholder="Who pays for the work" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_CLIENT}>Not set</SelectItem>
-                  {clients.data?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  {clients.data?.filter((c) => c.active !== false || c.id === clientId).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                   <SelectItem value="new">+ A new client</SelectItem>
                 </SelectContent>
               </Select>

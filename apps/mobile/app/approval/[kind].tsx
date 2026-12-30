@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
@@ -9,25 +9,31 @@ import { fetchSiteDay } from '../../src/lib/mesiri'
 import {
   acceptEntry,
   approveWages,
+  confirmLabour,
   confirmSiteDay,
   decideBill,
   decideRequest,
   fetchAiEntry,
+  fetchAiEntryPhoto,
   fetchBill,
+  fetchClientBill,
+  fetchLabourToPlace,
   fetchRequest,
   fetchTask,
   fetchWageSheet,
   finishTask,
   KIND_CAT,
   num,
+  placeOf,
   rupees,
   seenEntry,
   sendBackEntry,
   show,
+  submitClientBill,
   waitingQuery,
   type WaitingItem,
 } from '../../src/lib/approvals'
-import { useSession } from '../../src/lib/session'
+import { todayFor, useSession } from '../../src/lib/session'
 import { Decision, type Choice } from '../../src/components/Decision'
 import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen, SectionHead } from '../../src/components/ui'
 import { colors, family, font, radius, space } from '../../src/theme'
@@ -67,6 +73,10 @@ export default function Approval() {
       return <Wages item={item} />
     case 'task':
       return <TaskItem item={item} />
+    case 'ra_bill':
+      return <ClientBillItem item={item} />
+    case 'labour_split':
+      return <LabourSplit item={item} />
     case 'ai_entry':
       return <Entry item={item} />
     default:
@@ -151,6 +161,7 @@ function SiteDay({ item }: { item: WaitingItem }) {
 
 function Request({ item }: { item: WaitingItem }) {
   const { t, lang } = useWords()
+  const router = useRouter()
   const facts = useQuery({ queryKey: ['approval', item.kind, item.id], queryFn: () => fetchRequest(item.id) })
   const r = facts.data
   const day = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { day: 'numeric', month: 'short' })
@@ -186,7 +197,8 @@ function Request({ item }: { item: WaitingItem }) {
               </Card>
             )
           })}
-          {can ? <Text style={font.small}>{r.requested_by_name ? t.askerIsTold(r.requested_by_name) : ''} {t.orderOnComputer}</Text> : null}
+          {can ? <Text style={font.small}>{r.requested_by_name ? t.askerIsTold(r.requested_by_name) : ''}</Text> : null}
+          {can ? <Button kind="secondary" label={t.place.open} onPress={() => router.push({ pathname: '/place-order', params: { request: item.id } })} /> : null}
           {r.follows_order ? <Notice tone="info" text={t.followsOrder} /> : r.status !== 'waiting' ? <Notice tone="info" text={t.alreadyDecided} /> : null}
         </>
       ) : null}
@@ -235,6 +247,91 @@ function SubBill({ item }: { item: WaitingItem }) {
           </Card>
           {b.net_payable == null ? <Text style={font.small}>{t.takenOffLater}</Text> : null}
         </>
+      ) : null}
+    </Page>
+  )
+}
+
+function ClientBillItem({ item }: { item: WaitingItem }) {
+  const { t } = useWords()
+  const facts = useQuery({ queryKey: ['approval', item.kind, item.id], queryFn: () => fetchClientBill(item.id) })
+  const b = facts.data
+  const draft = b?.status === 'draft'
+  const lines = (b?.lines ?? []).filter((l) => num(l.quantity) > 0)
+  return (
+    <Page item={item} facts={facts} choices={draft && lines.length ? [{ id: 'submit', label: t.markSent, kind: 'accent', run: () => submitClientBill(item.id) }] : []}>
+      {b ? (
+        <>
+          {b.warnings.map((w, i) => (
+            <Notice key={i} text={w.message} />
+          ))}
+          <View style={{ gap: space.sm }}>
+            <SectionHead label={t.workDone} count={lines.length} />
+            <Card>
+              {lines.map((l, i) => (
+                <View key={l.id} style={[styles.block, i > 0 && styles.line]}>
+                  <View style={styles.split}>
+                    <Text style={[font.strong, { flex: 1 }]}>{l.work}</Text>
+                    <Text style={font.figure}>{rupees(l.amount)}</Text>
+                  </View>
+                  <Text style={[font.small, l.edited && { color: colors.warn }]}>
+                    {`${show(l.quantity)} ${l.unit ?? ''} × ₹${show(l.client_rate)}`}
+                    {l.edited ? ` · ${t.measuredWas(`${show(l.suggested_quantity)} ${l.unit ?? ''}`)}` : ''}
+                  </Text>
+                </View>
+              ))}
+            </Card>
+          </View>
+          <Card>
+            <Fact first label={t.billTotal} value={rupees(b.gross)} />
+            {num(b.retention) ? <Fact label={t.retention} value={`− ${rupees(b.retention)}`} /> : null}
+            {num(b.advance_recovery) ? <Fact label={t.advanceBack} value={`− ${rupees(b.advance_recovery)}`} /> : null}
+            {num(b.gst) ? <Fact label="GST" value={rupees(b.gst)} /> : null}
+            {num(b.tds) ? <Fact label="TDS" value={`− ${rupees(b.tds)}`} /> : null}
+            <Fact strong label={t.clientPays} value={rupees(b.net)} />
+          </Card>
+          {draft ? <Text style={font.small}>{t.sendItYourself}</Text> : <Notice tone="info" text={t.alreadyDecided} />}
+        </>
+      ) : null}
+    </Page>
+  )
+}
+
+function LabourSplit({ item }: { item: WaitingItem }) {
+  const { t, lang } = useWords()
+  const { me } = useSession()
+  const facts = useQuery({ queryKey: ['approval', item.kind, item.id], queryFn: () => fetchLabourToPlace(item.project_id as string, todayFor(me)) })
+  const groups = facts.data?.groups ?? []
+  const ready = groups.filter((g) => placeOf(g))
+  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <Page item={item} facts={facts} choices={ready.length ? [{ id: 'confirm', label: `${t.confirmAll} · ${ready.length}`, kind: 'accent', run: () => confirmLabour(item.project_id as string, ready) }] : []}>
+      {groups.length ? (
+        <Card>
+          {groups.map((g, i) => {
+            const place = placeOf(g)
+            return (
+              <View key={`${g.site_id}${g.date}${g.trade_key}`} style={[styles.block, i > 0 && styles.line]}>
+                <View style={styles.split}>
+                  <Text style={[font.strong, { flex: 1 }]}>{g.trade ? tradeName(g.trade, lang) : t.attendance}</Text>
+                  <Text style={font.figure}>{`${show(g.man_days)} ${t.manDays}`}</Text>
+                </View>
+                <Text style={font.small}>{[g.site_name, day(g.date)].filter(Boolean).join(' · ')}</Text>
+                {place ? (
+                  place.map((p) => (
+                    <Text key={p.line_id} style={font.body}>
+                      {`→ ${p.work ?? ''}${place.length > 1 ? ` · ${show(p.man_days)}` : ''}`}
+                    </Text>
+                  ))
+                ) : (
+                  <Text style={[font.body, { color: colors.warn }]}>{t.pickLineOnComputer}</Text>
+                )}
+              </View>
+            )
+          })}
+        </Card>
+      ) : facts.isSuccess ? (
+        <Notice tone="info" text={t.alreadyDecided} />
       ) : null}
     </Page>
   )
@@ -294,6 +391,7 @@ function Entry({ item }: { item: WaitingItem }) {
   const { t } = useWords()
   const facts = useQuery({ queryKey: ['approval', item.kind, item.id], queryFn: () => fetchAiEntry(item.id) })
   const e = facts.data
+  const photo = useQuery({ queryKey: ['approval', item.kind, item.id, 'photo'], queryFn: () => fetchAiEntryPhoto(item.id), enabled: !!e?.has_photo })
   const choices: Choice[] = item.mine
     ? [{ id: 'seen', label: t.gotIt, kind: 'accent', run: () => seenEntry(item.id) }]
     : e?.can_decide
@@ -321,7 +419,9 @@ function Entry({ item }: { item: WaitingItem }) {
               <Text style={font.body}>{e.said}</Text>
             </View>
           ) : null}
-          {e.has_photo ? <Text style={font.small}>{t.photoOnComputer}</Text> : null}
+          {photo.isLoading ? <Loading label={t.loading} /> : null}
+          {photo.data ? <Image source={{ uri: photo.data }} accessibilityLabel={t.photo} style={styles.photo} resizeMode="contain" /> : null}
+          {photo.isError ? <Notice text={t.photoNotOpened} /> : null}
         </>
       ) : null}
     </Page>
@@ -334,6 +434,7 @@ const styles = StyleSheet.create({
   figureStrong: { fontFamily: family.display, fontSize: 20, color: colors.ink, fontVariant: ['tabular-nums'] },
   block: { paddingHorizontal: 14, paddingVertical: 12, gap: 3 },
   split: { flexDirection: 'row', gap: space.md },
+  photo: { width: '100%', height: 320, borderRadius: radius.lg, backgroundColor: colors.sand },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

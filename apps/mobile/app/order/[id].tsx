@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, X } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { ApiError } from '../../src/lib/api'
@@ -9,7 +9,7 @@ import { newKey } from '../../src/lib/mesiri'
 import { amount } from '../../src/lib/day'
 import { useOutbox } from '../../src/lib/outbox'
 import { takePhoto } from '../../src/lib/photo'
-import { ordersQuery, type Order } from '../../src/lib/site-ops'
+import { ordersQuery, stopOrder, type Order } from '../../src/lib/site-ops'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
 import { OrderChip } from '../../src/components/OrderRow'
 import { Field, Input, SaveBar, Stepper } from '../../src/components/FormBits'
@@ -19,6 +19,7 @@ import { colors, font, space } from '../../src/theme'
 // MOB-20: a delivery against its order. Every line opens on what is still to come, so "all came" is one tap; less,
 // more or turned away is a tap on its line. Saved as the dashboard's "Material came" (POST …/receive), through the
 // outbox: the server answers the same key once (MOB-12), so a weak signal can't bring it in twice.
+// MOB-42: the office can also cancel it, or close it when the rest will not come (live, with the reason).
 
 export default function OrderPage() {
   const { t } = useWords()
@@ -35,6 +36,15 @@ export default function OrderPage() {
     if (found) setOrder((old) => old ?? found)
   }, [found])
 
+  const client = useQueryClient()
+  const [stopping, setStopping] = React.useState<'cancel' | 'close' | null>(null)
+  const [why, setWhy] = React.useState('')
+  const may = found?.may_cancel ? 'cancel' : found?.may_close ? 'close' : null
+  const stop = async () => {
+    await stopOrder(id, stopping!, why.trim())
+    for (const k of ['orders', 'requests', 'approvals', 'approval', 'stock', 'office']) void client.invalidateQueries({ queryKey: [k] })
+    return { status: 'answered' as const, answer: null }
+  }
   const [came, setCame] = React.useState<Record<string, string>>({})
   const [bad, setBad] = React.useState<Record<string, { quantity: string; why: string }>>({})
   const [challan, setChallan] = React.useState('')
@@ -92,8 +102,13 @@ export default function OrderPage() {
                 <OrderChip order={order} today={todayFor(me)} />
                 {order.notes ? <Text style={font.body}>{order.notes}</Text> : null}
               </View>
-              {order.may_receive ? <Text style={font.small}>{o.lead}</Text> : null}
-              {lines.map((l) => {
+              {stopping ? (
+                <Field label={stopping === 'cancel' ? o.whyCancel : o.whyClose}>
+                  <Input accessibilityLabel={stopping === 'cancel' ? o.whyCancel : o.whyClose} value={why} onChangeText={setWhy} maxLength={300} multiline />
+                </Field>
+              ) : null}
+              {order.may_receive && !stopping ? <Text style={font.small}>{o.lead}</Text> : null}
+              {(stopping ? [] : lines).map((l) => {
                 const turned = bad[l.id]
                 return (
                   <Card key={l.id} style={styles.line}>
@@ -126,7 +141,7 @@ export default function OrderPage() {
                   </Card>
                 )
               })}
-              {order.may_receive ? (
+              {stopping ? null : order.may_receive ? (
                 <>
                   <Field label={o.challan}>
                     <Input accessibilityLabel={o.challan} value={challan} onChangeText={setChallan} maxLength={60} />
@@ -145,10 +160,11 @@ export default function OrderPage() {
               ) : (
                 <Notice tone="info" text={o.notYours} />
               )}
+              {may && !stopping ? <Button small kind="text" label={may === 'cancel' ? o.cancelOrder : o.closeOrder} onPress={() => setStopping(may)} style={{ alignSelf: 'flex-start' }} /> : null}
             </>
           ) : null}
         </ScrollView>
-        {order?.may_receive && lines.length ? (
+        {stopping ? <SaveBar label={stopping === 'cancel' ? o.cancelOrder : o.closeOrder} save={stop} check={() => (why.trim().length < 2 ? (stopping === 'cancel' ? o.whyCancel : o.whyClose) : null)} /> : order?.may_receive && lines.length ? (
           <SaveBar
             label={o.saveCame}
             save={save}

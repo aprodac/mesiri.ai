@@ -53,3 +53,25 @@ def test_find_prefers_the_number_then_the_words():
     assert naming.find_score("building permit evide", permit) > 0
     assert naming.find_score("permit", column) == 0
     assert naming.find_score("send me the latest drawing", column) == 0  # says no which: ask
+
+
+SET = [{"page": 1, "number": "A-101", "title": "GROUND FLOOR PLAN", "revision": "A", "kind": "plan"},
+       {"page": 2, "number": "A-301", "title": "SECTION A-A", "revision": "A", "kind": "section"},
+       {"page": 3, "number": "S-101 STR", "title": "Footing layout", "revision": "A", "kind": "plan"}]
+
+
+def test_a_set_is_named_as_a_set_and_one_drawing_is_not():
+    g = naming.guess("Green Villa - drawing set rev A.pdf", SET[0], SET)
+    assert (g["folder"], g["number"], g["title"], g["revision"]) == ("drawing", "A-101 to S-101", "Drawing set, 3 sheets", "A")
+    one = [SET[0], {"page": 2, "number": "A-101", "title": "Notes"}, {"page": 3, "number": None, "title": "Key plan"}]
+    assert naming.sheet_list(one) == [] and naming.guess("x.pdf", one[0], one)["number"] == "A-101"
+
+
+def test_a_set_is_found_by_any_of_its_sheets():
+    whole = _doc(number="A-101 to S-101", title="Drawing set, 3 sheets", sheets=SET)
+    other = _doc(number="E-201", title="Electrical layout")
+    assert naming.sheet_asked("send me a301", whole) == {"page": 2, "number": "A-301", "title": "Section A-A"}
+    assert naming.find_score("A-301", whole) > naming.find_score("A-301", other)
+    assert naming.find_score("footing", whole) > 0 and naming.sheet_asked("footing", whole) is None
+    alone = _doc(number="A-301", title="Section A-A")  # filed on its own: it comes first
+    assert naming.find_score("A-301", alone) > naming.find_score("A-301", whole)

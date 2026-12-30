@@ -34,6 +34,7 @@ from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.quality import logic, store
 from mesiri.domains.shared.media import signed_media_url
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.domains.tasks import logic as task_logic
 from mesiri.domains.tasks import store as task_store
 from mesiri.domains.tasks.router import FileIn, _clean, _project_in_scope, _site_in_scope, _today
@@ -235,6 +236,7 @@ async def list_checks(project_id: uuid.UUID | None = None, site_id: uuid.UUID | 
 
 
 @router.post("/checks", status_code=201)
+@once("start_quality_check")
 async def start_check(body: CheckIn, auth: AuthorizationContext = Depends(get_auth_context),
                       conn: AsyncConnection = Depends(get_db_conn),
                       object_storage: ObjectStoragePort = Depends(get_object_storage)):
@@ -331,6 +333,7 @@ async def list_cubes(project_id: uuid.UUID | None = None, site_id: uuid.UUID | N
 
 
 @router.post("/cubes", status_code=201)
+@once("add_cube_test")
 async def add_cube(body: CubeIn, auth: AuthorizationContext = Depends(get_auth_context),
                    conn: AsyncConnection = Depends(get_db_conn),
                    object_storage: ObjectStoragePort = Depends(get_object_storage)):

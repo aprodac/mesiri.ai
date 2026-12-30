@@ -360,6 +360,30 @@ async def test_an_already_rendered_pdf_with_a_summary_is_not_rendered_again(send
     assert send_world["rendered"] == [] and ai.prompts == []
 
 
+async def test_a_drafts_pdf_is_never_sent_once_the_report_is_confirmed(send_world):
+    """BE-43: it was made before the report was confirmed, whether or not the AI answers now."""
+    _Repo.report["rendered_object_key"] = f"dpr/r/v{dpr_repo_module.DRAFT_PDF_SUFFIX}"
+    _Repo.report["narrative_summary"] = "Already there."
+    assert await _send(DprSummaryWriter(_FakeAI("unused"))) == 1
+    assert send_world["rendered"] == ["Already there."]
+
+
+async def test_a_drafts_pdf_has_its_own_name():
+    class _Renderer:
+        async def render_pdf(self, html):
+            return b"%PDF"
+
+    class _Storage:
+        async def put_object(self, key, data, content_type=None):
+            self.key = key
+
+    for draft, end in ((True, "/v-draft.pdf"), (False, "/v.pdf")):
+        key = await render_module.render_and_store_version(
+            renderer=_Renderer(), object_storage=_Storage(), daily_report_id="r", version_id="v", code=None,
+            payload=SITE_PAYLOAD, draft=draft)
+        assert key.endswith(end)
+
+
 # --- the render cron ------------------------------------------------------------
 
 

@@ -16,6 +16,7 @@ import { localIsoDate } from '@/lib/site-day'
 import { VendorLink } from '@/components/vendors/vendor-parts'
 import { PayVendorDialog } from '@/components/vendors/vendor-dialogs'
 import { AdvanceDialog, BillDialog, DecideDialog, MeasureDialog, ReleaseDialog, WorkOrderDialog } from '@/components/subcontracts/dialogs'
+import { LinkedDocuments } from '@/components/documents/linked-documents'
 import { Progress3 } from '@/components/subcontracts/parts'
 import { useAuth } from '@/lib/AuthContext'
 import { useReadOnly } from '@/lib/trial'
@@ -38,7 +39,7 @@ import { ActionIcon } from '@/components/page/action-button'
 // held, recovered and deducted; advance, retention, pay; the subcontractor's team from attendance; history. Send the
 // work order on WhatsApp; print it.
 
-type Tab = 'work' | 'measured' | 'bills' | 'team' | 'history'
+type Tab = 'work' | 'measured' | 'bills' | 'team' | 'papers' | 'history'
 
 export default function WorkOrderPage() {
   const { id = '' } = useParams()
@@ -96,6 +97,7 @@ export default function WorkOrderPage() {
     { value: 'measured', label: 'Measured', count: proposed.length || undefined },
     { value: 'bills', label: 'Bills', count: waiting.length || undefined, hide: !money },
     { value: 'team', label: 'Team on site' },
+    { value: 'papers', label: 'Papers' },
     { value: 'history', label: 'History' },
   ]
   const company = me?.organization_name ?? 'Mesiri'
@@ -328,6 +330,10 @@ export default function WorkOrderPage() {
             {team.isSuccess && !team.data.length && <li className="px-3 py-6 text-center text-muted-foreground">No attendance at this site in the last 30 days.</li>}
           </ul>
         </section>
+      )}
+
+      {tab === 'papers' && (
+        <section className="rounded-xl border bg-card p-4"><LinkedDocuments projectId={wo.project_id} link={{ work_order_id: wo.id }} folder="work_order" title="Signed work order and drawings" /></section>
       )}
 
       {tab === 'history' && (

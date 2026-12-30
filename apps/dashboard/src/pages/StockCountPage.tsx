@@ -162,7 +162,7 @@ function CountSheet({ id }: { id: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">{c.ref} · {c.site_name}</h2>
-          <p className="text-xs text-muted-foreground">Book frozen {c.created_at.slice(0, 10)} · {c.counts.counted} of {c.counts.lines} counted{money && c.counts.differing ? ` · net ${rupees(c.net_value)}, total off ${rupees(c.gross_value)}` : ''}</p>
+          <p className="text-xs text-muted-foreground">Book frozen {new Date(c.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {c.counts.counted} of {c.counts.lines} counted{money && c.counts.differing ? ` · net ${rupees(c.net_value)}, total off ${rupees(c.gross_value)}` : ''}</p>
         </div>
         {c.status === 'approved' && <span className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"><CheckCircle2 className="size-4" /> Approved by {c.approved_by_name}</span>}
       </div>

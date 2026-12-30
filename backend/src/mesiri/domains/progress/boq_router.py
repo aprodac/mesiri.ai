@@ -49,8 +49,10 @@ from mesiri.domains.progress.boq import (
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared.modules import require_module
 from mesiri.http.activity import saves_nothing
+from mesiri.infrastructure.objectstorage.dependency import get_object_storage
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 from mesiri.infrastructure.postgres.repositories.boq import PostgresBoqRepository
+from mesiri_contracts.common.storage import ObjectStoragePort
 
 router = APIRouter(
     prefix="/projects/{project_id}/boq",
@@ -719,16 +721,19 @@ class BoqImportFile(BaseModel):
     file_name: str | None = None
 
 
-def _sheet(body: BoqImportFile):
+def _bytes(body: BoqImportFile) -> bytes:
     import base64
     import binascii
 
-    from mesiri.domains.progress.boq_import import ImportFileError, read_sheet
-
     try:
-        data = base64.b64decode(body.file_base64, validate=True)
+        return base64.b64decode(body.file_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise HTTPException(status_code=422, detail="The file could not be read. Choose it again.") from exc
+
+
+def _sheet(data: bytes):
+    from mesiri.domains.progress.boq_import import ImportFileError, read_sheet
+
     try:
         return read_sheet(data)
     except ImportFileError as exc:
@@ -756,19 +761,25 @@ async def boq_import_preview(project_id: uuid.UUID, body: BoqImportFile,
     from mesiri.domains.progress.boq_import import preview
 
     await _scope(project_id, auth, conn)
-    return await preview(conn, auth.organization_id, project_id, auth.user_id, _sheet(body))
+    return await preview(conn, auth.organization_id, project_id, auth.user_id, _sheet(_bytes(body)))
 
 
 @router.post("/import")
 async def boq_import(project_id: uuid.UUID, body: BoqImportFile,
                      auth: AuthorizationContext = Depends(get_auth_context),
-                     conn: AsyncConnection = Depends(get_db_conn)):
+                     conn: AsyncConnection = Depends(get_db_conn),
+                     object_storage: ObjectStoragePort = Depends(get_object_storage)):
     """Import the sheet: sections, lines with their rates, and the sections' dates and links for the schedule.
-    Lines already in the BOQ are left as they are, so it is safe to run again."""
+    Lines already in the BOQ are left as they are, so it is safe to run again.
+    DOC-03: the sheet itself is kept in the project's documents (BOQ & estimate); ``source_document_id`` names it."""
+    from mesiri.domains.documents.router import keep_source
     from mesiri.domains.progress.boq_import import run
 
     await _scope(project_id, auth, conn)
-    return await run(conn, auth.organization_id, project_id, auth.user_id, _sheet(body))
+    data = _bytes(body)
+    report = await run(conn, auth.organization_id, project_id, auth.user_id, _sheet(data))
+    kept = await keep_source(conn, auth, object_storage, project_id, data, body.file_name, "boq")
+    return {**report, "source_document_id": str(kept) if kept else None}
 
 
 class DraftLine(BaseModel):
