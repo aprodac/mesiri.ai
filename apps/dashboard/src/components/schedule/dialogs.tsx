@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { addDays, plural, shortDay, type Activity, type ScheduleChange } from '@/lib/schedule'
+import { addDays, plural, quickPlanDays, shortDay, type Activity, type ScheduleChange } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 import { DatePicker } from '@/components/ui/date-picker'
 
@@ -82,6 +82,7 @@ export function QuickPlanDialog({
   onOpenChange,
   activities,
   defaultStart,
+  handover,
   saving,
   onSubmit,
 }: {
@@ -89,18 +90,26 @@ export function QuickPlanDialog({
   onOpenChange: (o: boolean) => void
   activities: Activity[]
   defaultStart: string
+  handover: string | null
   saving: boolean
   onSubmit: (start: string, items: { id: string; days: number }[]) => void
 }) {
   const [start, setStart] = React.useState(defaultStart)
   const [days, setDays] = React.useState<Record<string, number>>({})
   const [picked, setPicked] = React.useState<Record<string, boolean>>({})
+  const [touched, setTouched] = React.useState(false)
   React.useEffect(() => {
     if (!open) return
     setStart(defaultStart)
-    setDays(Object.fromEntries(activities.map((a) => [a.id, a.duration ?? (a.milestone ? 0 : 7)])))
+    setTouched(false)
+    setDays(quickPlanDays(activities, defaultStart, handover))
     setPicked(Object.fromEntries(activities.map((a) => [a.id, !a.start])))
-  }, [open, activities, defaultStart])
+  }, [open, activities, defaultStart, handover])
+  // Another start day shares the time out again, until a length was typed.
+  const begin = (v: string) => {
+    setStart(v)
+    if (!touched) setDays(quickPlanDays(activities, v, handover))
+  }
   const chosen = activities.filter((a) => picked[a.id])
   const total = chosen.reduce((n, a) => n + (days[a.id] ?? 0), 0)
   const finish = chosen.length ? addDays(start, Math.max(total - 1, 0)) : start
@@ -108,14 +117,14 @@ export function QuickPlanDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><ListOrdered className="size-4" /> Quick plan <Hint title="Quick plan" text="The sections go one after another from the start day, each linked to the one before it, so a delay moves the rest. Days per section: 0 makes a milestone. Unticked ones keep their dates. Fine-tune later by dragging the bars." /></DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><ListOrdered className="size-4" /> Quick plan <Hint title="Quick plan" text="The sections go one after another from the start day, each linked to the one before it, so a delay moves the rest. The days to the handover are shared out by each section's part of the BOQ's value. Days per section: 0 makes a milestone. Unticked ones keep their dates. Fine-tune later by dragging the bars." /></DialogTitle>
           <DialogDescription className="sr-only">Put the sections one after another from a start day.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-sm">
           <div className="flex items-end gap-3">
             <div className="flex flex-col gap-1">
               <Label htmlFor="qp-start" className="text-xs">Work starts</Label>
-              <DatePicker id="qp-start" value={start} onChange={(v) => setStart(v)} className="w-44" />
+              <DatePicker id="qp-start" value={start} onChange={begin} className="w-44" />
             </div>
             <p className="pb-2 text-muted-foreground">Finishes about <strong className="text-foreground">{shortDay(finish)}</strong> ({plural(total, 'day')})</p>
           </div>
@@ -126,7 +135,10 @@ export function QuickPlanDialog({
                 <span className="w-6 text-xs text-muted-foreground tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{a.name}{a.start && <span className="ml-1 text-xs text-muted-foreground">(has dates)</span>}</span>
                 {days[a.id] === 0 && <Diamond className="size-3 fill-current text-foreground" />}
-                <input type="number" min={0} max={1000} value={days[a.id] ?? 7} onChange={(e) => setDays((d) => ({ ...d, [a.id]: Math.max(0, Number(e.target.value) || 0) }))} className="w-16 rounded-md border bg-background px-2 py-1 text-right tabular-nums" aria-label={`Days for ${a.name}`} />
+                <input type="number" min={0} max={1000} value={days[a.id] ?? 7} onChange={(e) => {
+                    setTouched(true)
+                    setDays((d) => ({ ...d, [a.id]: Math.max(0, Number(e.target.value) || 0) }))
+                  }} className="w-16 rounded-md border bg-background px-2 py-1 text-right tabular-nums" aria-label={`Days for ${a.name}`} />
                 <span className="w-8 text-xs text-muted-foreground">days</span>
               </li>
             ))}

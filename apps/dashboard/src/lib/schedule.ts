@@ -48,6 +48,8 @@ export interface Activity {
   work_orders: { id: string; ref: string; vendor: string }[]
   lines: ScheduleLine[]
   sort_order: number
+  /** Its share of the priced work, 0 to 1; only for those who plan, null with no price. */
+  work_share?: number | null
 }
 
 export interface ScheduleProject {
@@ -273,4 +275,32 @@ export function shortDay(iso: string | null | undefined, today?: string): string
 export function plural(n: number, word: string): string {
   if (n === 1) return `${n} ${word}`
   return `${n} ${/[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`}`
+}
+
+const USUAL_DAYS = 7
+
+/** UX-83: Quick plan's first days. Sections that have a length keep it; the rest share the time left to the handover by
+ *  their share of the priced work (one with no price gets a week). No handover, or no time left: a week each on average. */
+export function quickPlanDays(activities: Activity[], start: string, handover: string | null): Record<string, number> {
+  const fixed = (a: Activity) => a.duration ?? (a.milestone ? 0 : a.work_share ? null : USUAL_DAYS)
+  const days: Record<string, number> = {}
+  const open = activities.filter((a) => {
+    const n = fixed(a)
+    if (n !== null) days[a.id] = n
+    return n === null
+  })
+  const taken = activities.filter((a) => !a.start).reduce((n, a) => n + (days[a.id] ?? 0), 0)
+  const left = handover ? daysBetween(start, handover) + 1 - taken : 0
+  const pool = left >= open.length ? left : open.length * USUAL_DAYS
+  const sum = open.reduce((n, a) => n + (a.work_share ?? 0), 0)
+  // Rounded on the running total, so the days add up to the pool exactly and each has at least one.
+  let share = 0
+  let used = 0
+  open.forEach((a, i) => {
+    share += (a.work_share ?? 0) / sum
+    const upTo = Math.min(pool - (open.length - 1 - i), Math.max(used + 1, Math.round(pool * share)))
+    days[a.id] = upTo - used
+    used = upTo
+  })
+  return days
 }

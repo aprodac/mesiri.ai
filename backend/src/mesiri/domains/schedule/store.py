@@ -248,6 +248,17 @@ async def load(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, tod
             "summary": summary}
 
 
+async def work_shares(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID) -> dict[Any, float]:
+    """UX-83: each section's share of the priced work, 0 to 1 (Quick plan's days). Sections with no price are left
+    out. Not part of ``load``: that also feeds the client's page and the reports, and a share says something of money."""
+    worth: dict[Any, Decimal] = defaultdict(Decimal)
+    for line in await _lines(conn, org, project_id):
+        value = line_amounts({"planned_quantity": line["planned_quantity"], "client_rate": line["client_rate"]})
+        worth[line["work_package_id"]] += Decimal(value["contract_value"] or 0)
+    total = sum(worth.values(), Decimal(0))
+    return {k: round(float(v / total), 6) for k, v in worth.items() if v > 0} if total else {}
+
+
 # -- writes -----------------------------------------------------------------------------------------------------------
 
 async def section(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, section_id: uuid.UUID) -> dict | None:

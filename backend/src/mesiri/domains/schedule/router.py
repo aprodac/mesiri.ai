@@ -268,6 +268,7 @@ async def get_schedule(project_id: uuid.UUID, auth: AuthorizationContext = Depen
     sched = await store.load(conn, auth.organization_id, project_id, await _today(conn, auth))
     sched["project"] = _project_out(sched["project"])
     sched["can_edit"] = _may_edit(auth)
+    await _add_shares(conn, auth, project_id, sched)
     return _iso(sched)
 
 
@@ -314,11 +315,20 @@ async def create_activity(project_id: uuid.UUID, body: ActivityCreate,
     return await _respond(conn, auth, project_id, moved=[], focus=new_id)
 
 
+async def _add_shares(conn: AsyncConnection, auth: AuthorizationContext, project_id: uuid.UUID, sched: dict) -> None:
+    """UX-83: ``work_share`` on each activity, only for those who plan (the money roles)."""
+    if sched["can_edit"]:
+        shares = await store.work_shares(conn, auth.organization_id, project_id)
+        for a in sched["activities"]:
+            a["work_share"] = shares.get(a["id"])
+
+
 async def _respond(conn: AsyncConnection, auth: AuthorizationContext, project_id: uuid.UUID, *,
                    moved: list[dict], focus: uuid.UUID | None, saved: bool = True, finish_before: Any = None) -> dict:
     sched = await store.load(conn, auth.organization_id, project_id, await _today(conn, auth))
     sched["project"] = _project_out(sched["project"])
     sched["can_edit"] = _may_edit(auth)
+    await _add_shares(conn, auth, project_id, sched)
     after = sched["summary"]["planned_finish"]
     return _iso({"saved": saved, "focus": focus, "moved": moved,
                  "finish_moves": (after - finish_before).days if after and finish_before else 0,
