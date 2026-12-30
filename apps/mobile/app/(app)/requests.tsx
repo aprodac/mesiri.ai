@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react-native'
@@ -11,7 +11,7 @@ import { kept } from '../../src/lib/kept'
 import { Button, Card, CategoryTile, Label, Loading, Notice, PageHero, Screen, SectionHead, StateMark, TimeChip } from '../../src/components/ui'
 import { colors, family, font, space } from '../../src/theme'
 
-// What this site asked for, and the office's answer. Asking is by voice (Mesiri's ask_for_material).
+// What this site asked for, and the office's answer; a tap opens one (MOB-40). Asking is by voice (Mesiri's ask_for_material).
 
 /** A request's status in the cue system: waiting = the waiting mark; ordered / sent = ANSWERED (solid blueprint);
  * received = done; not approved = brick; cancelled = outlined. */
@@ -62,7 +62,7 @@ export default function Requests() {
                 const st = STATUS[r.status] ?? STATUS.waiting
                 const word = (t.status[r.status] ?? r.status).toUpperCase()
                 return (
-                  <View key={r.id} style={[styles.row, i > 0 && styles.line]}>
+                  <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/request/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}>
                     <CategoryTile cat="material" size={36} />
                     <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                       <Text style={styles.ref}>
@@ -74,7 +74,7 @@ export default function Requests() {
                       {st.chip ? <TimeChip urgency={st.chip} label={word} /> : <Label style={{ color: st.mark === 'done' ? colors.done : colors.blueprint }}>{word}</Label>}
                     </View>
                     {st.mark ? <StateMark state={st.mark} /> : null}
-                  </View>
+                  </Pressable>
                 )
               })}
             </Card>

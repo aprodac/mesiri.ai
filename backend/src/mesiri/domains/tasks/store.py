@@ -221,8 +221,9 @@ async def events(conn: AsyncConnection, org: uuid.UUID, task_id: uuid.UUID) -> l
 async def listing(conn: AsyncConnection, org: uuid.UUID, *, project_ids: set[uuid.UUID] | None,
                   project_id: uuid.UUID | None, site_id: uuid.UUID | None, statuses: tuple[str, ...],
                   assignee_user_id: uuid.UUID | None, assignee_vendor_id: uuid.UUID | None,
-                  q: str | None, limit: int, kind: str | None = None) -> list[dict]:
-    """Tasks of the company in these statuses (the caller filters by site scope and due day)."""
+                  q: str | None, limit: int, kind: str | None = None, given_by: uuid.UUID | None = None) -> list[dict]:
+    """Tasks of the company in these statuses (the caller filters by site scope and due day). ``given_by``: the ones
+    this person gave, not the ones they keep for themselves."""
     where = ["t.organization_id = :org", "t.status = ANY(:statuses)"]
     params: dict[str, Any] = {"org": org, "statuses": list(statuses), "limit": limit}
     if project_ids is not None:
@@ -233,6 +234,9 @@ async def listing(conn: AsyncConnection, org: uuid.UUID, *, project_ids: set[uui
         if value is not None:
             where.append(f"t.{key} = :{key}")
             params[key] = value
+    if given_by is not None:
+        where.append("t.created_by = :given_by AND t.assignee_user_id IS DISTINCT FROM :given_by")
+        params["given_by"] = given_by
     if q:
         where.append("(t.title ILIKE :q OR t.notes ILIKE :q OR t.assignee_team ILIKE :q)")
         params["q"] = f"%{q}%"

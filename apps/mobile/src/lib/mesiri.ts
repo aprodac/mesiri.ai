@@ -180,12 +180,22 @@ export interface MaterialRequest {
   status: RequestStatus
   decision_note: string | null
   created_at: string
-  lines: { id: string; material: string; quantity: string; unit_name: string; unit: string }[]
+  lines: { id: string; material_id: string; unit_id: string; material: string; quantity: string; unit_name: string; unit: string }[]
+  may_cancel?: boolean
+  may_edit?: boolean
+  may_reopen?: boolean
   orders: { id: string; ref: string; vendor_name: string; status: string }[]
 }
 
 export const fetchRequests = (projectId: string, siteId: string) =>
   get<{ items: MaterialRequest[] }>('/procurement/requests', { status: 'all', project_id: projectId, site_id: siteId })
+
+/** MOB-40: one request, and what the person who asked may still do with it. */
+export const requestQuery = (id: string) => ({ queryKey: ['requests', 'one', id], queryFn: () => get<MaterialRequest & { project_name: string }>(`/procurement/requests/${id}`) })
+export const takeBackRequest = (id: string) => request<unknown>('POST', `/procurement/requests/${id}/cancel`, { json: {} })
+export const bringBackRequest = (id: string) => request<unknown>('POST', `/procurement/requests/${id}/reopen`, { json: {} })
+/** The lines replace the ones there: a line left out is taken off. */
+export const changeRequest = (id: string, lines: { id: string; material_id: string; unit_id: string; quantity: string }[]) => request<unknown>('PATCH', `/procurement/requests/${id}`, { json: { lines } })
 
 // ── Mesiri: the same assistant as WhatsApp (the dashboard's Tell Mesiri door) ──
 

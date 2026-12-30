@@ -231,6 +231,7 @@ async def list_tasks(
     project_id: uuid.UUID | None = None,
     site_id: uuid.UUID | None = None,
     assignee: str | None = Query(default=None, description="'me', a person's id or a subcontractor's id"),
+    given_by: Literal["me"] | None = None,  # plain: the approvals inbox calls this from Python, where Query() is truthy
     status: str | None = Query(default=None, description="open, doing, blocked, done, cancelled, or 'live' (the "
                                                          "first three, the default) or 'all'; several with commas"),
     due: Literal["overdue", "today", "week"] | None = None,
@@ -240,7 +241,8 @@ async def list_tasks(
     auth: AuthorizationContext = Depends(get_auth_context),
     conn: AsyncConnection = Depends(get_db_conn),
 ):
-    """Tasks, late first, then by due day. Default: the ones still waiting on someone (open, doing, blocked)."""
+    """Tasks, late first, then by due day. Default: the ones still waiting on someone (open, doing, blocked).
+    ``given_by=me``: the ones this person gave to someone else (MOB-38)."""
     if project_id is not None and not _project_in_scope(auth, project_id):
         raise HTTPException(status_code=403, detail="Not authorized for this project")
     statuses = _statuses(status)
@@ -256,7 +258,7 @@ async def list_tasks(
     scope = None if auth.project_scope.grants_all_org_projects else set(auth.project_scope.project_ids)
     rows = await store.listing(conn, auth.organization_id, project_ids=scope, project_id=project_id, site_id=site_id,
                                statuses=statuses, assignee_user_id=user_id, assignee_vendor_id=vendor_id, q=_clean(q),
-                               limit=limit, kind=kind)
+                               limit=limit, kind=kind, given_by=auth.user_id if given_by else None)
     today = await _today(conn, auth)
     rows = [r for r in rows if _visible(auth, r) and _due_fits(r, due, today)]
     rows.sort(key=lambda r: logic.sort_key(r, today))

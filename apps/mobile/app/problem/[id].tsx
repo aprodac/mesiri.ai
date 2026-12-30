@@ -4,16 +4,18 @@ import { useLocalSearchParams } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
 import { words } from '../../src/lib/day'
-import { useSite } from '../../src/lib/session'
+import { isOffice } from '../../src/lib/approvals'
+import { useSession, useSite } from '../../src/lib/session'
 import { ISSUE_TYPES, SEVERITIES } from '../../src/lib/issue-kinds'
-import { correctIssue, openIssuesQuery, resolveIssue, type Issue } from '../../src/lib/work'
+import { correctIssue, leaveIssue, openIssuesQuery, resolveIssue, seeIssue, type Issue } from '../../src/lib/work'
 import { useShortDate } from '../../src/components/WorkRows'
-import { Decision } from '../../src/components/Decision'
+import { Decision, type Choice } from '../../src/components/Decision'
 import { Field, Input, SaveBar } from '../../src/components/FormBits'
 import { BackHeader, Button, Chip, Label, Loading, Notice, Screen } from '../../src/components/ui'
 import { font, space } from '../../src/theme'
 
 // WEB-98: "Correct it" changes its words, kind or how bad it is while it is open.
+// MOB-39: the office can say it has seen it (it stays open), or close it unfixed with the reason.
 // MOB-18: one open problem, and "Fixed" with what was done (the dashboard's own POST /progress/issues/{id}/resolve).
 
 export default function ProblemPage() {
@@ -22,6 +24,7 @@ export default function ProblemPage() {
   const date = useShortDate()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { current } = useSite()
+  const { me } = useSession()
   const list = useQuery({ ...openIssuesQuery(current?.project.id ?? '', current?.site.id ?? ''), enabled: !!current })
   const found = list.data?.find((x) => x.id === id)
   const [held, setHeld] = React.useState<Issue | null>(null)
@@ -35,6 +38,18 @@ export default function ProblemPage() {
     for (const k of ['issues', 'site-day', 'schedule']) void client.invalidateQueries({ queryKey: [k] })
     return { status: 'answered' as const, answer: null }
   }
+  const seen = issue?.status.toUpperCase() === 'ACKNOWLEDGED'
+  const choices: Choice[] = !found
+    ? []
+    : [
+        ...(isOffice(me?.role)
+          ? [
+              { id: 'leave', label: t.work.wontFix, kind: 'secondary' as const, words: { ask: t.work.whyNotFix, need: true, ready: [] }, run: (why: string) => leaveIssue(id, why) },
+              ...(seen ? [] : [{ id: 'seen', label: t.work.markSeen, kind: 'secondary' as const, run: () => seeIssue(id) }]),
+            ]
+          : []),
+        { id: 'fixed', label: t.work.fixed, kind: 'accent', words: { ask: t.work.howFixed, need: false, ready: [] }, run: (what) => resolveIssue(id, what) },
+      ]
   const name = (x: { en: string; ml: string }) => (lang === 'ml' ? x.ml : x.en)
   return (
     <Screen>
@@ -69,6 +84,7 @@ export default function ProblemPage() {
               <Label>
                 {t.severity}: {words(issue.severity)} · {t.work.since(date(issue.occurred_at))}
               </Label>
+              {seen ? <Label>{t.work.seen}</Label> : null}
               {found ? <Button kind="secondary" label={t.correctIt} onPress={() => setEdit({ issue_type: found.issue_type.toUpperCase(), severity: found.severity.toUpperCase(), narrative: found.narrative ?? '' })} /> : null}
             </>
           ) : null}
@@ -77,7 +93,7 @@ export default function ProblemPage() {
           <SaveBar save={saveEdit} check={() => (edit.narrative.trim().length < 2 ? t.describeProblem : null)} />
         ) : (
         <Decision
-          choices={found ? [{ id: 'fixed', label: t.work.fixed, kind: 'accent', words: { ask: t.work.howFixed, need: false, ready: [] }, run: (what) => resolveIssue(id, what) }] : []}
+          choices={choices}
           stale={['issues', 'site-day', 'schedule']}
           back="/work"
         />

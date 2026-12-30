@@ -31,16 +31,23 @@ export default function TaskPage() {
   const task = one.data ?? found ?? held
   const due = useDue(todayFor(me))
   const w = t.work
+  // MOB-38: the person who gave it follows it up: done, or not needed any more.
+  const others = !!one.data && !!me && one.data.assignee_user_id !== me.user_id
   const choices: Choice[] = !found
     ? []
-    : [
+    : others
+      ? [
+          ...(one.data?.may.cancel ? [{ id: 'cancel', label: w.cancel, kind: 'secondary' as const, words: { ask: w.cancelWhy, need: false, ready: [] }, run: (why: string) => moveTask(id, 'cancelled', why) }] : []),
+          { id: 'done', label: t.taskDone, kind: 'accent', run: () => moveTask(id, 'done') },
+        ]
+      : [
         ...(found.status !== 'blocked' ? [{ id: 'stuck', label: w.stuck, kind: 'secondary' as const, words: { ask: w.stuckWhy, need: true, ready: w.whyStuck }, run: (why: string) => moveTask(id, 'blocked', why) }] : []),
         ...(found.status !== 'doing' ? [{ id: 'start', label: w.start, kind: 'secondary' as const, run: () => moveTask(id, 'doing') }] : []),
         { id: 'done', label: t.taskDone, kind: 'accent', run: () => moveTask(id, 'done') },
       ]
   return (
     <Screen>
-      <BackHeader cat={task?.kind === 'snag' ? 'problem' : 'work'} title={task?.kind === 'snag' ? w.snag : w.tasks} subtitle={task ? [task.ref, task.project_name, task.site_name].filter(Boolean).join(' · ') : undefined} />
+      <BackHeader cat={task?.kind === 'snag' ? 'problem' : 'work'} title={task?.kind === 'snag' ? w.snag : others ? t.give.task : w.tasks} subtitle={task ? [task.ref, task.project_name, task.site_name].filter(Boolean).join(' · ') : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {list.isLoading && one.isLoading ? <Loading label={t.loading} /> : null}
@@ -52,6 +59,7 @@ export default function TaskPage() {
               {task.status === 'blocked' && task.blocked_reason ? <Notice text={`${w.stuck}: ${task.blocked_reason}`} /> : null}
               {task.notes ? <Text style={font.body}>{task.notes}</Text> : null}
               {task.place_name ? <Label>{task.place_name}</Label> : null}
+              {others ? <Label>{task.assigned_to ? w.forWhom(task.assigned_to) : w.nobody}</Label> : null}
               {task.created_by_name ? <Label>{t.givenBy(task.created_by_name)}</Label> : null}
               {one.data ? <TaskHistory events={one.data.history} /> : null}
               {one.data?.may.comment ?? !!found ? <TaskAnswer task={task} /> : null}

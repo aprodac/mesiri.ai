@@ -403,3 +403,17 @@ async def test_an_answer_sent_twice_from_the_phone_is_kept_once(client, co):
              for _ in range(2)]
     history = (await client.get(f"/tasks/{tid}", headers=co["arun"])).json()["history"]
     assert codes == [201, 200] and [e["text"] for e in history].count("Tiles are short") == 1
+
+
+async def test_the_tasks_i_gave_to_others(client, co):
+    """MOB-38: what I gave and is still open; not my own, not what others gave, not what is done."""
+    async def given(who):
+        return {t["id"] for t in (await client.get("/tasks?given_by=me", headers=co[who])).json()["items"]}
+
+    to_arun = (await _give(client, co, assignee="arun")).json()["id"]
+    own = (await _give(client, co, assignee="pm")).json()["id"]
+    done = (await _give(client, co, assignee="arun")).json()["id"]
+    assert (await client.post(f"/tasks/{done}/status", json={"status": "done"}, headers=co["arun"])).status_code == 200
+    mine = await given("pm")
+    assert to_arun in mine and own not in mine and done not in mine
+    assert to_arun not in await given("arun")
