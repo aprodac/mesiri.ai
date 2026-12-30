@@ -888,9 +888,15 @@ class ApiAgent:
         open_sizes = [n for n in (size_open or []) if any(
             e is not None and e.idempotency_key == n.get("key") and SIZE_UNKNOWN.search(e.summary) for e in waiting)]
         taken_need = next((n for n in open_sizes if answers_size(text, n)), None)
+        taken_size: tuple[Decimal, str] | None = None  # WA-288: "2 ton" for a size asked in kg: (2000, the line)
+        size_refused = ""
+        if taken_need is not None and (count := size_answer(text, taken_need)) is not None:
+            taken_size, size_refused = await size_in_other_unit(client, text, count, taken_need)
+            if size_refused:  # a unit the code cannot turn into the one asked: never taken as that one
+                taken_need = None
         code_lines: dict[tuple[str, str], str] = {}  # [232]: (material, from unit) -> the line the code drew
         size_unknown: list[bool] = []  # WA-268: the model read "I don't know the size" in their words
-        dropped = "" if taken_need is not None or answers_question(text, open_question) else str(
+        dropped = "" if taken_need is not None or size_refused or answers_question(text, open_question) else str(
             (open_question or {}).get("question") or " / ".join((open_question or {}).get("options") or []))
         decides_site = places is not None and (len(places.sites) > 1 or len(places.projects) > 1)
         tz = ZoneInfo(timezone or "Asia/Kolkata")
@@ -1505,6 +1511,11 @@ class ApiAgent:
                     str(body.get("size_unit_id") or ""))
                 if check.get("error"):
                     return ToolOutcome(content={"error": check["error"]})
+                if (in_stock := _decimal(check.get("in_stock"))) is not None and in_stock >= 1:
+                    # WA-288: kept in the stock unit, so the waiting line ("= 2000 kg") and the admin's request read
+                    # it right. Under one stock unit the three decimals would lose too much: left as said.
+                    size = body["one_unit_equals"] = float(in_stock)
+                    body.pop("size_unit_id", None)
                 if not may_set_sizes and is_uuid(material_id) and size is not None:
                     # WA-166: only an admin or a project manager sets a size for the company (a Save of it was refused
                     # for everyone else, so their line was refused again). Their size converts their own lines.
@@ -1801,6 +1812,7 @@ class ApiAgent:
             asked_sizes = "; ".join(size_question(n, "english") for n in open_sizes[:3])
             system += (f"\n\nA size you asked is still open ({asked_sizes}). If this message says they do not know it, "
                        f"in any words, call `{SIZE_NOT_KNOWN}` and nothing else. This note is for you only.")
+            system += f" {size_refused}" if size_refused else ""
         messages =[*(history or []), ChatMessage(role="user", text=text)]
         extra = {"capability": self._capability} if self._capability and _takes(self._provider, "capability") else {}
 
@@ -1870,6 +1882,8 @@ class ApiAgent:
             # "1 load = 200 nos": when the stock unit is the load, the size stored is how many LOADS one no is (1/200).
             stored = (Decimal(1) / count).quantize(Decimal("0.0000001")) if stock_bigger else count
             line = f"📏 1 {taken_need['big']} {taken_need['material']} = {_amount(count)} {taken_need['small']}"
+            if taken_size is not None:
+                stored, line = taken_size
             code_lines[(str(taken_need["material_id"]), str(taken_need["from_unit_id"]))] = line
             outcome = await handler(CONVERSION_TOOL, {
                 "material_id": taken_need["material_id"], "from_unit_id": taken_need["from_unit_id"],
@@ -2787,6 +2801,7 @@ SIZE_WAY_OUT = {
     "hindi": "ठीक है। साइज़ पता चले तब बता दीजिए, या {q} {u} में सेव कर दीजिए (इस सामान का स्टॉक नहीं है, इसलिए {u} में गिना जाएगा)।",
 }
 _NUMBERS_IN = re.compile(r"\d+(?:\.\d+)?")
+_NUMBER_WITH_WORD = re.compile(r"(\d+(?:\.\d+)?)\s*([^\W\d_]+[^\s\d.,!?]*)")
 _RANGE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:-|–|to|മുതൽ)\s*(\d+(?:\.\d+)?)")
 
 
@@ -2822,6 +2837,38 @@ def size_answer(text: str, need: dict[str, Any]) -> Decimal | None:
         found = [n for n in found if n != 1] or found[:1]
     distinct = set(found)
     return next(iter(distinct)) if len(distinct) == 1 and next(iter(distinct)) > 0 else None
+
+
+async def size_in_other_unit(client: ApiClient, text: str, count: Decimal,
+                             need: dict[str, Any]) -> tuple[tuple[Decimal, str] | None, str]:
+    """WA-288 (live, 13 Nov: "1 Numbers Steel = how many Kilograms?" answered "2 ton" was prepared as 2 kg): the unit
+    said right after the number, when it is not the one asked. Returns ``(taken, refused)``:
+
+    - no unit, or the one asked: (None, ""), the number is taken as before;
+    - another unit a standard measure converts: ((size in the stock unit, the line to show), "");
+    - any other unit: (None, a note for the model), and the size stays open."""
+    ranged = _RANGE.search(text)
+    wanted = Decimal(ranged.group(2)) if ranged is not None else count
+    word = next((m.group(2) for m in _NUMBER_WITH_WORD.finditer(text.casefold()) if Decimal(m.group(1)) == wanted), "")
+    if not word:
+        return None, ""
+    units = await _units(client)
+    said, asked = resolve_unit(units, word), resolve_unit(units, need.get("small"))
+    if said is None and not unit_rank(word):  # "200 undakum": a word, not a unit
+        return None, ""
+    if asked is None or (said is not None and said["id"] == asked["id"]):
+        return None, ""
+    if said is not None and not need.get("stock_bigger"):
+        check = await size_check(client, str(need["material_id"]), str(need["from_unit_id"]), count,
+                                 size_unit_id=str(said["id"]))
+        in_stock = _decimal(check.get("in_stock"))
+        if in_stock is not None and in_stock >= 1:
+            return (in_stock, check["line"]), ""
+        if check.get("error"):
+            return None, check["error"]
+    return None, (f"They gave the size in \"{word}\", which the code cannot turn into {need.get('small')}. Nothing was "
+                  f"taken: never use their number as {need.get('small')}. Say in one short line that the size is needed "
+                  f"in {need.get('small')}.")
 
 
 def answers_size(text: str, need: dict[str, Any], their_unit_words: str = "") -> bool:
