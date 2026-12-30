@@ -30,6 +30,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
 from mesiri.domains.procurement import rates as rate_store
 from mesiri.domains.procurement.grn import ref as grn_ref
 from mesiri.domains.procurement.orders import _COUNTED
@@ -240,7 +241,8 @@ async def fetch_finished_orders(conn: AsyncConnection, org: uuid.UUID, *, since:
     """Per vendor, its finished orders (closed short, or everything came) in the window, with how complete each is."""
     params: dict = {"org": org, "since": since}
     sql = _scope(f"""
-        SELECT po.vendor_id, po.id, po.number, po.status, po.status_note, po.status_at, po.created_at,
+        SELECT po.vendor_id, po.id, po.number, po.status, po.status_note, {local_date_sql('po.status_at', ':org')} AS status_day,
+               {local_date_sql('po.created_at', ':org')} AS created_day,
                l.quantity,
                COALESCE((SELECT SUM(r.quantity) FROM material_receipts r WHERE r.purchase_order_line_id = l.id
                          AND {_COUNTED}), 0) AS received,
@@ -252,8 +254,8 @@ async def fetch_finished_orders(conn: AsyncConnection, org: uuid.UUID, *, since:
     orders: dict[uuid.UUID, dict] = {}
     for r in (await conn.execute(text(sql), params)).mappings().all():
         o = orders.setdefault(r["id"], {"vendor_id": str(r["vendor_id"]), "id": r["id"], "number": r["number"],
-                                        "status": r["status"], "note": r["status_note"], "status_at": r["status_at"],
-                                        "created_at": r["created_at"], "lines": [], "last_came": None})
+                                        "status": r["status"], "note": r["status_note"], "status_day": r["status_day"],
+                                        "created_day": r["created_day"], "lines": [], "last_came": None})
         o["lines"].append(min(Decimal(r["received"]) / Decimal(r["quantity"]), Decimal(1)) * 100)
         if r["last_came"] and (o["last_came"] is None or r["last_came"] > o["last_came"]):
             o["last_came"] = r["last_came"]
@@ -263,8 +265,8 @@ async def fetch_finished_orders(conn: AsyncConnection, org: uuid.UUID, *, since:
         if o["status"] == "open" and not full:
             continue  # still coming
         o["complete"] = _mean(o["lines"])
-        o["finished_on"] = (o["status_at"].date() if o["status"] == "closed" and o["status_at"]
-                            else o["last_came"] or o["created_at"].date())
+        o["finished_on"] = (o["status_day"] if o["status"] == "closed" and o["status_day"]
+                            else o["last_came"] or o["created_day"])
         out[o["vendor_id"]].append(o)
     return out
 

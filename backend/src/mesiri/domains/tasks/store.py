@@ -13,8 +13,10 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-_SELECT = """
-SELECT t.*, p.name AS project_name, s.name AS site_name,
+from mesiri.application.dpr.project_day import local_date_sql
+
+_SELECT = f"""
+SELECT t.*, {local_date_sql('COALESCE(t.started_at, t.created_at)', 't.organization_id')} AS since_day, p.name AS project_name, s.name AS site_name,
        au.full_name AS assignee_name, v.name AS assignee_vendor_name,
        NULLIF(concat_ws(' / ', lp.name, ln.name), '') AS place_name, wp.name AS activity_name, cu.full_name AS created_by_name,
        si.issue_type, si.narrative AS issue_narrative, si.status AS issue_status,
@@ -102,7 +104,7 @@ async def progress(conn: AsyncConnection, org: uuid.UUID, tasks: list[dict]) -> 
     an older revision of the line still counts), so a task never disagrees with the BOQ page. Never typed (D-T4).
 
     Not by place: counted work carries no place yet, so a task at "First Floor / R2" counts the line's work on its
-    whole site. The start day is the UTC day of ``started_at`` / ``created_at``."""
+    whole site. The start day is the company's day of ``started_at`` / ``created_at``."""
     from mesiri.domains.progress.boq_router import counted_work
     from mesiri.infrastructure.postgres.repositories.boq import PostgresBoqRepository
 
@@ -115,7 +117,7 @@ async def progress(conn: AsyncConnection, org: uuid.UUID, tasks: list[dict]) -> 
         work = await counted_work(repo, org, project_id, lines)
         for t in (t for t in on_lines if t["project_id"] == project_id):
             line = current.get(t["planned_item_id"], t["planned_item_id"])
-            since = (t.get("started_at") or t["created_at"]).date()
+            since = t["since_day"]
             mine = [w for w in work if w["line_id"] == line and w["work_date"] >= since
                     and (t.get("site_id") is None or w["site_id"] == t["site_id"])]
             done = sum((w["quantity"] for w in mine if w["quantity"] is not None), Decimal(0))

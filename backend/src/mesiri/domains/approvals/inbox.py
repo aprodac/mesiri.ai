@@ -274,7 +274,7 @@ async def ai_entries(conn: AsyncConnection, auth: AuthorizationContext, today: d
     for e in await store.others(conn, auth.organization_id, auth.user_id, rules.groups_for(auth.role), rules.WAITING):
         if not rules.can_decide(auth, e):
             continue
-        made = e["created_at"].date()
+        made = e["created_day"]
         what = rules.summary(e["lines"])
         out.append(_item("ai_entry", e["id"], f"{e['title']}: {what}" if what else e["title"],
                          f"{e['person']}, from {e['app_name'] or 'an AI app'}", since=made,

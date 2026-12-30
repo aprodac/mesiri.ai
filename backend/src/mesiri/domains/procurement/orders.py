@@ -19,6 +19,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
+
 SOON_DAYS = 2
 
 
@@ -300,11 +302,12 @@ async def set_status(conn: AsyncConnection, order_id: uuid.UUID, status: str, us
         "updated_at = now() WHERE id = :id"), {"status": status, "note": note, "user": user_id, "id": order_id})
 
 
-_SELECT = """
+_SELECT = f"""
     SELECT o.id, o.number, o.project_id, p.name AS project_name, p.location AS project_location, o.site_id,
            s.name AS site_name, o.vendor_id, v.name AS vendor_name, v.phone AS vendor_phone, v.gstin AS vendor_gstin,
            v.address AS vendor_address, o.status, o.expected_date, o.notes, o.status_note, o.their_ref,
            o.raised_over_duplicate, o.created_by, cu.full_name AS created_by_name, o.created_at, o.updated_at,
+           {local_date_sql('o.created_at', 'o.organization_id')} AS created_day,
            su.full_name AS status_by_name, o.status_at
       FROM purchase_orders o
       JOIN projects p ON p.id = o.project_id

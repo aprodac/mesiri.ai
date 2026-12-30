@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from mesiri.application.dpr.project_day import local_date_sql
 from mesiri.domains.progress.boq import line_amounts
 from mesiri.domains.schedule import logic
 from mesiri.domains.shared import clock
@@ -108,7 +109,8 @@ async def _work_orders(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.U
 async def _open_issues(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID) -> list[dict]:
     """Open site issues (hindrances) with the site and section they were reported on, newest first."""
     return [dict(r) for r in (await conn.execute(text(
-        "SELECT id, site_id, work_package_id, issue_type, severity, narrative, occurred_at FROM site_issues "
+        "SELECT id, site_id, work_package_id, issue_type, severity, narrative, occurred_at, "
+        f"{local_date_sql('occurred_at', ':org')} AS occurred_day FROM site_issues "
         "WHERE organization_id = :org AND project_id = :p AND status IN ('OPEN', 'ACKNOWLEDGED') "
         "ORDER BY occurred_at DESC"), {"org": org, "p": project_id})).mappings()]
 
@@ -130,7 +132,7 @@ ISSUES_LISTED = 3
 
 def _issues_listed(issues: list[dict], section_id: Any, site_id: Any) -> list[dict]:
     return [{"id": i["id"], "what": (i["narrative"] or i["issue_type"].replace("_", " ").lower())[:120],
-             "severity": i["severity"], "since": i["occurred_at"].date() if i["occurred_at"] else None}
+             "severity": i["severity"], "since": i["occurred_day"]}
             for i in issues if _on_section(i, section_id, site_id)][:ISSUES_LISTED]
 
 
