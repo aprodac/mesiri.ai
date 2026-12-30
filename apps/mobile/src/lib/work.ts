@@ -97,6 +97,26 @@ export const myTasksQuery = {
   queryFn: kept('tasks', () => get<{ items: Task[]; today: string }>('/tasks', { assignee: 'me' })),
 }
 
+/** One line of a task's history: given, started, stuck, done, a comment, a photo. */
+export interface TaskEvent {
+  id: string
+  kind: string
+  to_status: Task['status'] | null
+  text: string | null
+  photo_url: string | null
+  photo_is_pdf: boolean
+  created_at: string
+  actor_name: string | null
+}
+
+export interface TaskDetail extends Task {
+  history: TaskEvent[]
+  may: { move: boolean; comment: boolean }
+}
+
+/** MOB-37: one task with its history and what this person may do with it. */
+export const taskQuery = (id: string) => ({ queryKey: ['tasks', id], queryFn: kept(`task:${id}`, () => get<TaskDetail>(`/tasks/${id}`)) })
+
 export const moveTask = (id: string, status: 'doing' | 'blocked' | 'done', note?: string) => post<Task>(`/tasks/${id}/status`, { status, note: note || null })
 
 export interface Issue {

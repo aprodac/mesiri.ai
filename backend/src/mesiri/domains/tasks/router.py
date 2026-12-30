@@ -465,6 +465,7 @@ async def move_task(task_id: uuid.UUID, body: StatusIn, auth: AuthorizationConte
 
 
 @router.post("/{task_id}/comments", status_code=201)
+@once("task_comment")
 async def comment(task_id: uuid.UUID, body: CommentIn, auth: AuthorizationContext = Depends(get_auth_context),
                   conn: AsyncConnection = Depends(get_db_conn),
                   object_storage: ObjectStoragePort = Depends(get_object_storage)):
