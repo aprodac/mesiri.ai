@@ -20,6 +20,7 @@ from mesiri_contracts.common.storage import ObjectStoragePort
 from runtime.ai_outage import AIUnavailableError
 from runtime.logging_ports import TraceLogger
 from runtime.noop_loggers import NoopTraceLogger
+from runtime.ops_events import note_undelivered
 
 logger = logging.getLogger(__name__)
 
@@ -496,6 +497,7 @@ def _log_failed_statuses(payload: Mapping[str, Any]) -> None:
                 if status.get("status") != "failed":
                     continue
                 error = (status.get("errors") or [{}])[0]
+                note_undelivered(error.get("code"), error.get("title"))  # SA-12
                 logger.warning(
                     "whatsapp.delivery_failed wamid=%s to=%s code=%s title=%s",
                     status.get("id"),

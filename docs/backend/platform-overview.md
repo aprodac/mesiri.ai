@@ -46,3 +46,22 @@ the Overview and the Companies page can't disagree.
 
 Read-only, platform admin only, no migration. The page refreshes every minute while
 "Live" is on.
+
+## The same things on WhatsApp (SA-12)
+
+`application/organizations/platform_events.py` turns these rules into events and
+`runtime/ops_events.py` sends them to the super admins (the people and rules of the error
+alerts, SA-11). Checked every 5 minutes; everything new goes in one message; each once.
+
+| Event | Rule |
+| --- | --- |
+| DPR late | the "DPRs late today" rule above, once per project and day |
+| New company | created by its owner (WhatsApp or web) in the last 24 h |
+| Suspicious signup | an attempt with a flag (SS-09), once per number and day; the number is not in the message |
+| Asked to continue | an open request; a new request is told again |
+| Cost spike | today at least ₹500 and at least twice the average of the 7 days before |
+| Not delivered | Meta reported `failed` on the webhook, by error code, once a day |
+| New version live | a build that has not run before |
+| Summary of the day | 9:30 pm, off by default |
+
+Switches: control panel → Settings → Alerts on WhatsApp. Off on staging with the error alerts.

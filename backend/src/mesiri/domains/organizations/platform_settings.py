@@ -70,6 +70,10 @@ DEFAULT_OPS_ALERTS: dict[str, object] = {
     "numbers": [],
     # When no super admin could be reached, post to the team WhatsApp group.
     "team_group_fallback": True,
+    # SA-12: what is not an error but wants a person (late DPRs, signups, cost
+    # spikes...), and a summary of the day at 9:30 pm.
+    "events": True,
+    "evening_summary": False,
 }
 
 # Bounds a superadmin can't go past by typo.
@@ -209,7 +213,7 @@ def validate(key: str, value: object) -> dict[str, object]:
         for name, bounds in _GUARDRAIL_RANGES.items():
             merged[name] = _int_in_range(name, merged[name], bounds)
     elif key == OPS_ALERTS:
-        for flag in ("enabled", "team_group_fallback"):
+        for flag in ("enabled", "team_group_fallback", "events", "evening_summary"):
             if not isinstance(merged[flag], bool):
                 raise ValueError(f"{flag} must be true or false")
         numbers = merged["numbers"]

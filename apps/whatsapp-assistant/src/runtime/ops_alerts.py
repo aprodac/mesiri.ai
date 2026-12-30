@@ -191,12 +191,38 @@ class OpsAlerts:
             f"⚠️ *Mesiri error* ({alert.service})\n{alert.summary}\n\n"
             "Reply *alert details* for the full error, *mute alerts 2h* to pause."
         )
+        reached = await self._broadcast(setting, recipients, alert.service, alert.summary, text)
+        _log.info("ops_alert.sent key=%s recipients=%s reached=%s", alert.key, len(recipients), reached)
+        return reached
+
+    async def setting(self) -> dict[str, Any]:
+        """The `ops_alerts` platform setting (cached for a minute)."""
+        return (await self._settings_and_recipients())[0]
+
+    async def tell(self, text: str, summary: str) -> int:
+        """SA-12: something that is not an error (runtime/ops_events.py), to
+        the same people by the same rules. `summary` is the one line the
+        template carries outside the 24 h window. The caller sends it once."""
+        token = _sending.set(True)
+        try:
+            setting, recipients = await self._settings_and_recipients()
+            if not setting.get("enabled", True):
+                return 0
+            return await self._broadcast(
+                setting, recipients, "update", _clip(_mask(summary), _BODY_MAX_CHARS), _mask(text)
+            )
+        finally:
+            _sending.reset(token)
+
+    async def _broadcast(
+        self, setting: dict[str, Any], recipients: frozenset[str], service: str, summary: str, text: str
+    ) -> int:
         reached = 0
         for wa_id in sorted(recipients):
             if await self._muted(wa_id):
                 continue
             try:
-                if await self._deliver(wa_id, alert, text):
+                if await self._deliver(wa_id, service, summary, text):
                     reached += 1
                 else:
                     _log.warning("ops_alert.not_reached wa_id=%s reason=outside_window", wa_id)
@@ -204,7 +230,6 @@ class OpsAlerts:
                 _log.warning("ops_alert.not_reached wa_id=%s", wa_id, exc_info=True)
         if reached == 0 and setting.get("team_group_fallback", True) and self._team_notifier:
             await self._team_notifier.post(text)
-        _log.info("ops_alert.sent key=%s recipients=%s reached=%s", alert.key, len(recipients), reached)
         return reached
 
     async def _muted(self, wa_id: str) -> bool:
@@ -213,7 +238,7 @@ class OpsAlerts:
         except Exception:  # noqa: BLE001 -- Redis down: send rather than stay quiet
             return False
 
-    async def _deliver(self, wa_id: str, alert: Alert, text: str) -> bool:
+    async def _deliver(self, wa_id: str, service: str, summary: str, text: str) -> bool:
         from channel.whatsapp.templates import OPS_ALERT, clean_param
 
         if await self._outside_window(wa_id):
@@ -223,7 +248,7 @@ class OpsAlerts:
                 wa_id,
                 name=OPS_ALERT.name,
                 language=OPS_ALERT.language,
-                body_params=(clean_param(alert.service), clean_param(alert.summary)),
+                body_params=(clean_param(service), clean_param(summary)),
             )
         return await self._sender.send_text(wa_id, text)
 

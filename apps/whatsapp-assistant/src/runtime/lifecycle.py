@@ -102,10 +102,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else:
                 logger.info("Automation runner disabled by configuration")
 
+            # SA-12: late DPRs, signups, cost spikes... to the super admins.
+            from runtime.build_info import build_sha
+            from runtime.ops_events import start_ops_events
+
+            events_task = start_ops_events(
+                app.state.container.ops_alerts,
+                app.state.container.material_db,
+                app.state.container.redis_client,
+                build=build_sha(),
+            )
+
             logger.info("WhatsApp assistant runtime initialized")
             try:
                 yield
             finally:
+                if events_task is not None:
+                    events_task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await events_task
                 if automation_task is not None:
                     automation_task.cancel()
                     # Swallow the CancelledError the task raises on shutdown;

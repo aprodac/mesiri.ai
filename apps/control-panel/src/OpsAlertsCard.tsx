@@ -9,6 +9,8 @@ interface OpsAlerts {
   enabled: boolean;
   numbers: string[];
   team_group_fallback: boolean;
+  events: boolean;
+  evening_summary: boolean;
 }
 
 export default function OpsAlertsCard() {
@@ -50,7 +52,7 @@ export default function OpsAlertsCard() {
 
   return (
     <div className="card" data-testid="ops-alerts">
-      <h3 style={{ marginTop: 0, fontSize: '16px' }}>Error alerts on WhatsApp</h3>
+      <h3 style={{ marginTop: 0, fontSize: '16px' }}>Alerts on WhatsApp</h3>
       <p style={{ fontSize: '13px', color: 'var(--neutral-500)', marginTop: 0 }}>
         When something breaks, Mesiri messages every platform admin who has a WhatsApp number on their account, and the numbers below.
         The same error goes at most once every 30 minutes. Reply <b>alert details</b>, <b>mute alerts 2h</b> or <b>unmute alerts</b>.
@@ -58,7 +60,15 @@ export default function OpsAlertsCard() {
       <form onSubmit={save}>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '14px', marginBottom: 'var(--space-4)' }}>
           <input type="checkbox" checked={value.enabled} onChange={(e) => setValue({ ...value, enabled: e.target.checked })} />
-          Send error alerts
+          Send alerts
+        </label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '14px', marginBottom: 'var(--space-4)' }}>
+          <input type="checkbox" checked={value.events} disabled={!value.enabled} onChange={(e) => setValue({ ...value, events: e.target.checked })} />
+          Also tell us about late DPRs, new signups, requests to continue, cost spikes, undelivered messages and new versions
+        </label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '14px', marginBottom: 'var(--space-4)' }}>
+          <input type="checkbox" checked={value.evening_summary} disabled={!value.enabled} onChange={(e) => setValue({ ...value, evening_summary: e.target.checked })} />
+          Send a summary of the day at 9:30 pm
         </label>
         <div className="form-group">
           <label htmlFor="ops-alert-numbers">Also send to (one WhatsApp number per line, with country code)</label>

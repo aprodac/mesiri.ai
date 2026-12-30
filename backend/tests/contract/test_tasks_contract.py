@@ -11,6 +11,7 @@ import base64
 import datetime
 import json
 import uuid
+from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
@@ -355,7 +356,8 @@ async def _measure(engine, co, line_id: str, qty: str, day: datetime.date, site_
 
 async def test_progress_is_read_from_work_on_the_line_since_the_task_and_at_its_site(client, co, test_engine):
     section, line = await _boq_line(client, co, "PCC 1:4:8", "40")
-    today = datetime.date.today()
+    # A task's day is India's, which is already tomorrow after 18:30 UTC.
+    today = datetime.datetime.now(ZoneInfo("Asia/Kolkata")).date()
     await _measure(test_engine, co, line, "5", today - 3 * D, co["main"])  # before the task: not counted
     task = (await _give(client, co, site_id=str(co["main"]), planned_item_id=line, expected_quantity="20")).json()
     assert task["work_package_id"] == section  # the line's section, filled in
