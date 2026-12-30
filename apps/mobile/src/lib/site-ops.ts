@@ -24,7 +24,13 @@ export interface Order {
   notes: string | null
   lines: OrderLine[]
   may_receive: boolean
+  may_cancel?: boolean
+  may_close?: boolean
 }
+
+/** MOB-42: cancel an order nothing came against, or close one the rest of which will not come. */
+export const stopOrder = (id: string, how: 'cancel' | 'close', reason: string) => post<unknown>(`/procurement/orders/${id}/${how}`, { reason })
+
 
 /** The site's orders still to come, the earliest first; one with no date last. */
 export const ordersQuery = (projectId: string, siteId: string) => ({

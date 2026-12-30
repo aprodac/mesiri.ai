@@ -1,12 +1,14 @@
 import * as React from 'react'
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRightLeft, ClipboardCheck, Plus } from 'lucide-react-native'
+import { ArrowRightLeft, ClipboardCheck, Plus, Undo2 } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { fetchStock, type StockRow } from '../../src/lib/mesiri'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
 import { ordersQuery } from '../../src/lib/site-ops'
+import { isOffice } from '../../src/lib/approvals'
+import { openReturnsQuery } from '../../src/lib/returns'
 import { OrderRow } from '../../src/components/OrderRow'
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
@@ -27,6 +29,7 @@ export default function SiteStock() {
   const projectId = current?.project.id
   const stock = useQuery({ queryKey: ['stock', siteId], queryFn: kept(`stock:${siteId}`, () => fetchStock(projectId as string, siteId as string)), enabled: !!siteId })
   const orders = useQuery({ ...ordersQuery(projectId ?? '', siteId ?? ''), enabled: !!siteId })
+  const back = useQuery({ ...openReturnsQuery(projectId ?? '', siteId ?? ''), enabled: !!siteId })
 
   const rows = [...(stock.data ?? [])]
     .filter((r) => r.site_id === siteId || r.site_id === null)
@@ -44,7 +47,7 @@ export default function SiteStock() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={stock.isRefetching} onRefresh={() => void Promise.all([stock.refetch(), orders.refetch()])} />}>
+      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={stock.isRefetching} onRefresh={() => void Promise.all([stock.refetch(), orders.refetch(), back.refetch()])} />}>
         <PageHero title={t.stock} figure={rows.length || null} figureLabel={t.materialsWord}>
           {low.length ? (
             <View style={styles.heroNote}>
@@ -61,6 +64,27 @@ export default function SiteStock() {
             <Card>
               {orders.data.map((o, i) => (
                 <OrderRow key={o.id} order={o} today={todayFor(me)} first={i === 0} />
+              ))}
+            </Card>
+          </View>
+        ) : null}
+        {back.data?.length ? (
+          <View style={{ gap: space.sm }}>
+            <SectionHead label={t.returns.goingBack} count={back.data.length} />
+            <Card>
+              {back.data.map((x, i) => (
+                <Pressable key={x.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/return/[id]', params: { id: x.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}>
+                  <CategoryTile cat="material" size={36} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {x.vendor_name}
+                    </Text>
+                    <Text style={font.tiny} numberOfLines={1}>
+                      {x.lines.map((l) => `${show(num(l.quantity))} ${l.unit} ${l.material}`).join(', ')}
+                    </Text>
+                  </View>
+                  <TimeChip urgency={x.status === 'waiting' ? 'today' : 'answered'} label={t.returns.status[x.status].toUpperCase()} />
+                </Pressable>
               ))}
             </Card>
           </View>
@@ -106,6 +130,7 @@ export default function SiteStock() {
         <Button kind="accent" label={t.askForMaterial} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push('/speak')} />
         {rows.length ? <Button kind="secondary" label={t.count.open} icon={<ClipboardCheck size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/count')} /> : null}
         {rows.length ? <Button kind="secondary" label={t.move.open} icon={<ArrowRightLeft size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/move')} /> : null}
+        {isOffice(me?.role) ? <Button kind="secondary" label={t.returns.title} icon={<Undo2 size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/return-new')} /> : null}
       </ScrollView>
     </Screen>
   )
