@@ -9,7 +9,7 @@ from tests.agent_api.standin import stand_in_api
 from tests.agent_api.test_api_agent_119 import _two_waiting
 from tests.agent_api.test_api_change_ready_205 import _run, _Turns
 
-from agent_api.agent import CHANGE_READY, DROP_READY
+from agent_api.agent import CHANGE_READY, DROP_READY, PendingWrite, new_figure
 from mesiri_ai.fakes import FakeToolCallingProvider
 
 DROP = (DROP_READY, {"numbers": [1]})
@@ -47,3 +47,9 @@ async def test_guard_a_real_cancel_with_another_number_still_goes_through() -> N
     ready = await _two_waiting(app)
     turn = await _run(FakeToolCallingProvider([[DROP], "Removed."]), ready, app, "cancel it, 30 is for tomorrow")
     assert [e.summary for e in turn.pending] == [ready[1].summary]
+
+
+def test_a_number_inside_an_id_is_not_the_entrys_own() -> None:
+    entry = PendingWrite(tool="record_receipt", method="POST", path="/materials/receipts", summary="20 bags cement", params={},
+                         body={"quantity": 20, "site_id": "0431ae5c-25ed-4ffa-8a25-ef1736f1af80"}, idempotency_key="k")
+    assert new_figure("athu 25 aakku", [entry], 1) == "25" and new_figure("cancel the 20 bags", [entry], 1) == ""

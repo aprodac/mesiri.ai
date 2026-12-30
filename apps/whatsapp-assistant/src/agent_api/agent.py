@@ -2658,7 +2658,8 @@ def new_figure(text: str, entries: list[PendingWrite], listed: int) -> str:
     new figures."""
     known: set[float] = set(range(1, listed + 1)) if listed > 1 else set()
     for e in entries:
-        known |= {float(n) for n in _NUMBER.findall(f"{e.summary} {json.dumps(e.body, default=str)}")}
+        # without the ids: "…-a25b-…" in a site_id made the 25 look like the entry's own, by chance.
+        known |= {float(n) for n in _NUMBER.findall(_IDS.sub(" ", f"{e.summary} {json.dumps(e.body, default=str)}"))}
     said = [*((n, float(n)) for n in _NUMBER.findall(text or "")), *said_words(text)]
     return next((words for words, value in said if value not in known), "")
 
