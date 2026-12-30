@@ -317,7 +317,10 @@ async def send_due_project_dprs(
         finalize_project_dpr,
         mark_project_dpr_sent,
     )
-    from mesiri.infrastructure.postgres.repositories.dpr import DRAFT_PDF_SUFFIX, PostgresDprRepository
+    from mesiri.infrastructure.postgres.repositories.dpr import (
+        DRAFT_PDF_SUFFIX,
+        PostgresDprRepository,
+    )
     from mesiri.infrastructure.postgres.repositories.notifications import (
         PostgresNotificationRepository,
     )
