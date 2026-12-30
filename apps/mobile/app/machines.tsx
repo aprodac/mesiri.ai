@@ -1,12 +1,14 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWords } from '../src/lib/i18n'
 import { newKey } from '../src/lib/mesiri'
 import { amount } from '../src/lib/day'
+import { ApiError } from '../src/lib/api'
+import { buzz } from '../src/lib/buzz'
 import { useOutbox } from '../src/lib/outbox'
-import { machinesQuery } from '../src/lib/site-ops'
+import { machinesQuery, takeBackLog } from '../src/lib/site-ops'
 import { todayFor, useSession, useSite } from '../src/lib/session'
 import { Input, SaveBar, Stepper } from '../src/components/FormBits'
 import { BackHeader, Button, Card, Label, Loading, Notice, Screen, StateMark } from '../src/components/ui'
@@ -37,13 +39,26 @@ export default function MachinesPage() {
   const rows = [
     ...(day.data?.items ?? [])
       .filter((x) => x.event_type === 'day_log')
-      .map((x) => ({ id: x.equipment_id, name: x.machine, operator: x.operator_name, told: true, had: { worked: shown(x.worked_hours), idle: shown(x.idle_hours), broken: shown(x.breakdown_hours), why: x.breakdown_reason ?? '', fuel: shown(x.fuel_litres) } })),
-    ...(day.data?.missing ?? []).map((x) => ({ id: x.id, name: x.name, operator: x.operator_name, told: false, had: EMPTY })),
+      .map((x) => ({ id: x.equipment_id, log: x.id as string | null, name: x.machine, operator: x.operator_name, told: true, had: { worked: shown(x.worked_hours), idle: shown(x.idle_hours), broken: shown(x.breakdown_hours), why: x.breakdown_reason ?? '', fuel: shown(x.fuel_litres) } })),
+    ...(day.data?.missing ?? []).map((x) => ({ id: x.id, log: null as string | null, name: x.name, operator: x.operator_name, told: false, had: EMPTY })),
   ]
   const [said, setSaid] = React.useState<Record<string, Figures>>({})
   const [open, setOpen] = React.useState<Record<string, boolean>>({})
   const changed = rows.filter((r) => said[r.id])
   const key = React.useRef(newKey())
+  // MOB-48: told by mistake. Live, never queued, like every taking back.
+  const client = useQueryClient()
+  const [sure, setSure] = React.useState<string | null>(null)
+  const back = useMutation({
+    mutationFn: (r: { id: string; log: string }) => takeBackLog(r.log),
+    onSuccess: (_, r) => {
+      buzz('saved')
+      setSaid(({ [r.id]: _gone, ...rest }) => rest)
+      setSure(null)
+    },
+    onError: () => buzz('wrong'),
+    onSettled: () => void client.invalidateQueries({ queryKey: ['machines'] }),
+  })
 
   const save = () =>
     outbox.saveRecord({
@@ -114,7 +129,18 @@ export default function MachinesPage() {
                 <View style={styles.links}>
                   {more ? null : <Button small kind="text" label={m.more} onPress={() => setOpen((x) => ({ ...x, [r.id]: true }))} />}
                   <Button small kind="text" label={m.whereIs} onPress={() => router.push({ pathname: '/machine/[id]', params: { id: r.id } })} />
+                  {r.log && sure !== r.id ? <Button small kind="text" label={m.takeBack} onPress={() => { back.reset(); setSure(r.id) }} /> : null}
                 </View>
+                {r.log && sure === r.id ? (
+                  <View style={{ gap: space.sm }}>
+                    <Text style={font.body}>{m.takeBackAsk}</Text>
+                    {back.isError ? <Notice text={back.error instanceof ApiError ? back.error.message : t.couldNotLoad} /> : null}
+                    <View style={{ flexDirection: 'row', gap: space.sm }}>
+                      <Button small kind="secondary" label={t.back} disabled={back.isPending} onPress={() => setSure(null)} />
+                      <Button small kind="secondary" label={m.takeBackYes} busy={back.isPending} disabled={back.isPending} onPress={() => back.mutate({ id: r.id, log: r.log as string })} />
+                    </View>
+                  </View>
+                ) : null}
               </Card>
             )
           })}

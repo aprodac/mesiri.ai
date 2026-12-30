@@ -87,6 +87,9 @@ export const hireBack = (id: string, siteId: string) => post<unknown>(`/equipmen
 export const offHire = (id: string, notes: string) => post<unknown>(`/equipment/${id}/off-hire`, { notes: notes || null })
 export const serviced = (id: string, notes: string) => post<unknown>(`/equipment/${id}/service`, { notes: notes || null })
 
+/** MOB-48: a day's log saved by mistake. It stays in the history as taken back; the machine is untold again. */
+export const takeBackLog = (logId: string) => request('DELETE', `/equipment/logs/${logId}`)
+
 export const COUNT_REASONS = ['wastage', 'theft', 'wrong_entry', 'unrecorded_use', 'found', 'other'] as const
 export type CountReason = (typeof COUNT_REASONS)[number]
 
