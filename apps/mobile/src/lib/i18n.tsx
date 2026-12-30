@@ -601,7 +601,7 @@ const en = {
   // MOB-40
   request: {
     askedBy: (n: string, d: string) => `Asked by ${n} · ${d}`,
-    change: 'Change the amounts',
+    change: 'Change it',
     takeBack: 'Take it back',
     bringBack: 'Ask again',
     zeroOff: 'Put 0 to take an item off.',
@@ -1328,7 +1328,7 @@ const ml: Words = {
   },
   request: {
     askedBy: (n: string, d: string) => `ചോദിച്ചത്: ${n} · ${d}`,
-    change: 'അളവ് മാറ്റുക',
+    change: 'മാറ്റുക',
     takeBack: 'തിരിച്ചെടുക്കുക',
     bringBack: 'വീണ്ടും ചോദിക്കുക',
     zeroOff: 'ഒരു സാധനം വേണ്ടെങ്കിൽ 0 ഇടുക.',

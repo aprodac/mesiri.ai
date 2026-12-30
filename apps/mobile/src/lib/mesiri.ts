@@ -172,6 +172,7 @@ export type RequestStatus = 'waiting' | 'ordered' | 'sent' | 'done' | 'rejected'
 export interface MaterialRequest {
   id: string
   ref: string
+  project_id: string
   site_id: string
   site_name: string
   requested_by_name: string | null
@@ -195,7 +196,7 @@ export const requestQuery = (id: string) => ({ queryKey: ['requests', 'one', id]
 export const takeBackRequest = (id: string) => request<unknown>('POST', `/procurement/requests/${id}/cancel`, { json: {} })
 export const bringBackRequest = (id: string) => request<unknown>('POST', `/procurement/requests/${id}/reopen`, { json: {} })
 /** The lines replace the ones there: a line left out is taken off. */
-export const changeRequest = (id: string, lines: { id: string; material_id: string; unit_id: string; quantity: string }[]) => request<unknown>('PATCH', `/procurement/requests/${id}`, { json: { lines } })
+export const changeRequest = (id: string, change: { lines: { id?: string; material_id: string; unit_id: string; quantity: string }[]; needed_by?: string }) => request<unknown>('PATCH', `/procurement/requests/${id}`, { json: change })
 
 // ── Mesiri: the same assistant as WhatsApp (the dashboard's Tell Mesiri door) ──
 
