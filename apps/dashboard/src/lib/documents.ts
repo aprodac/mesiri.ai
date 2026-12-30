@@ -38,6 +38,8 @@ export interface ProjectDocument {
   pages: number | null
   source: 'web' | 'whatsapp'
   has_facts: boolean
+  /** UX-82: a drawing set's numbered sheets; empty for anything else. */
+  sheets?: { page: number; number: string; title: string }[]
   uploaded_by_name: string | null
   created_at: string
   /** PRC-52: a delivery's test certificate names its GRN. */

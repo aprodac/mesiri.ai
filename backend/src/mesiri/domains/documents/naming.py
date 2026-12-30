@@ -7,7 +7,7 @@ block the drawing reader found on page 1. A guess only: the person sees it and c
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 FOLDERS = ("contract", "drawing", "approval", "boq", "work_order", "test_report", "handover", "other")
@@ -80,8 +80,22 @@ def _first_token(value: str | None, longest: int) -> str | None:
     return first if 0 < len(first) <= longest else None
 
 
-def guess(file_name: str, first_sheet: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """folder, discipline, number, title, revision for a new file. ``first_sheet``: the drawing reader's page 1."""
+def sheet_list(sheets: Iterable[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
+    """UX-82: the numbered sheets of a drawing set (page, number, title), as its title blocks say. Empty for a single
+    drawing: a set has two or more different numbers."""
+    out = []
+    for s in sheets or []:
+        number = _first_token(s.get("number"), 20)
+        if number and re.search(r"[A-Za-z]", number) and re.search(r"\d", number):
+            title = (s.get("title") or "").strip()
+            out.append({"page": s.get("page"), "number": number, "title": title.title() if title.isupper() else title})
+    return out if len({x["number"].lower() for x in out}) > 1 else []
+
+
+def guess(file_name: str, first_sheet: Mapping[str, Any] | None = None,
+          sheets: Iterable[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+    """folder, discipline, number, title, revision for a new file. ``first_sheet``: the drawing reader's page 1;
+    ``sheets``: all of them, so a set is named as a set, not after its first sheet (UX-82)."""
     stem = _stem(file_name)
     raw = file_name.rsplit(".", 1)[0] if "." in file_name else file_name
     sheet = first_sheet or {}
@@ -106,6 +120,9 @@ def guess(file_name: str, first_sheet: Mapping[str, Any] | None = None) -> dict[
         by_number = discipline_of(number) if number and re.match(r"^[AS][-\s]?\d", number, re.I) else None
         by_sheet = sheet.get("discipline") if sheet.get("discipline") in DISCIPLINES else None
         discipline = by_number or by_sheet or discipline_of(f"{stem} {title}") or "other"
+    in_set = sheet_list(sheets) if folder == "drawing" else []
+    if in_set:
+        number, title = f"{in_set[0]['number']} to {in_set[-1]['number']}", f"Drawing set, {len(in_set)} sheets"
     return {"folder": folder, "discipline": discipline, "number": (number or None),
             "title": title[:200].title() if title.isupper() else title[:200], "revision": (revision or None)}
 
@@ -120,6 +137,13 @@ show give share it its tha thaa ayakku ayakkoo ayachu tharu tharoo venam veno on
 """.split())
 
 
+def sheet_asked(query: str, doc: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The sheet of a set the words name by its number ("send me A-301"), or None."""
+    compact = re.sub(r"[^a-z0-9]", "", query.lower())
+    return next((s for s in sheet_list(doc.get("sheets"))
+                 if re.sub(r"[^a-z0-9]", "", s["number"].lower()) in compact), None)
+
+
 def find_score(query: str, doc: Mapping[str, Any]) -> float:
     """How well a current document fits the words (0: not at all). Number first, then title words, then folder and
     discipline words."""
@@ -131,7 +155,10 @@ def find_score(query: str, doc: Mapping[str, Any]) -> float:
     score = 0.0
     if number and re.sub(r"[^a-z0-9]", "", number) in compact_q:
         score += 10
-    hay = set(_tokens(f"{doc.get('title') or ''} {doc.get('file_name') or ''} {number}"))
+    if sheet_asked(query, doc):
+        score += 9  # a drawing filed on its own under that number comes first
+    in_set = " ".join(s["title"] for s in sheet_list(doc.get("sheets")))
+    hay = set(_tokens(f"{doc.get('title') or ''} {doc.get('file_name') or ''} {number} {in_set}"))
     hits = sum(1 for t in q if t in hay or (len(t) > 3 and any(h.startswith(t[:5]) for h in hay)))
     score += 3 * hits / len(q) * min(len(q), 3)
     extra = set(_tokens(f"{doc.get('folder') or ''} {(doc.get('folder') or '').replace('_', ' ')} "

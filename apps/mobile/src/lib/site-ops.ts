@@ -110,6 +110,8 @@ export interface ProjectDocument {
   number: string | null
   title: string
   revision: string | null
+  /** A drawing set's sheets (UX-82). */
+  sheets?: { page: number; number: string; title: string }[]
 }
 
 /** MOB-21: the project's papers, the current revision of each. */

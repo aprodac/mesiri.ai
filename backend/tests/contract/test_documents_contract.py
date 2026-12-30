@@ -220,3 +220,36 @@ async def test_the_file_route_names_the_revision_and_keeps_money_papers_in(clien
     contract = (await _up(client, ctx, "Agreement.pdf", _drawing(number="", title="", extra="agreement"))).json()
     assert (await client.get(f"/documents/{contract['id']}/file", headers=_h(ctx["engineer"]))).status_code == 404
     assert (await client.get(f"/documents/{contract['id']}/file", headers=_h(ctx["pm"]))).status_code == 200
+
+
+async def test_a_drawing_set_is_kept_as_a_set_and_found_by_any_sheet(client, ctx):
+    """UX-82, with the Learn kit's own 8-sheet set."""
+    from pathlib import Path
+
+    kit = Path(__file__).resolve().parents[3] / "apps/dashboard/public/learn/kit/Green Villa - drawing set rev A.pdf"
+    data = kit.read_bytes()
+    doc = (await _up(client, ctx, kit.name, data)).json()
+    assert (doc["number"], doc["title"], doc["revision"]) == ("A-101 to P-101", "Drawing set, 8 sheets", "A")
+    assert [s["number"] for s in doc["sheets"]][:4] == ["A-101", "A-102", "A-201", "A-301"]
+
+    h = _h(ctx["engineer"])
+    found = (await client.get(f"/projects/{ctx['project']}/documents/find", params={"q": "send me A-301"}, headers=h)).json()
+    assert found["documents"][0]["id"] == doc["id"]
+    assert found["documents"][0]["sheet"] == {"page": 4, "number": "A-301", "title": "Section A-A"}
+    for q, n in (("A-301", 1), ("plumbing", 1), ("S-999", 0)):
+        got = (await client.get(f"/projects/{ctx['project']}/documents", params={"q": q}, headers=h)).json()
+        assert len(got["documents"]) == n, q
+
+    # A sheet on its own is another drawing, not a new revision of the set.
+    single = await _up(client, ctx, "ground.pdf", _drawing(number="A-101", rev="B"))
+    assert single.status_code == 201 and single.json()["superseded"] is None
+
+
+async def test_a_set_kept_before_under_its_first_sheet_gets_its_new_revision(client, ctx):
+    from pathlib import Path
+
+    kit = Path(__file__).resolve().parents[3] / "apps/dashboard/public/learn/kit/Green Villa - drawing set rev A.pdf"
+    old = (await _up(client, ctx, "set.pdf", kit.read_bytes(), number="A-101", title="Ground Floor Plan")).json()
+    new = await _up(client, ctx, "set B.pdf", kit.read_bytes() + b"\n%b\n", revision="B")
+    assert new.status_code == 201, new.text
+    assert new.json()["superseded"]["id"] == old["id"] and new.json()["number"] == "A-101 to P-101"

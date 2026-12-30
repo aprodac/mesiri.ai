@@ -281,10 +281,27 @@ function DocSheet({ id, projectId, onClose }: { id: string | null; projectId: st
               <section className="rounded-md bg-muted/40 p-3 text-sm">
                 <p className="font-medium">Read from the drawing</p>
                 <p className="text-muted-foreground">
-                  {doc.facts.pages} page{doc.facts.pages === 1 ? '' : 's'}{doc.facts.floors?.length ? ` · floors: ${doc.facts.floors.join(', ')}` : ''}
+                  {doc.facts.pages} page{doc.facts.pages === 1 ? '' : 's'}{doc.facts.floors?.length ? ` · floors: ${[...new Set(doc.facts.floors)].join(', ')}` : ''}
                   {doc.facts.levels?.length ? ` · ${doc.facts.levels.length} levels` : ''}{doc.facts.checks?.length ? ` · ${doc.facts.checks.length} to ask the architect` : ''}
                 </p>
                 <Link to="/planning/drawing-check" className="text-xs underline underline-offset-2">Full drawing check</Link>
+              </section>
+            )}
+
+            {!!doc.sheets?.length && (
+              <section>
+                <p className="mb-1 text-sm font-medium">Sheets <span className="text-muted-foreground tabular-nums">{doc.sheets.length}</span></p>
+                <ul className="divide-y rounded-md border text-sm">
+                  {doc.sheets.map((s) => (
+                    <li key={s.page}>
+                      <a href={doc.url ? `${doc.url}#page=${s.page}` : undefined} target="_blank" rel="noreferrer" className="flex items-baseline gap-3 px-3 py-1.5 hover:bg-muted/40">
+                        <span className="w-16 shrink-0 text-muted-foreground tabular-nums">{s.number}</span>
+                        <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">page {s.page}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
 

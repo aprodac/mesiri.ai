@@ -18,10 +18,15 @@ _COLS = ("id", "project_id", "site_id", "folder", "discipline", "number", "title
          "status", "supersedes_id", "valid_until", "restricted", "object_key", "file_name", "content_type",
          "size_bytes", "pages", "source", "work_package_id", "work_order_id", "vendor_id", "goods_receipt_id", "notes",
          "uploaded_by", "created_at", "updated_at")
+_SHEETS = ("jsonb_array_elements(CASE WHEN jsonb_typeof(d.facts->'sheets') = 'array' THEN d.facts->'sheets' "
+           "ELSE '[]'::jsonb END)")
 #: Every column of a document as read with the uploader's name (``d`` the document, ``u`` the user). PRC-52: a
 #: delivery certificate names its GRN.
 COLUMNS = (", ".join(f"d.{c}" for c in _COLS) + ", (d.facts IS NOT NULL) AS has_facts"
-           ", (SELECT g.number FROM goods_receipts g WHERE g.id = d.goods_receipt_id) AS goods_receipt_number")
+           ", (SELECT g.number FROM goods_receipts g WHERE g.id = d.goods_receipt_id) AS goods_receipt_number"
+           # UX-82: a set's sheets, as read when it was uploaded.
+           f", (SELECT jsonb_agg(jsonb_build_object('page', s->'page', 'number', s->'number', 'title', s->'title')) "
+           f"FROM {_SHEETS} s) AS sheets")
 
 
 def _visible(see_restricted: bool) -> str:
@@ -55,7 +60,8 @@ async def listing(conn: AsyncConnection, org: uuid.UUID, project_id: uuid.UUID, 
         where.append("d.work_package_id = :wp")
         params["wp"] = work_package_id
     if q:
-        where.append("(d.title ILIKE :q OR d.number ILIKE :q OR d.file_name ILIKE :q)")
+        where.append("(d.title ILIKE :q OR d.number ILIKE :q OR d.file_name ILIKE :q OR EXISTS (SELECT 1 FROM "
+                     f"{_SHEETS} s WHERE s->>'number' ILIKE :q OR s->>'title' ILIKE :q))")
         params["q"] = f"%{q.strip()}%"
     rows = (await conn.execute(text(
         f"SELECT {COLUMNS}, u.full_name AS uploaded_by_name FROM project_documents d "
@@ -127,7 +133,7 @@ async def current_by_number(conn: AsyncConnection, org: uuid.UUID, project_id: u
     if not number:
         return None
     row = (await conn.execute(text(
-        "SELECT id, revision, title, folder, discipline, restricted FROM project_documents WHERE organization_id = "
+        "SELECT id, revision, title, folder, discipline, restricted, pages FROM project_documents WHERE organization_id = "
         ":org AND project_id = :p AND status = 'current' AND lower(number) = lower(:n)"),
         {"org": org, "p": project_id, "n": number})).mappings().first()
     return dict(row) if row else None

@@ -103,6 +103,7 @@ def _out(value: Any) -> Any:
 
 def _row(doc: dict[str, Any]) -> dict[str, Any]:
     out = _out({k: v for k, v in doc.items() if k != "object_key"})
+    out["sheets"] = naming.sheet_list(doc.get("sheets"))
     out["restricted_by_folder"] = doc.get("folder") in naming.RESTRICTED_FOLDERS
     return out
 
@@ -229,7 +230,8 @@ async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storag
                                                      "document_id": str(dup["id"])})
     read = await _read_drawing(data) if kind == "application/pdf" and guess else None
     first = next((s for s in (read or {}).get("sheets") or [] if s.get("has_text")), None)
-    hints = naming.guess(name, first) if guess else {}
+    sheets = (read or {}).get("sheets") or []
+    hints = naming.guess(name, first, sheets) if guess else {}
     values: dict[str, Any] = {}
     guessed: list[str] = []
     for key in ("folder", "number", "title", "revision", "discipline"):
@@ -254,6 +256,11 @@ async def _keep(conn: AsyncConnection, auth: AuthorizationContext, object_storag
                                                     "document")
 
     old = supersede or await store.current_by_number(conn, org, project_id, values["number"])
+    in_set = naming.sheet_list(sheets) if "number" in guessed else []
+    if old is None and in_set and values["folder"] == "drawing":
+        # UX-82: a set kept before under its first sheet's number is the same set.
+        kept = await store.current_by_number(conn, org, project_id, in_set[0]["number"])
+        old = kept if kept and (kept["pages"] or 0) > 1 else None
     if old is not None:
         if not may_manage(auth.role):
             raise HTTPException(status_code=403, detail=f"{values['number']} rev {old['revision'] or '-'} is current; "
@@ -313,8 +320,10 @@ async def find_documents(project_id: uuid.UUID, q: str = Query(min_length=1, max
     rows = await store.listing(conn, auth.organization_id, project_id, see_restricted=see, folder=folder)
     scored = sorted(((naming.find_score(q, r), r) for r in rows), key=lambda x: -x[0])
     best = [r for s, r in scored if s > 0][:5]
-    return {"documents": [{k: _row(r)[k] for k in ("id", "folder", "discipline", "number", "title", "revision",
-                                                   "file_name", "created_at", "valid_until")} for r in best],
+    return {"documents": [{**{k: _row(r)[k] for k in ("id", "folder", "discipline", "number", "title", "revision",
+                                                      "file_name", "created_at", "valid_until")},
+                           # UX-82: a set found by one of its sheets says which, and on what page.
+                           **({"sheet": hit} if (hit := naming.sheet_asked(q, r)) else {})} for r in best],
             "folders": await store.counts(conn, auth.organization_id, project_id, see_restricted=see)}
 
 
