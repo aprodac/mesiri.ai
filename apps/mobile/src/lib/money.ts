@@ -56,6 +56,40 @@ export interface MoneyMove {
 }
 export const accountMoves = (user: string, id: string) => read<MoneyMove[]>(user, `moves:${id}`, `/finance/accounts/${id}/transactions`)
 
+// MOB-54: what was spent, one by one, and paying one (or paying back who paid it): the dashboard's own expense routes.
+export interface Expense {
+  id: string
+  project_name: string | null
+  site_name: string | null
+  category_name: string | null
+  vendor_name: string | null
+  created_by_name: string | null
+  expense_number: string | null
+  description: string | null
+  occurred_date: string
+  amount: string
+  paid_amount: string | null
+  payment_status: string
+}
+export interface ExpensePayments {
+  amount: string
+  left: string
+  payment_status: string
+  payments: { id: string; amount: string; paid_date: string; status: string; account_name: string }[]
+  vendor_advance: { vendor: string; left: string } | null
+}
+export const expenseQueries = (user: string) => ({
+  list: (from: string) => read<Expense[]>(user, 'expenses', `/expenses?date_from=${from}`),
+  one: (id: string) => read<Expense>(user, `expense:${id}`, `/expenses/${id}`),
+  payments: (id: string) => read<ExpensePayments>(user, `expense-paid:${id}`, `/expenses/${id}/payments`),
+  // Not kept on the phone: the links run out in minutes.
+  photos: (id: string) => ({ queryKey: ['money', user, `expense-photos:${id}`], retry: false as const, queryFn: () => get<{ id: string; url: string }[]>(`/expenses/${id}/attachments`) }),
+})
+/** Still to be paid, by the server's own status ("reimbursable" is owed to the person who paid). */
+export const stillOwed = (e: { payment_status: string }) => !['paid', 'reimbursed'].includes(e.payment_status.toLowerCase())
+export const payExpense = (key: string, id: string, body: { account_id: string; amount: string; paid_date: string; method: string | null; reference: string | null }) =>
+  request<ExpensePayments>('POST', `/expenses/${id}/payments`, { json: body, headers: { 'Idempotency-Key': key } })
+
 /** Who may move money between accounts (may_transfer_money): project managers too. */
 export const movesMoney = (role?: string | null) => seesMoney(role) || (role ?? '').toUpperCase() === 'PROJECT_MANAGER'
 

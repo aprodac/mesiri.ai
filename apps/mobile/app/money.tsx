@@ -5,12 +5,14 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { num, rupees } from '../src/lib/approvals'
-import { moneyQueries, seesMoney } from '../src/lib/money'
-import { useSession } from '../src/lib/session'
+import { expenseQueries, moneyQueries, seesMoney, stillOwed } from '../src/lib/money'
+import { todayFor, useSession } from '../src/lib/session'
+import { useShortDate } from '../src/components/WorkRows'
 import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
 
 // MOB-30: who owes us and whom we owe. A client's bill opens "Money received", a supplier "Pay a supplier" (MOB-31).
+// MOB-54: what was spent in the last three months, and what of it is not paid yet; one opens with its bill.
 // MOB-52: the cash and bank accounts with what is in them, and adding one.
 
 export default function MoneyPage() {
@@ -20,15 +22,21 @@ export default function MoneyPage() {
   const { me } = useSession()
   // A project manager sees the accounts and tops up a site's cash (MOB-53); what clients and suppliers owe is not theirs.
   const all = seesMoney(me?.role)
-  const [picked, setSide] = React.useState<'collect' | 'pay' | 'accounts'>('collect')
-  const side = all ? picked : 'accounts'
+  const [picked, setSide] = React.useState<'collect' | 'pay' | 'spent' | 'accounts'>(all ? 'collect' : 'accounts')
+  const side = all || picked === 'spent' ? picked : 'accounts'
+  const [unpaid, setUnpaid] = React.useState(false)
+  const day = useShortDate()
+  const from = new Date(`${todayFor(me)}T12:00:00Z`)
+  from.setUTCDate(from.getUTCDate() - 90)
   const q = moneyQueries(me?.user_id ?? '')
   const collect = useQuery({ ...q.collect, enabled: !!me && all })
   const pay = useQuery({ ...q.pay, enabled: !!me && all })
   const accounts = useQuery({ ...q.accounts, enabled: !!me })
-  const now = side === 'collect' ? collect : side === 'pay' ? pay : accounts
+  const spent = useQuery({ ...expenseQueries(me?.user_id ?? '').list(from.toISOString().slice(0, 10)), enabled: !!me && side === 'spent' })
+  const expenses = (spent.data ?? []).filter((e) => !unpaid || stillOwed(e))
+  const now = side === 'spent' ? spent : side === 'collect' ? collect : side === 'pay' ? pay : accounts
   const mine = (accounts.data ?? []).filter((a) => a.status.toLowerCase() === 'active')
-  const total = side === 'collect' ? collect.data?.outstanding : side === 'pay' ? pay.data?.totals.payable : accounts.data ? String(mine.reduce((sum, a) => sum + num(a.current_balance), 0)) : undefined
+  const total = side === 'spent' ? undefined : side === 'collect' ? collect.data?.outstanding : side === 'pay' ? pay.data?.totals.payable : accounts.data ? String(mine.reduce((sum, a) => sum + num(a.current_balance), 0)) : undefined
   const clients = (collect.data?.clients ?? []).filter((c) => num(c.outstanding) > 0 || num(c.unapplied) > 0)
   const vendors = (pay.data?.vendors ?? []).filter((v) => num(v.balance) !== 0)
 
@@ -36,11 +44,12 @@ export default function MoneyPage() {
     <Screen>
       <BackHeader cat="money" title={m.title} />
       <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={now.isRefetching} onRefresh={() => void now.refetch()} />}>
-        {all ? <View style={styles.wrap}>
-          <Chip label={m.collect} selected={side === 'collect'} onPress={() => setSide('collect')} />
-          <Chip label={m.pay} selected={side === 'pay'} onPress={() => setSide('pay')} />
+        <View style={styles.wrap}>
+          {all ? <Chip label={m.collect} selected={side === 'collect'} onPress={() => setSide('collect')} /> : null}
+          {all ? <Chip label={m.pay} selected={side === 'pay'} onPress={() => setSide('pay')} /> : null}
+          <Chip label={m.spent} selected={side === 'spent'} onPress={() => setSide('spent')} />
           <Chip label={m.accounts} selected={side === 'accounts'} onPress={() => setSide('accounts')} />
-        </View> : null}
+        </View>
         {now.isLoading ? <Loading label={t.loading} /> : null}
         {now.isError ? <Notice text={t.couldNotLoad} /> : null}
         {total != null ? (
@@ -92,6 +101,32 @@ export default function MoneyPage() {
           </Card>
         ) : null}
         {side === 'pay' && pay.isSuccess && !vendors.length ? <Notice tone="info" text={m.oweNobody} /> : null}
+
+        {side === 'spent' && spent.isSuccess ? (
+          <View style={styles.wrap}>
+            <Chip label={m.last3} selected={!unpaid} onPress={() => setUnpaid(false)} />
+            <Chip label={t.expense.notPaid} selected={unpaid} onPress={() => setUnpaid(true)} />
+          </View>
+        ) : null}
+        {side === 'spent' && expenses.length ? (
+          <Card>
+            {expenses.map((e, i) => {
+              const what = e.description || e.vendor_name || e.category_name || t.expense.title
+              return (
+                <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${what}: ${rupees(e.amount)}`} onPress={() => router.push({ pathname: '/spent/[id]', params: { id: e.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={font.strong} numberOfLines={2}>{what}</Text>
+                    <Text style={font.small}>{[day(e.occurred_date), e.vendor_name === what ? null : e.vendor_name, e.project_name].filter(Boolean).join(' · ')}</Text>
+                    {stillOwed(e) ? <Text style={[font.small, { color: colors.warn }]}>{e.payment_status.toLowerCase() === 'reimbursable' && e.created_by_name ? m.ownPocket(e.created_by_name) : num(e.paid_amount) > 0 ? m.leftToPay(rupees(String(num(e.amount) - num(e.paid_amount)))) : t.expense.notPaid}</Text> : null}
+                  </View>
+                  <Text style={font.figure}>{rupees(e.amount)}</Text>
+                  <ChevronRight size={18} color={colors.muted} />
+                </Pressable>
+              )
+            })}
+          </Card>
+        ) : null}
+        {side === 'spent' && spent.isSuccess && !expenses.length ? <Notice tone="info" text={unpaid ? m.allPaid : m.nothingSpent} /> : null}
 
         {side === 'accounts' && mine.length ? (
           <Card>
