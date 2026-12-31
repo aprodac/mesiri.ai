@@ -53,6 +53,8 @@ export interface MoneyMove {
   to_account_id: string | null
   source_type: string | null
   source_id: string | null
+  expense_id: string | null
+  vendor_id: string | null
   vendor_name: string | null
   description: string | null
 }
@@ -96,6 +98,9 @@ export const payExpense = (key: string, id: string, body: { account_id: string; 
 export const undoExpensePayment = (id: string, paymentId: string) => request<ExpensePayments>('POST', `/expenses/${id}/payments/${paymentId}/reverse`)
 export const undoExpense = (id: string) => request<unknown>('POST', `/expenses/${id}/reverse`, { headers: { 'Idempotency-Key': `app-undo-expense-${id}` } })
 export const undoMove = (id: string) => request<unknown>('POST', `/finance/transfers/${id}/reverse`, { headers: { 'Idempotency-Key': `app-undo-move-${id}` } })
+// MOB-56: money a client paid, and a payment to a supplier (the bills it paid are open again).
+export const undoReceipt = (id: string) => request<unknown>('POST', `/billing/receipts/${id}/cancel`)
+export const undoSupplierPayment = (vendorId: string, id: string) => request<unknown>('POST', `/finance/vendors/${vendorId}/payments/${id}/reverse`)
 /** The supplier's advances on this bill, oldest first, until it is paid (as the dashboard does). No money moves. */
 export async function spendAdvance(id: string, held: NonNullable<ExpensePayments['vendor_advance']>): Promise<void> {
   for (const a of held.advances) {
