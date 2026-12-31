@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWords } from '../src/lib/i18n'
 import { newKey } from '../src/lib/mesiri'
@@ -8,7 +8,7 @@ import { num, rupees } from '../src/lib/approvals'
 import { moneyQueries, paySupplier, recordReceipt } from '../src/lib/money'
 import { todayFor, useSession } from '../src/lib/session'
 import { digits, Field, Input, SaveBar } from '../src/components/FormBits'
-import { BackHeader, Chip, Loading, Notice, Screen } from '../src/components/ui'
+import { BackHeader, Button, Chip, Loading, Notice, Screen } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
 
 // MOB-30: money a client paid on one bill (?bill=) or on account of its project (MOB-50), or paid to a supplier (?vendor=, MOB-31). Sent live: with no signal it says so and
@@ -20,6 +20,7 @@ export default function ReceiptPage() {
   const { bill: id, vendor } = useLocalSearchParams<{ bill?: string; vendor?: string }>()
   const { me } = useSession()
   const client = useQueryClient()
+  const router = useRouter()
   const q = moneyQueries(me?.user_id ?? '')
   const collect = useQuery({ ...q.collect, enabled: !!me && !vendor })
   const pay = useQuery({ ...q.pay, enabled: !!me && !!vendor })
@@ -93,7 +94,12 @@ export default function ReceiptPage() {
                     <Chip key={a.id} label={a.name} selected={account === a.id} onPress={() => setAccount(a.id)} />
                   ))}
                 </View>
-                {accounts.isSuccess && !list.length ? <Notice text={m.noAccounts} /> : null}
+                {accounts.isSuccess && !list.length ? (
+                  <>
+                    <Notice text={m.noAccounts} />
+                    <Button small kind="secondary" label={m.addAccount} onPress={() => router.push('/account-new')} style={{ alignSelf: 'flex-start' }} />
+                  </>
+                ) : null}
                 {accounts.isError ? <Notice text={t.couldNotLoad} /> : null}
               </Field>
               <Field label={m.when}>

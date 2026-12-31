@@ -33,6 +33,7 @@ from mesiri.domains.finance.bank_details import BankDetailError, clean_bank_name
 from mesiri.domains.projects.router import get_auth_context
 from mesiri.domains.shared import clock
 from mesiri.domains.shared.modules import require_module
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 from mesiri.infrastructure.postgres.repositories.expenses import (
     PostgresExpenseCategoryRepository,
@@ -842,6 +843,7 @@ async def get_account(
 
 
 @router.post("/accounts", response_model=MoneyAccountResponse, status_code=201)
+@once("create_money_account")
 async def create_account(
     body: CreateAccountRequest,
     auth_context: AuthorizationContext = Depends(get_auth_context),

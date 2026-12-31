@@ -7,22 +7,25 @@ import { useWords } from '../src/lib/i18n'
 import { num, rupees } from '../src/lib/approvals'
 import { moneyQueries } from '../src/lib/money'
 import { useSession } from '../src/lib/session'
-import { BackHeader, Card, Chip, Label, Loading, Notice, Screen } from '../src/components/ui'
+import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
 
 // MOB-30: who owes us and whom we owe. A client's bill opens "Money received", a supplier "Pay a supplier" (MOB-31).
+// MOB-52: the cash and bank accounts with what is in them, and adding one.
 
 export default function MoneyPage() {
   const { t } = useWords()
   const m = t.money
   const router = useRouter()
   const { me } = useSession()
-  const [side, setSide] = React.useState<'collect' | 'pay'>('collect')
+  const [side, setSide] = React.useState<'collect' | 'pay' | 'accounts'>('collect')
   const q = moneyQueries(me?.user_id ?? '')
   const collect = useQuery({ ...q.collect, enabled: !!me })
   const pay = useQuery({ ...q.pay, enabled: !!me })
-  const now = side === 'collect' ? collect : pay
-  const total = side === 'collect' ? collect.data?.outstanding : pay.data?.totals.payable
+  const accounts = useQuery({ ...q.accounts, enabled: !!me })
+  const now = side === 'collect' ? collect : side === 'pay' ? pay : accounts
+  const mine = (accounts.data ?? []).filter((a) => a.status.toLowerCase() === 'active')
+  const total = side === 'collect' ? collect.data?.outstanding : side === 'pay' ? pay.data?.totals.payable : accounts.data ? String(mine.reduce((sum, a) => sum + num(a.current_balance), 0)) : undefined
   const clients = (collect.data?.clients ?? []).filter((c) => num(c.outstanding) > 0 || num(c.unapplied) > 0)
   const vendors = (pay.data?.vendors ?? []).filter((v) => num(v.balance) !== 0)
 
@@ -33,12 +36,13 @@ export default function MoneyPage() {
         <View style={styles.wrap}>
           <Chip label={m.collect} selected={side === 'collect'} onPress={() => setSide('collect')} />
           <Chip label={m.pay} selected={side === 'pay'} onPress={() => setSide('pay')} />
+          <Chip label={m.accounts} selected={side === 'accounts'} onPress={() => setSide('accounts')} />
         </View>
         {now.isLoading ? <Loading label={t.loading} /> : null}
         {now.isError ? <Notice text={t.couldNotLoad} /> : null}
         {total != null ? (
           <View>
-            <Label>{side === 'collect' ? m.collectTotal : m.payTotal}</Label>
+            <Label>{side === 'collect' ? m.collectTotal : side === 'pay' ? m.payTotal : m.accountsTotal}</Label>
             <Text style={font.title}>{rupees(total)}</Text>
           </View>
         ) : null}
@@ -85,6 +89,19 @@ export default function MoneyPage() {
           </Card>
         ) : null}
         {side === 'pay' && pay.isSuccess && !vendors.length ? <Notice tone="info" text={m.oweNobody} /> : null}
+
+        {side === 'accounts' && mine.length ? (
+          <Card>
+            {mine.map((a, i) => (
+              <View key={a.id} style={[styles.row, i > 0 && styles.line]} accessible accessibilityLabel={`${a.name}: ${rupees(a.current_balance)}`}>
+                <Text style={[font.strong, { flex: 1 }]}>{a.name}</Text>
+                <Text style={[font.bigFigure, num(a.current_balance) < 0 && { color: colors.danger }]}>{rupees(a.current_balance)}</Text>
+              </View>
+            ))}
+          </Card>
+        ) : null}
+        {side === 'accounts' && accounts.isSuccess && !mine.length ? <Notice tone="info" text={m.noAccounts} /> : null}
+        {side === 'accounts' ? <Button kind="accent" label={m.addAccount} onPress={() => router.push('/account-new')} /> : null}
       </ScrollView>
     </Screen>
   )

@@ -125,3 +125,15 @@ async def test_an_inactive_person_cannot_be_made_the_holder(client, test_engine,
     resp = await client.post("/finance/accounts", headers=ctx["h"], json={
         "name": "X", "account_type": "cash", "opening_balance": 0, "owner_user_id": str(ctx["holder"])})
     assert resp.status_code == 422
+
+
+async def test_an_account_sent_twice_from_a_phone_is_added_once(client, ctx):
+    """MOB-52: the app sends a key; the second send of the same entry gets the first one's answer."""
+    entry = {"name": "Site cash", "account_type": "cash", "opening_balance": "2500"}
+    headers = {**ctx["h"], "Idempotency-Key": str(uuid.uuid4())}
+    first = await client.post("/finance/accounts", headers=headers, json=entry)
+    again = await client.post("/finance/accounts", headers=headers, json=entry)
+    assert (first.status_code, again.status_code) == (201, 200), again.text
+    assert first.json()["id"] == again.json()["id"]
+    listed = (await client.get("/finance/accounts", headers=ctx["h"])).json()
+    assert [a["name"] for a in listed].count("Site cash") == 1

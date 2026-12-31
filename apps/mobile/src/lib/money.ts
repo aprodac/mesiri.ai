@@ -36,6 +36,10 @@ export const moneyQueries = (user: string) => ({
   accounts: read<MoneyAccount[]>(user, 'accounts', '/finance/accounts'),
 })
 
+/** MOB-52: a new cash or bank account (the dashboard's own POST /finance/accounts). */
+export const addAccount = (key: string, body: { name: string; account_type: 'bank' | 'cash'; opening_balance: string; project_id?: string; site_id?: string; bank_name?: string; account_last4?: string }) =>
+  request<MoneyAccount>('POST', '/finance/accounts', { json: body, headers: { 'Idempotency-Key': key } })
+
 /** Who the server lets record a client's money (may_manage_money): shown to them only; the server still decides. */
 export const seesMoney = (role?: string | null) => ['ADMIN', 'OWNER', 'SUPER_ADMIN', 'FINANCE'].includes((role ?? '').toUpperCase())
 
