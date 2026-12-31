@@ -18,6 +18,7 @@ export interface Order {
   ref: string
   site_id: string
   site_name: string
+  vendor_id?: string
   vendor_name: string
   status: 'open' | 'part' | 'received' | 'closed' | 'cancelled'
   expected_date: string | null

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, X } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
@@ -23,6 +23,7 @@ import { colors, font, space } from '../../src/theme'
 
 export default function OrderPage() {
   const { t } = useWords()
+  const router = useRouter()
   const o = t.orders
   const outbox = useOutbox()
   const { me } = useSession()
@@ -101,6 +102,7 @@ export default function OrderPage() {
               <View style={{ alignItems: 'flex-start', gap: space.sm }}>
                 <OrderChip order={order} today={todayFor(me)} />
                 {order.notes ? <Text style={font.body}>{order.notes}</Text> : null}
+                {order.vendor_id ? <Button small kind="secondary" label={t.suppliers.reach} onPress={() => router.push({ pathname: '/supplier/[id]', params: { id: order.vendor_id as string } })} /> : null}
               </View>
               {stopping ? (
                 <Field label={stopping === 'cancel' ? o.whyCancel : o.whyClose}>
