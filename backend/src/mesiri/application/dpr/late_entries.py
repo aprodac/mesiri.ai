@@ -8,9 +8,11 @@ day created after that version was built is not in it. Decided 15 Oct:
   the day **reopens**. A new version is built and the day goes back for
   confirmation (`revise_version`, which resets it to DRAFT).
 - **Already sent**: a **revised version** is recorded with the reason, the
-  day keeps its status, and **nothing is re-sent**.
+  day keeps its status, and nothing is re-sent by itself. A person can send
+  the day's report again with it (WA-279, `auto_dpr.new_since_sent`).
 - Either way the entry is listed once under "Late entries for earlier days"
-  in the site's next report, and confirmed when that report is confirmed.
+  in the site's next report, and confirmed when that report is confirmed;
+  one that went out in its own day's report sent again is not listed.
 
 `process_late_entries` runs on the scheduler tick and finds them centrally,
 from the same tables and dates the DPR is built from, so no module
@@ -362,6 +364,23 @@ async def claim_for_report(
         except Exception:  # noqa: BLE001 -- a withdrawn item has nothing to confirm
             _log.info("dpr.late_entry_confirm_skipped fact=%s:%s", fact_type, fact_id)
     return len(rows)
+
+
+async def mark_shown_in_own_day(
+    conn: AsyncConnection, *, organization_id: Any, project_id: Any, report_date: dt.date
+) -> None:
+    """WA-279: the day's report went out again with its late entries in it,
+    so the next report does not list them (saved ones; a draft still waits)."""
+    await conn.execute(
+        text(
+            f"""
+            UPDATE late_entries SET shown_in_report_id = daily_report_id
+            WHERE organization_id = :org AND project_id = :project AND report_date = :date
+              AND shown_in_report_id IS NULL AND {_SAVED}
+            """
+        ),
+        {"org": organization_id, "project": project_id, "date": report_date},
+    )
 
 
 async def is_recorded_late(conn: AsyncConnection, *, fact_type: str, fact_id: Any) -> bool:

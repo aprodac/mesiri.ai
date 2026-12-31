@@ -90,7 +90,7 @@ def world(monkeypatch):
     async def due_project_sends(conn, *, now_utc):
         return state["due"]
 
-    async def finalize_project_dpr(conn, *, organization_id, project_id, report_date):
+    async def finalize_project_dpr(conn, *, organization_id, project_id, report_date, again=False):
         return state["targets"].get(project_id)
 
     async def mark_project_dpr_sent(conn, *, project_id, report_date, daily_report_id):
@@ -137,6 +137,14 @@ def _project(state, *, reason="all_confirmed", rendered_key=None, payload=None):
     return project_id, report_id
 
 
+def test_the_words_of_a_report_sent_again_say_which_one_to_use():
+    payload = {"level": "PROJECT", "project_name": "Green Towers", "total_site_count": 2, "reported_site_count": 2}
+    message = sender._send_message(code="DPR-P-1", payload=payload, reason="requested", again=True)
+    assert message.startswith("Updated: today's DPR (DPR-P-1)") and "Please use this one." in message
+    params = sender._template_params(code="DPR-P-1", payload=payload, reason="requested", report_date=TODAY, again=True)
+    assert params[2] == "Updated, please use this one. All sites reported."
+
+
 async def _send(conn=None):
     return await sender.send_due_project_dprs(
         conn or _Conn(), db=None, renderer=object(), object_storage=object()
@@ -156,6 +164,19 @@ async def test_a_due_project_is_rendered_sent_to_each_recipient_and_marked_sent(
     assert first["subject_id"] != second["subject_id"]  # one slot per recipient
     assert first["payload"]["document_object_key"] == f"dpr/{report_id}/{_Repo.reports[report_id]['version_id']}.pdf"
     assert first["payload"]["message"] == "Today's DPR (DPR-P-1) is attached."
+
+
+async def test_a_report_sent_again_reaches_the_same_people_a_second_time(world):
+    """WA-279: the notifications key is one per rule, person and day, so the second send needs its own rule key."""
+    project_id, report_id = _project(world)
+    await _send()
+    world["due"][0]["again"] = True
+    assert await _send() == 1
+
+    first, second = _Notifications.claims[0], _Notifications.claims[2]
+    assert first["rule_key"] == f"project_dpr_send:{project_id}"
+    assert second["rule_key"] == f"project_dpr_send:{project_id}:again:{_Repo.reports[report_id]['version_id']}"
+    assert second["payload"]["message"].startswith("Updated: today's DPR")
 
 
 async def test_an_already_rendered_pdf_is_not_rendered_again(world):

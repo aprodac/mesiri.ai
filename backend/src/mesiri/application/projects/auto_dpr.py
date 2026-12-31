@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 
 from mesiri.application.automations.scheduling import is_due, local_now, parse_time_of_day
-from mesiri.application.dpr import project_day, site_day
+from mesiri.application.dpr import late_entries, project_day, site_day
 from mesiri.domains.organizations.lifecycle import operational_sql
 from mesiri.infrastructure.postgres.repositories.dpr import PostgresDprRepository
 
@@ -249,8 +249,9 @@ async def due_project_sends(
     for project in projects:
         local = local_now(timezone_name=project["reporting_timezone"] or "UTC", now_utc=now_utc)
         report_date = local.date()
-        if project["dpr_last_sent_on"] == report_date:
-            continue
+        again = project["dpr_last_sent_on"] == report_date
+        if again and project["dpr_send_requested_on"] != report_date:
+            continue  # once a day by itself; again only when a person asks (WA-279)
         site_rows = (
             await conn.execute(
                 sa.text(
@@ -284,6 +285,7 @@ async def due_project_sends(
                     "organization_id": project["organization_id"],
                     "report_date": report_date,
                     "reason": reason,
+                    "again": again,
                 }
             )
     return due
@@ -295,6 +297,7 @@ async def finalize_project_dpr(
     organization_id: uuid.UUID,
     project_id: uuid.UUID,
     report_date: datetime.date,
+    again: bool = False,
 ) -> dict[str, Any] | None:
     """The report to send for this project and date, made ready: confirmed
     and with a version. Returns {"daily_report_id", "site_id", "level"}, or
@@ -305,7 +308,15 @@ async def finalize_project_dpr(
     unconfirmed site recorded as not reported, and marked APPROVED by
     composition -- nobody approves the same day twice. Safe to call again:
     an already-confirmed roll-up is returned as it is (a send that failed
-    half-way is retried without rebuilding the report)."""
+    half-way is retried without rebuilding the report).
+
+    ``again`` (WA-279): the day's report has gone and is asked for again. The
+    same report gets a new version from what is saved now (the one that went
+    out stays in its versions), instead of the frozen one being returned."""
+    if again:
+        return await _rebuild_sent_report(
+            conn, organization_id=organization_id, project_id=project_id, report_date=report_date
+        )
     repo = PostgresDprRepository(conn)
     site_rows = (
         await conn.execute(
@@ -358,6 +369,158 @@ async def finalize_project_dpr(
     return {"daily_report_id": report_id, "site_id": None, "level": "PROJECT"}
 
 
+async def _sent_report(
+    conn: AsyncConnection, *, organization_id: uuid.UUID, project_id: uuid.UUID, report_date: datetime.date
+) -> dict[str, Any] | None:
+    """What went out for this day: the PROJECT roll-up when there is a frozen
+    one, else a single-site project's own confirmed site DPR. The payload is
+    its newest approved version's: a late entry's revised version (BE-13) has
+    not gone to anyone."""
+    rows = (
+        await conn.execute(
+            sa.text(
+                """
+                SELECT dr.id, dr.site_id, dr.level::text AS level, v.payload
+                FROM daily_reports dr
+                JOIN LATERAL (
+                    SELECT payload FROM daily_report_versions
+                    WHERE daily_report_id = dr.id AND approved_at IS NOT NULL
+                    ORDER BY version_no DESC LIMIT 1
+                ) v ON true
+                LEFT JOIN sites s ON s.id = dr.site_id
+                WHERE dr.organization_id = :org_id AND dr.project_id = :project_id
+                  AND dr.report_date = :report_date AND dr.status::text = ANY(:frozen)
+                  AND (dr.level::text = 'PROJECT' OR s.status = 'active')
+                """
+            ),
+            {"org_id": organization_id, "project_id": project_id, "report_date": report_date,
+             "frozen": sorted(site_day.FROZEN)},
+        )
+    ).mappings().all()
+    rollup = next((r for r in rows if r["level"] == "PROJECT"), None)
+    found = rollup or (rows[0] if len(rows) == 1 else None)
+    return dict(found) if found else None
+
+
+def _plain(payload: Any) -> Any:
+    """A payload as its stored JSON reads, so a fresh one compares with it."""
+    return json.loads(payload) if isinstance(payload, str) else json.loads(json.dumps(payload))
+
+
+async def is_project_today(conn: AsyncConnection, *, project_id: uuid.UUID, day: datetime.date) -> bool:
+    """Whether ``day`` is the project's own today (the only day "Send now" sends)."""
+    zone = (
+        await conn.execute(sa.text("SELECT reporting_timezone FROM projects WHERE id = :id"), {"id": project_id})
+    ).scalar()
+    return local_now(timezone_name=zone or "UTC", now_utc=datetime.datetime.now(datetime.UTC)).date() == day
+
+
+async def new_since_sent(
+    conn: AsyncConnection,
+    *,
+    organization_id: uuid.UUID,
+    project_id: uuid.UUID,
+    report_date: datetime.date,
+) -> bool:
+    """WA-279: whether the report that went out for this day would read
+    differently now (something saved, corrected or taken back since). Writes
+    nothing."""
+    sent = await _sent_report(
+        conn, organization_id=organization_id, project_id=project_id, report_date=report_date
+    )
+    if sent is None:
+        return False
+    repo = PostgresDprRepository(conn)
+    if sent["level"] == "PROJECT":
+        fresh, _ = await repo.assemble_project_report_payload(
+            organization_id=organization_id,
+            project_id=project_id,
+            report_date=report_date,
+            preview=True,
+            refresh_frozen=True,
+        )
+    else:
+        fresh = await repo.assemble_site_report_payload(
+            organization_id=organization_id,
+            project_id=project_id,
+            site_id=sent["site_id"],
+            report_date=report_date,
+        )
+    return _plain(fresh) != _plain(sent["payload"])
+
+
+async def _rebuild_sent_report(
+    conn: AsyncConnection, *, organization_id: uuid.UUID, project_id: uuid.UUID, report_date: datetime.date
+) -> dict[str, Any] | None:
+    """WA-279: new versions of the confirmed site days that changed, and of
+    the report that went out. Statuses stay as they are (nobody confirms the
+    day again), and what the new version now holds is no longer listed as a
+    late entry in the next report."""
+    sent = await _sent_report(
+        conn, organization_id=organization_id, project_id=project_id, report_date=report_date
+    )
+    if sent is None:
+        return None
+    repo = PostgresDprRepository(conn)
+    reason = "sent again with what was saved after it"
+    sites = (
+        await conn.execute(
+            sa.text(
+                """
+                SELECT dr.id, dr.site_id, v.payload
+                FROM daily_reports dr
+                JOIN daily_report_versions v ON v.id = dr.current_version_id
+                JOIN sites s ON s.id = dr.site_id AND s.status = 'active'
+                WHERE dr.organization_id = :org_id AND dr.project_id = :project_id
+                  AND dr.report_date = :report_date AND dr.level::text = 'SITE'
+                  AND dr.status::text = ANY(:frozen)
+                """
+            ),
+            {"org_id": organization_id, "project_id": project_id, "report_date": report_date,
+             "frozen": sorted(site_day.FROZEN)},
+        )
+    ).mappings().all()
+    for site in sites:
+        fresh = await repo.assemble_site_report_payload(
+            organization_id=organization_id,
+            project_id=project_id,
+            site_id=site["site_id"],
+            report_date=report_date,
+        )
+        if _plain(fresh) != _plain(site["payload"]):
+            await repo.revise_version(
+                daily_report_id=site["id"],
+                payload=fresh,
+                narrative_summary=None,
+                revision_reason=reason,
+                reset_status=False,
+            )
+    if sent["level"] == "PROJECT":
+        payload, sources = await repo.assemble_project_report_payload(
+            organization_id=organization_id, project_id=project_id, report_date=report_date
+        )
+        version = await repo.revise_version(
+            daily_report_id=sent["id"],
+            payload=payload,
+            narrative_summary=None,
+            revision_reason=reason,
+            reset_status=False,
+        )
+        await repo.record_project_sources(project_version_id=version["id"], sources=sources)
+    # An approved version is one that went out (the page's versions, `new_since_sent`).
+    await conn.execute(
+        sa.text(
+            "UPDATE daily_report_versions v SET approved_at = COALESCE(v.approved_at, now()) "
+            "FROM daily_reports dr WHERE dr.id = :id AND v.id = dr.current_version_id"
+        ),
+        {"id": sent["id"]},
+    )
+    await late_entries.mark_shown_in_own_day(
+        conn, organization_id=organization_id, project_id=project_id, report_date=report_date
+    )
+    return {"daily_report_id": sent["id"], "site_id": sent["site_id"], "level": sent["level"]}
+
+
 async def mark_project_dpr_sent(
     conn: AsyncConnection,
     *,
@@ -367,7 +530,7 @@ async def mark_project_dpr_sent(
 ) -> None:
     """After the WhatsApp side has queued the DPR: the sent report and every
     confirmed site day it carried become "sent" (PUBLISHED), and the project
-    is marked sent for that date so it goes once a day."""
+    is marked sent for that date, so it goes once a day by itself."""
     await conn.execute(
         sa.text(
             "UPDATE daily_reports SET status = 'PUBLISHED', updated_at = now() "
@@ -400,7 +563,9 @@ async def request_project_dpr_send(
     """"Send now": asks the sender to send today's project DPR on its next
     tick (within about a minute), marking unconfirmed sites not reported.
     Returns the project's local date, or None if the project is not found.
-    Refuses (ValueError) when today's DPR has already been sent."""
+    When today's has already gone (WA-279; Ilan, 12 Nov 2026: "no need such
+    rule of dpr only once") it goes again with what was saved after it;
+    refused (ValueError) only when nothing has changed since."""
     row = (
         await conn.execute(
             sa.text(
@@ -413,8 +578,10 @@ async def request_project_dpr_send(
     if row is None:
         return None
     report_date = local_now(timezone_name=row["reporting_timezone"] or "UTC", now_utc=now_utc).date()
-    if row["dpr_last_sent_on"] == report_date:
-        raise ValueError("today's DPR for this project has already been sent")
+    if row["dpr_last_sent_on"] == report_date and not await new_since_sent(
+        conn, organization_id=organization_id, project_id=project_id, report_date=report_date
+    ):
+        raise ValueError("Today's DPR has already been sent, and nothing new has been saved since.")
     await conn.execute(
         sa.text("UPDATE projects SET dpr_send_requested_on = :d WHERE id = :id"),
         {"d": report_date, "id": project_id},

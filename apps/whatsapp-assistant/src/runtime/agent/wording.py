@@ -646,11 +646,11 @@ LINES: dict[str, dict[str, str]] = {
         "hinglish": "Cancel kar diya. Kuch bhi save nahi hua.",
     },
     "api.report_gone": {
-        "english": "Today's report has already gone out. What you saved after it is recorded and will be listed in the next report.",
-        "manglish": "Innathe report already ayachu kazhinju. Athinu shesham save cheythathu record aayittundu, adutha report-il varum.",
-        "malayalam": "ഇന്നത്തെ റിപ്പോർട്ട് നേരത്തെ അയച്ചു കഴിഞ്ഞു. അതിനു ശേഷം സേവ് ചെയ്തത് രേഖപ്പെടുത്തിയിട്ടുണ്ട്, അടുത്ത റിപ്പോർട്ടിൽ വരും.",
-        "hindi": "आज की रिपोर्ट पहले ही भेजी जा चुकी है। उसके बाद जो सेव हुआ वह दर्ज है और अगली रिपोर्ट में आएगा।",
-        "hinglish": "Aaj ki report pehle hi bheji ja chuki hai. Uske baad jo save hua woh record hai aur agli report mein aayega.",
+        "english": "Today's report has already gone out, and nothing new has been saved since. Send me what's new and I can send it again.",
+        "manglish": "Innathe report already ayachu kazhinju, athinu shesham puthiyathu onnum save cheythittilla. Puthiyathu undenkil parayu, njan veendum ayakkam.",
+        "malayalam": "ഇന്നത്തെ റിപ്പോർട്ട് നേരത്തെ അയച്ചു കഴിഞ്ഞു, അതിനു ശേഷം പുതിയതൊന്നും സേവ് ചെയ്തിട്ടില്ല. പുതിയത് ഉണ്ടെങ്കിൽ പറയൂ, ഞാൻ വീണ്ടും അയയ്ക്കാം.",
+        "hindi": "आज की रिपोर्ट पहले ही भेजी जा चुकी है, और उसके बाद कुछ नया सेव नहीं हुआ है। नया कुछ हो तो बताइए, मैं फिर से भेज दूँगा।",
+        "hinglish": "Aaj ki report pehle hi bheji ja chuki hai, aur uske baad kuch naya save nahi hua. Naya kuch ho to bataiye, main phir se bhej dunga.",
     },
     "api.which_site": {
         "english": "Which site is this for?",

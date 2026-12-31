@@ -220,14 +220,19 @@ def _send_message(
     payload: dict[str, Any],
     reason: str,
     unconfirmed: dict[str, int] | None = None,
+    again: bool = False,
 ) -> str:
     """The text that goes with the PDF. A roll-up sent before every site
-    confirmed says who is missing -- the most important line."""
+    confirmed says who is missing -- the most important line. ``again``
+    (WA-279): it replaces the one sent earlier today, and says so."""
     message = f"Today's DPR ({code or 'DPR'}) is attached."
+    if again:
+        message = (f"Updated: today's DPR ({code or 'DPR'}) is attached again, with what was saved after the first "
+                   "one. Please use this one.")
     coverage = _coverage_line(payload, unconfirmed)
     if coverage:
         message += f" {coverage}"
-    if reason == "requested":
+    if reason == "requested" and not again:
         message += " Sent on request."
     return message
 
@@ -239,6 +244,7 @@ def _template_params(
     reason: str,
     report_date: datetime.date,
     unconfirmed: dict[str, int] | None = None,
+    again: bool = False,
 ) -> list[str]:
     """WA-12: the three body values of the `mesiri_dpr_delivery` template
     (channel/whatsapp/templates.py), used when the recipient is outside the
@@ -255,7 +261,9 @@ def _template_params(
         status = _coverage_line(payload, unconfirmed) or "All sites reported."
     else:
         status = "Confirmed by the site engineer."
-    if reason == "requested":
+    if again:
+        status = f"Updated, please use this one. {status}"
+    elif reason == "requested":
         status += " Sent on request."
     return [str(project), date_label, status]
 
@@ -356,6 +364,7 @@ async def send_due_project_dprs(
                         organization_id=project["organization_id"],
                         project_id=project["id"],
                         report_date=project["report_date"],
+                        **({"again": True} if project.get("again") else {}),
                     )
                     if target is None:
                         continue
@@ -414,11 +423,16 @@ async def send_due_project_dprs(
                         project_id=project["id"],
                         report_date=project["report_date"],
                     )
+                    again = bool(project.get("again"))
+                    # WA-279: one row per person and send; the first send's key is as it was.
+                    rule_key = f"project_dpr_send:{project_id}" + (
+                        f":again:{report['version_id']}" if again else "")
                     message = _send_message(
                         code=report["code"],
                         payload=payload,
                         reason=project["reason"],
                         unconfirmed=unconfirmed,
+                        again=again,
                     )
                     template_params = _template_params(
                         code=report["code"],
@@ -426,6 +440,7 @@ async def send_due_project_dprs(
                         reason=project["reason"],
                         report_date=project["report_date"],
                         unconfirmed=unconfirmed,
+                        again=again,
                     )
                     recipients = await _dpr_audience(
                         conn,
@@ -464,7 +479,7 @@ async def send_due_project_dprs(
                         # the pre-BE-16 cutoff message had that bug.
                         await notifications_repo.claim(
                             organization_id=project["organization_id"],
-                            rule_key=f"project_dpr_send:{project_id}",
+                            rule_key=rule_key,
                             subject_id=user_id or f"contact:{recipient['recipient_id']}",
                             occurred_on=project["report_date"],
                             recipient_user_id=uuid.UUID(user_id) if user_id else None,
@@ -486,7 +501,7 @@ async def send_due_project_dprs(
                             group_payload["card"] = card
                         await notifications_repo.claim(
                             organization_id=project["organization_id"],
-                            rule_key=f"project_dpr_send:{project_id}",
+                            rule_key=rule_key,
                             subject_id=f"group:{group['id']}",
                             occurred_on=project["report_date"],
                             recipient_user_id=None,

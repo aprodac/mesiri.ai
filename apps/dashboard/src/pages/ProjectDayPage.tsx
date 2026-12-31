@@ -54,11 +54,14 @@ function money(value: string | null | undefined): string {
 function dprState(detail: ProjectDayDetail): { label: string; className: string; note: string } {
   const { project, sites } = detail
   const deadline = project.dpr_send_deadline ? ` at ${formatClock(project.dpr_send_deadline)}` : ''
-  if (project.sent) {
-    return { label: 'DPR sent', className: 'bg-success-soft text-success', note: 'This is the DPR as it was sent.' }
-  }
   if (project.send_requested) {
     return { label: 'Sending…', className: 'bg-info-soft text-info', note: 'The DPR goes out within a minute.' }
+  }
+  if (project.sent && project.new_since_sent) {
+    return { label: 'New updates', className: 'bg-draft-soft text-draft', note: 'Something was saved after this DPR was sent.' }
+  }
+  if (project.sent) {
+    return { label: 'DPR sent', className: 'bg-success-soft text-success', note: 'This is the DPR as it was sent.' }
   }
   const waiting = sites.filter((s) => !FROZEN.includes(s.status))
   if (waiting.length === 0) {
@@ -172,7 +175,7 @@ export default function ProjectDayPage() {
   const singleSite = sites.length === 1
   const state = dprState(detail)
   const reportId = project.project_report_id
-  const canSend = !readOnly && !project.sent && !project.send_requested
+  const canSend = !readOnly && (!project.sent || !!project.new_since_sent) && !project.send_requested
 
   const sendNow = async () => {
     setBusy(true)
@@ -247,7 +250,7 @@ export default function ProjectDayPage() {
               <DprViewToggle value={view} onChange={setView} />
               {canSend && (
                 <Button className="h-10 px-4 font-semibold" disabled={busy} onClick={sendNow}>
-                  <WhatsAppIcon /> Send now
+                  <WhatsAppIcon /> {project.sent ? 'Send updated DPR' : 'Send now'}
                 </Button>
               )}
             </div>

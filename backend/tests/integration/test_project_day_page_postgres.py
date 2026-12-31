@@ -195,6 +195,112 @@ async def test_once_sent_the_page_shows_the_dpr_as_it_went_out(conn) -> None:
     assert day["versions"][0]["is_current"] is True
 
 
+async def _send(conn, created, *, again: bool = False):
+    target = await auto_dpr.finalize_project_dpr(
+        conn, organization_id=created.organization_id, project_id=created.project_id, report_date=DAY, again=again
+    )
+    await auto_dpr.mark_project_dpr_sent(
+        conn, project_id=created.project_id, report_date=DAY, daily_report_id=target["daily_report_id"]
+    )
+    return target
+
+
+async def _new(conn, created) -> bool:
+    return await auto_dpr.new_since_sent(
+        conn, organization_id=created.organization_id, project_id=created.project_id, report_date=DAY
+    )
+
+
+async def _more_labour(conn, created, site_id, *, trade: str, count: int) -> None:
+    report = uuid.uuid4()
+    await conn.execute(
+        text(
+            "INSERT INTO labour_attendance_reports (id, organization_id, project_id, site_id, occurred_date,"
+            " recorded_via, created_by, created_at)"
+            " VALUES (:id, :org, :project, :site, :day, 'whatsapp_text', :by, now() + interval '1 hour')"
+        ),
+        {"id": report, "org": created.organization_id, "project": created.project_id, "site": site_id,
+         "day": DAY, "by": created.owner_user_id},
+    )
+    await conn.execute(
+        text(
+            "INSERT INTO labour_attendance_lines (id, report_id, trade, headcount)"
+            " VALUES (gen_random_uuid(), :report, :trade, :count)"
+        ),
+        {"report": report, "trade": trade, "count": count},
+    )
+
+
+@pytest.mark.parametrize("late_step_first", [True, False])
+async def test_a_sent_report_goes_again_with_what_was_saved_after_it(conn, late_step_first) -> None:
+    """WA-279 (Ilan, 12 Nov: "no need such rule of dpr only once")."""
+    from mesiri.application.dpr import late_entries
+
+    created, sites = await _project(conn, "9876500056")
+    first = await _send(conn, created)
+    assert await _new(conn, created) is False  # nothing new: Send now is refused
+    noon = dt.datetime.combine(DAY, dt.time(6, 30), tzinfo=dt.UTC)
+    with pytest.raises(ValueError):
+        await auto_dpr.request_project_dpr_send(
+            conn, organization_id=created.organization_id, project_id=created.project_id, now_utc=noon
+        )
+
+    # The confirmed site and the one nobody confirmed both got more people.
+    await _more_labour(conn, created, sites["Block A"], trade="carpenter", count=2)
+    await _more_labour(conn, created, sites["Block B"], trade="mason", count=4)
+    if late_step_first:
+        await late_entries.process_late_entries(conn, today=DAY)
+    assert await _new(conn, created) is True
+
+    def mine(due):
+        return [d for d in due if d["id"] == created.project_id]
+
+    # It never goes again by itself, only when a person asks.
+    assert mine(await auto_dpr.due_project_sends(conn, now_utc=noon + dt.timedelta(hours=10))) == []
+    assert await auto_dpr.request_project_dpr_send(
+        conn, organization_id=created.organization_id, project_id=created.project_id, now_utc=noon
+    ) == DAY
+    due = mine(await auto_dpr.due_project_sends(conn, now_utc=noon))
+    assert [(d["again"], d["reason"]) for d in due] == [(True, "requested")]
+
+    again = await _send(conn, created, again=True)
+    assert again == first  # the same report, a new version
+    day = await dpr_router.get_project_day(
+        created.project_id, report_date=DAY, auth_context=_auth(created), conn=conn
+    )
+    assert day["report"]["labour"]["headcount"] == 8 + 3 + 2 + 4
+    assert day["report_source"] == "sent"
+    assert len(day["versions"]) == 2 and sum(v["is_current"] for v in day["versions"]) == 1
+    assert await _new(conn, created) is False
+    assert mine(await auto_dpr.due_project_sends(conn, now_utc=noon)) == []
+    # Its late entries went out in their own day's report: the next one does not list them.
+    if late_step_first:
+        waiting = await conn.execute(
+            text("SELECT count(*) FROM late_entries WHERE project_id = :p AND shown_in_report_id IS NULL"),
+            {"p": created.project_id},
+        )
+        assert waiting.scalar() == 0
+
+
+async def test_a_single_site_projects_report_goes_again(conn) -> None:
+    from mesiri.application.dpr import late_entries
+
+    created, sites = await _project(conn, "9876500057")
+    await conn.execute(text("UPDATE sites SET status = 'archived' WHERE id = :id"), {"id": sites["Block B"]})
+    first = await _send(conn, created)
+    assert first["level"] == "SITE"
+    assert await _new(conn, created) is False
+    await _more_labour(conn, created, sites["Block A"], trade="carpenter", count=2)
+    await late_entries.process_late_entries(conn, today=DAY)
+    assert await _new(conn, created) is True
+    assert await _send(conn, created, again=True) == first
+    report = await PostgresDprRepository(conn).get_report_for_pdf(
+        organization_id=created.organization_id, report_id=first["daily_report_id"]
+    )
+    assert report["payload"]["labour"]["headcount"] == 8 + 2
+    assert await _new(conn, created) is False
+
+
 async def test_a_member_without_the_project_gets_not_found(conn) -> None:
     created, _ = await _project(conn, "9876500053")
 

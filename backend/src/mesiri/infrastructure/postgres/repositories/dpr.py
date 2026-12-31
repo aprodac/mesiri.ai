@@ -1112,6 +1112,7 @@ class PostgresDprRepository:
         project_id: uuid.UUID,
         report_date: datetime.date,
         preview: bool = False,
+        refresh_frozen: bool = False,
     ) -> tuple[dict[str, Any], list[tuple[uuid.UUID, uuid.UUID | None]]]:
         """Compose one PROJECT-level DPR payload from each of its active
         sites (ADR-D9/P8). A site day already APPROVED/PUBLISHED gives its
@@ -1138,6 +1139,10 @@ class PostgresDprRepository:
         `preview=True` (WEB-05, the project DPR page before it is sent) writes
         nothing: a site with no report row yet is simply not reported, and
         `sources` only lists sites that already have a row.
+
+        `refresh_frozen=True` (WA-279, has anything changed since it was
+        sent?) reads a confirmed site day from what is saved now instead of
+        its frozen version.
         """
         project_row = (
             await self._conn.execute(
@@ -1220,6 +1225,14 @@ class PostgresDprRepository:
             if frozen_payload is None:
                 # Not confirmed yet: the site's saved entries count anyway (7 Nov).
                 live_payload = await self.assemble_site_report_payload(
+                    organization_id=organization_id,
+                    project_id=project_id,
+                    site_id=site_row["id"],
+                    report_date=report_date,
+                )
+
+            elif refresh_frozen:
+                frozen_payload = await self.assemble_site_report_payload(
                     organization_id=organization_id,
                     project_id=project_id,
                     site_id=site_row["id"],

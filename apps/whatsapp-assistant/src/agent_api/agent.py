@@ -1623,12 +1623,11 @@ class ApiAgent:
             if name in SEND_LINE_TOOLS and (gone := await report_gone_today(client, path, tz)):
                 # WA-278 part 2 (Aprodac, 12 Nov 02:17 and 08:56: "send the DPR" after it had gone got "send it
                 # again?", a Send button, and then the API's refusal in English): today the API sends a day's report
-                # once (BE-13: what is saved after it is a late entry, listed in the next report). Ilan, 12 Nov:
-                # "no need such rule of dpr only once": sending it again is WA-279; until the API does it, the
-                # code asks the API first, never offers what it will refuse, and says what is true itself.
+                # again only when something was saved after it (WA-279; Ilan, 12 Nov: "no need such rule of dpr only
+                # once"). The code asks the API first, never offers what it will refuse, and says what is true itself.
                 report_gone.append(gone)
                 return ToolOutcome(content={"status": "already sent today: not prepared", "note": (
-                    "Today's report has already gone out and cannot be sent again yet. The CODE tells the person so, "
+                    "Today's report has already gone out and nothing new was saved after it. The CODE tells the person so, "
                     "with the link. Say nothing about the report in your reply, and never offer to send it again.")})
             if tool.is_write:
                 fp = create_fingerprint(name, tool.method, path, body)
@@ -2216,8 +2215,8 @@ class ApiAgent:
                        size_unknown=bool(size_unknown), opened=sorted(opened), held=list(held_lines))
 
 
-REPORT_GONE = ("Today's report has already gone out. What you saved after it is recorded and will be listed in the "
-               "next report.")
+REPORT_GONE = ("Today's report has already gone out, and nothing new has been saved since. Send me what's new and I "
+               "can send it again.")
 _SEND_PATH = re.compile(r"^/dpr/projects/([^/]+)/send$")
 
 
@@ -2230,8 +2229,9 @@ def report_gone_line(language: str | None) -> str:
 
 
 async def report_gone_today(client: ApiClient, path: str, tz: Any) -> str:
-    """The link to today's report of the project in ``path`` when it has already been sent (the API's own answer,
-    for the project's calendar day, the day ``POST .../send`` goes by); "" when it has not, or cannot be read (the
+    """The link to today's report of the project in ``path`` when it has already been sent and nothing changed since
+    (the API's own answer, for the project's calendar day, the day ``POST .../send`` goes by); "" when it has not, when
+    it can go again with what was saved after it (WA-279: ``new_since_sent``), or cannot be read (the
     send is then prepared and the API decides)."""
     found = _SEND_PATH.match(path or "")
     if found is None:
@@ -2242,7 +2242,11 @@ async def report_gone_today(client: ApiClient, path: str, tz: Any) -> str:
     except Exception:  # noqa: BLE001 -- unreadable: the API's own check decides at Save
         return ""
     body = response.body if response.ok and isinstance(response.body, dict) else {}
-    if body.get("report_source") != "sent" and body.get("sent") is not True:
+    project = body.get("project") or {}
+    # A single-site project's own report is what goes out, so its page stays a preview: the project's flag says it went.
+    if body.get("report_source") != "sent" and body.get("sent") is not True and project.get("sent") is not True:
+        return ""
+    if project.get("new_since_sent"):
         return ""
     built = build_link({"page": "project_day", "project_id": found.group(1), "date": day}, today=day)
     return str(built.get("url") or build_link({"page": "reports"}, today=day).get("url") or "")

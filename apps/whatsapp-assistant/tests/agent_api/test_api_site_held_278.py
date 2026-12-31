@@ -216,6 +216,25 @@ async def test_a_report_already_sent_today_is_not_offered_again_and_the_code_say
     assert f"/projects/{PROJECT}" in turn.reply  # the link to the day's report
 
 
+async def test_a_report_with_something_saved_after_it_can_be_sent_again() -> None:
+    """WA-279 (Ilan, 12 Nov: "no need such rule of dpr only once")."""
+    day = {"report_source": "sent", "project": {"sent": True, "new_since_sent": True}}
+    api = rk.RecordedApi(answers={f"GET /dpr/projects/{PROJECT}/day": [day]})
+    turn = await ApiAgent(Counting([[SEND], "Sheri."]), rk._real_tools()).run(  # type: ignore[arg-type]
+        api, "DPR veendum ayakku", facts=FACTS, places=PLACES, language="manglish")
+    assert [e.tool for e in turn.pending] == ["send_dpr"]
+
+
+async def test_a_single_site_projects_sent_report_is_known_from_the_projects_flag() -> None:
+    from agent_api.agent import report_gone_line
+
+    day = {"report_source": "preview", "project": {"sent": True, "new_since_sent": False}}
+    api = rk.RecordedApi(answers={f"GET /dpr/projects/{PROJECT}/day": [day]})
+    turn = await ApiAgent(Counting([[SEND], "Sheri."]), rk._real_tools()).run(  # type: ignore[arg-type]
+        api, "DPR ayakku", facts=FACTS, places=PLACES, language="manglish")
+    assert turn.pending == [] and turn.reply.startswith(report_gone_line("manglish"))
+
+
 async def test_a_report_not_sent_yet_is_prepared_even_if_the_chat_sent_one_within_a_day() -> None:
     """The chat's memory of yesterday evening's send must not ask "again?" today: the API is what knows."""
     from agent_api.agent import create_fingerprint

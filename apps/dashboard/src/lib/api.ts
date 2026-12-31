@@ -1830,6 +1830,8 @@ export interface ProjectDayItem {
   dpr_send_deadline: string | null
   auto_generate_dpr: boolean
   sent: boolean
+  /** WA-279, project page only: today's DPR went and something was saved after it, so it can go again. */
+  new_since_sent?: boolean
   send_requested: boolean
   site_count: number
   project_report_status: SiteDayStatus | null

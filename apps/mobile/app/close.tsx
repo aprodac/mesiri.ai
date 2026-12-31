@@ -65,8 +65,10 @@ export default function CloseDay() {
     onSettled: () => client.invalidateQueries({ queryKey: ['project-day'] }),
   })
   const info = project.data?.project
-  const gone = !!info?.sent
-  const asked = send.isSuccess || !!info?.send_requested
+  // WA-279: today's report went, and something was saved after it: it can go again.
+  const again = !!info?.sent && !!info.new_since_sent
+  const gone = !!info?.sent && !again && !info.send_requested
+  const asked = (send.isSuccess && !again) || !!info?.send_requested
   const others = (project.data?.report?.sites ?? []).filter((s) => s.site_name !== current?.site.name)
   const said = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 
@@ -133,10 +135,10 @@ export default function CloseDay() {
             <Notice tone="info" icon={<StateMark state="done" />} text={gone ? c.sent : c.asked} />
           ) : (
             <>
-              {sure && blocking.length ? <Text accessibilityRole="alert" style={{ color: colors.warn, fontSize: 15 }}>{c.missingFirst(blocking.map((b) => b.title).join(', '))}</Text> : info?.auto_generate_dpr && info.dpr_send_deadline ? <Text style={font.small}>{c.byItself(info.dpr_send_deadline)}</Text> : null}
+              {sure && blocking.length ? <Text accessibilityRole="alert" style={{ color: colors.warn, fontSize: 15 }}>{c.missingFirst(blocking.map((b) => b.title).join(', '))}</Text> : again ? <Text style={font.small}>{c.newSince}</Text> : info?.auto_generate_dpr && info.dpr_send_deadline ? <Text style={font.small}>{c.byItself(info.dpr_send_deadline)}</Text> : null}
               <Button
                 kind="accent"
-                label={sure && blocking.length ? c.sendAnyway : c.send}
+                label={sure && blocking.length ? c.sendAnyway : again ? c.sendAgain : c.send}
                 busy={send.isPending}
                 disabled={!day.data}
                 onPress={() => (blocking.length && !sure ? setSure(true) : send.mutate())}

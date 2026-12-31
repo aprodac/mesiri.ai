@@ -830,7 +830,8 @@ async def send_project_dpr_now(
 ):
     """"Send now" (BE-16): today's project DPR goes out within about a
     minute, built from the sites confirmed so far; the rest show as "Not
-    reported". The WhatsApp side does the sending."""
+    reported". The WhatsApp side does the sending. Once today's has gone it can
+    go again with what was saved after it (WA-279); 409 when nothing has."""
     from mesiri.application.projects.auto_dpr import request_project_dpr_send
 
     _, denied = _resolve_project_ids(auth_context, project_id)
@@ -876,6 +877,18 @@ async def get_project_day(
     if not projects:
         raise HTTPException(status_code=404, detail="Project not found")
     project = projects[0]
+    # WA-279: today's report has gone and would read differently now, so it can be sent again.
+    project["new_since_sent"] = False
+    if project["sent"] and not project["send_requested"]:
+        from mesiri.application.projects import auto_dpr
+
+        if await auto_dpr.is_project_today(conn, project_id=project_id, day=report_date):
+            project["new_since_sent"] = await auto_dpr.new_since_sent(
+                conn,
+                organization_id=auth_context.organization_id,
+                project_id=project_id,
+                report_date=report_date,
+            )
 
     sites = await repo.list_site_days(
         organization_id=auth_context.organization_id,

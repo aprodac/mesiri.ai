@@ -140,7 +140,8 @@ export const setConditions = (
 
 /** The project's report: as it would go out now (or as it went), and whether it has. Nothing is written by reading it. */
 export interface ProjectDay {
-  project: { sent: boolean; send_requested: boolean; auto_generate_dpr: boolean; dpr_send_deadline: string | null }
+  /** `new_since_sent`: today's has gone and something was saved after it, so it can go again (WA-279). */
+  project: { sent: boolean; new_since_sent?: boolean; send_requested: boolean; auto_generate_dpr: boolean; dpr_send_deadline: string | null }
   report: { sites: { site_name: string; reported: boolean }[] } | null
 }
 
