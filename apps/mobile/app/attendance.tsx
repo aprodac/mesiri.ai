@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Minus, Plus } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { ApiError } from '../src/lib/api'
@@ -28,6 +28,7 @@ export default function Attendance() {
   const { t, lang } = useWords()
   const router = useRouter()
   const outbox = useOutbox()
+  const client = useQueryClient()
   const { me } = useSession()
   const { current, loading: placesLoading } = useSite()
   const siteId = current?.site.id
@@ -156,6 +157,7 @@ export default function Attendance() {
       })
     },
     onSuccess: (sent) => {
+      if (all.some((r) => r.line.worker_name && !r.line.worker_id)) void client.invalidateQueries({ queryKey: ['workers'] })
       setSaved(sent.status === 'queued' ? 'queued' : 'sent')
       if (sent.status === 'queued') setProblem(t.savedOnPhone)
       setTimeout(() => (router.canGoBack() ? router.back() : router.replace('/')), sent.status === 'queued' ? 1800 : 700)
@@ -172,6 +174,16 @@ export default function Attendance() {
     .filter((w) => !here.has(w.id) && (q ? w.name.toLowerCase().includes(q) : !w.site_id || w.site_id === siteId))
     .sort((a, b) => Number(b.site_id === siteId) - Number(a.site_id === siteId) || a.name.localeCompare(b.name))
     .slice(0, PEOPLE_SHOWN)
+  // MOB-58: somebody not on the register: their name and trade go on today's attendance, as when they are said. The
+  // server makes them a temporary worker once, by name and trade, and keeps their days; the office sets the wage.
+  const [newcomer, setNewcomer] = React.useState<string | null>(null)
+  const typedName = search.trim().replace(/\s+/g, ' ')
+  const isNew = typedName.length > 1 && !people.some((r) => r.line.worker_name?.trim().toLowerCase() === q) && !(register.data ?? []).some((w) => w.name.trim().toLowerCase() === q)
+  const addNewcomer = (trade: string) => {
+    add({ worker_name: newcomer, trade })
+    setNewcomer(null)
+    setSearch('')
+  }
   const addWorker = (w: Worker) => add({ worker_id: w.id, worker_name: w.name, trade: w.trade, contractor: w.contractor, daily_wage: w.daily_wage })
 
   const addOther = () => {
@@ -280,11 +292,10 @@ export default function Attendance() {
                     ))}
                   </Card>
                 ) : null}
-                {register.data?.length ? (
-                  finding ? (
+                {finding ? (
                     <View style={{ gap: space.sm }}>
                       <View style={styles.withButton}>
-                        <TextInput accessibilityLabel={t.addPerson} value={search} onChangeText={setSearch} placeholder={t.searchPerson} placeholderTextColor={colors.faint} style={styles.input} />
+                        <TextInput accessibilityLabel={t.addPerson} value={search} onChangeText={(v) => { setSearch(v); setNewcomer(null) }} maxLength={80} placeholder={t.searchPerson} placeholderTextColor={colors.faint} style={styles.input} />
                         <Button kind="secondary" label={t.close} onPress={() => setFinding(false)} />
                       </View>
                       {found.length ? (
@@ -308,14 +319,24 @@ export default function Attendance() {
                             </Pressable>
                           ))}
                         </Card>
-                      ) : q ? (
-                        <Text style={font.small}>{t.noSuchPerson}</Text>
+                      ) : null}
+                      {newcomer ? (
+                        <View style={{ gap: space.sm }}>
+                          <Label tone="ink">{t.whatWork(newcomer)}</Label>
+                          <View style={styles.chips}>
+                            {TRADES.map((x) => (
+                              <Chip key={x.id} label={x[lang]} onPress={() => addNewcomer(x.id)} />
+                            ))}
+                          </View>
+                          <Text style={font.small}>{t.newPersonNote}</Text>
+                        </View>
+                      ) : isNew ? (
+                        <Button kind="secondary" label={t.addNew(typedName)} icon={<Plus size={18} color={colors.ink} strokeWidth={2.2} />} onPress={() => setNewcomer(typedName)} />
                       ) : null}
                     </View>
                   ) : (
                     <Button kind="secondary" label={t.addPerson} icon={<Plus size={18} color={colors.ink} strokeWidth={2.2} />} onPress={() => setFinding(true)} />
-                  )
-                ) : null}
+                )}
               </View>
             </>
           )}
