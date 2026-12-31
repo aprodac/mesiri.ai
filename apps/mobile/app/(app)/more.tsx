@@ -5,7 +5,7 @@ import { Building2, ChevronRight, ClipboardCheck, Hammer, Languages, LayoutGrid,
 import { LANGS, useWords } from '../../src/lib/i18n'
 import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
-import { seesMoney } from '../../src/lib/money'
+import { movesMoney } from '../../src/lib/money'
 import { seesTeam } from '../../src/lib/duty'
 import { useDuty } from '../../src/lib/useDuty'
 import { Button, Card, CategoryTile, Chip, Label, PageHero, Screen, SectionHead } from '../../src/components/ui'
@@ -30,7 +30,7 @@ export default function More() {
   const links: { label: string; to: Href; Icon: LucideIcon }[] = [
     office ? { label: t.work.title, to: '/work', Icon: Hammer } : { label: t.approvals, to: '/approvals', Icon: Stamp },
     { label: t.requests, to: '/requests', Icon: LayoutGrid },
-    ...(seesMoney(me?.role) ? [{ label: t.money.title, to: '/money' as Href, Icon: Wallet }] : []),
+    ...(movesMoney(me?.role) ? [{ label: t.money.title, to: '/money' as Href, Icon: Wallet }] : []),
     { label: t.machines.title, to: '/machines', Icon: Forklift },
     { label: t.expense.title, to: '/expense', Icon: ReceiptIndianRupee },
     { label: t.quality.title, to: '/quality', Icon: ClipboardCheck },

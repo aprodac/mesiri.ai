@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { num, rupees } from '../src/lib/approvals'
-import { moneyQueries } from '../src/lib/money'
+import { moneyQueries, seesMoney } from '../src/lib/money'
 import { useSession } from '../src/lib/session'
 import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
@@ -18,10 +18,13 @@ export default function MoneyPage() {
   const m = t.money
   const router = useRouter()
   const { me } = useSession()
-  const [side, setSide] = React.useState<'collect' | 'pay' | 'accounts'>('collect')
+  // A project manager sees the accounts and tops up a site's cash (MOB-53); what clients and suppliers owe is not theirs.
+  const all = seesMoney(me?.role)
+  const [picked, setSide] = React.useState<'collect' | 'pay' | 'accounts'>('collect')
+  const side = all ? picked : 'accounts'
   const q = moneyQueries(me?.user_id ?? '')
-  const collect = useQuery({ ...q.collect, enabled: !!me })
-  const pay = useQuery({ ...q.pay, enabled: !!me })
+  const collect = useQuery({ ...q.collect, enabled: !!me && all })
+  const pay = useQuery({ ...q.pay, enabled: !!me && all })
   const accounts = useQuery({ ...q.accounts, enabled: !!me })
   const now = side === 'collect' ? collect : side === 'pay' ? pay : accounts
   const mine = (accounts.data ?? []).filter((a) => a.status.toLowerCase() === 'active')
@@ -33,11 +36,11 @@ export default function MoneyPage() {
     <Screen>
       <BackHeader cat="money" title={m.title} />
       <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={now.isRefetching} onRefresh={() => void now.refetch()} />}>
-        <View style={styles.wrap}>
+        {all ? <View style={styles.wrap}>
           <Chip label={m.collect} selected={side === 'collect'} onPress={() => setSide('collect')} />
           <Chip label={m.pay} selected={side === 'pay'} onPress={() => setSide('pay')} />
           <Chip label={m.accounts} selected={side === 'accounts'} onPress={() => setSide('accounts')} />
-        </View>
+        </View> : null}
         {now.isLoading ? <Loading label={t.loading} /> : null}
         {now.isError ? <Notice text={t.couldNotLoad} /> : null}
         {total != null ? (
@@ -93,15 +96,17 @@ export default function MoneyPage() {
         {side === 'accounts' && mine.length ? (
           <Card>
             {mine.map((a, i) => (
-              <View key={a.id} style={[styles.row, i > 0 && styles.line]} accessible accessibilityLabel={`${a.name}: ${rupees(a.current_balance)}`}>
+              <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={`${a.name}: ${rupees(a.current_balance)}`} onPress={() => router.push({ pathname: '/account/[id]', params: { id: a.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}>
                 <Text style={[font.strong, { flex: 1 }]}>{a.name}</Text>
                 <Text style={[font.bigFigure, num(a.current_balance) < 0 && { color: colors.danger }]}>{rupees(a.current_balance)}</Text>
-              </View>
+                <ChevronRight size={18} color={colors.muted} />
+              </Pressable>
             ))}
           </Card>
         ) : null}
         {side === 'accounts' && accounts.isSuccess && !mine.length ? <Notice tone="info" text={m.noAccounts} /> : null}
-        {side === 'accounts' ? <Button kind="accent" label={m.addAccount} onPress={() => router.push('/account-new')} /> : null}
+        {side === 'accounts' && mine.length > 1 ? <Button kind="accent" label={m.move} onPress={() => router.push('/money-move')} /> : null}
+        {side === 'accounts' && all ? <Button kind={mine.length > 1 ? 'secondary' : 'accent'} label={m.addAccount} onPress={() => router.push('/account-new')} /> : null}
       </ScrollView>
     </Screen>
   )

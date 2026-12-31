@@ -43,6 +43,7 @@ function detailOf(body: unknown): string | null {
   if (body && typeof body === 'object' && 'detail' in body) {
     const detail = (body as { detail: unknown }).detail
     if (typeof detail === 'string') return detail
+    if (Array.isArray(detail) && detail.length && detail.every((d) => typeof d === 'string')) return detail.join('. ')
     if (Array.isArray(detail) && detail[0] && typeof detail[0].msg === 'string') return detail[0].msg
     // A refusal with a reason the person can act on ("more than ordered"): its message.
     if (detail && typeof detail === 'object' && typeof (detail as { message?: unknown }).message === 'string') {

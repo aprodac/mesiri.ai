@@ -40,6 +40,25 @@ export const moneyQueries = (user: string) => ({
 export const addAccount = (key: string, body: { name: string; account_type: 'bank' | 'cash'; opening_balance: string; project_id?: string; site_id?: string; bank_name?: string; account_last4?: string }) =>
   request<MoneyAccount>('POST', '/finance/accounts', { json: body, headers: { 'Idempotency-Key': key } })
 
+/** MOB-53: between two of the company's accounts, such as a site's cash top-up. The key makes a second send safe. */
+export const moveMoney = (key: string, body: { from_account_id: string; to_account_id: string; amount: string; occurred_date: string; description: string | null }) =>
+  request<{ id: string }>('POST', '/finance/transfers', { json: body, headers: { 'Idempotency-Key': key } })
+
+export interface MoneyMove {
+  id: string
+  transaction_type: string
+  amount: string
+  occurred_date: string
+  from_account_id: string | null
+  to_account_id: string | null
+  vendor_name: string | null
+  description: string | null
+}
+export const accountMoves = (user: string, id: string) => read<MoneyMove[]>(user, `moves:${id}`, `/finance/accounts/${id}/transactions`)
+
+/** Who may move money between accounts (may_transfer_money): project managers too. */
+export const movesMoney = (role?: string | null) => seesMoney(role) || (role ?? '').toUpperCase() === 'PROJECT_MANAGER'
+
 /** Who the server lets record a client's money (may_manage_money): shown to them only; the server still decides. */
 export const seesMoney = (role?: string | null) => ['ADMIN', 'OWNER', 'SUPER_ADMIN', 'FINANCE'].includes((role ?? '').toUpperCase())
 
