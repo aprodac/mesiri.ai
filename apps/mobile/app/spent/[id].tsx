@@ -1,19 +1,21 @@
 import * as React from 'react'
 import { Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
 import { newKey } from '../../src/lib/mesiri'
 import { num, rupees } from '../../src/lib/approvals'
-import { expenseQueries, moneyQueries, payExpense, seesMoney, stillOwed } from '../../src/lib/money'
+import { expenseQueries, moneyQueries, payExpense, seesMoney, spendAdvance, stillOwed, undoExpense, undoExpensePayment } from '../../src/lib/money'
 import { todayFor, useSession } from '../../src/lib/session'
 import { digits, Field, Input, SaveBar } from '../../src/components/FormBits'
+import { AskFirst } from '../../src/components/TakeBack'
 import { useShortDate } from '../../src/components/WorkRows'
 import { BackHeader, Button, Card, Chip, Loading, Notice, Screen } from '../../src/components/ui'
 import { colors, font, space } from '../../src/theme'
 
 // MOB-54: one expense with its bill and what was paid on it. Owner, admin and accounts pay it here, or pay back the
-// person who paid (POST /expenses/{id}/payments). Live, never queued. Taking a payment back stays on the dashboard.
+// person who paid (POST /expenses/{id}/payments). Live, never queued. MOB-55: they take a payment or the
+// whole expense back here too, and use the supplier's advance on it.
 
 const isPdf = (url: string) => /\.pdf($|\?)/i.test(url)
 
@@ -23,6 +25,7 @@ export default function SpentPage() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { me } = useSession()
   const client = useQueryClient()
+  const router = useRouter()
   const day = useShortDate()
   const user = me?.user_id ?? ''
   const q = expenseQueries(user)
@@ -53,6 +56,10 @@ export default function SpentPage() {
   const key = React.useRef({ entry, key: newKey() })
   if (key.current.entry !== entry) key.current = { entry, key: newKey() }
 
+  const again = async () => {
+    setTyped(null)
+    await Promise.all(['money', 'office'].map((k) => client.invalidateQueries({ queryKey: [k] })))
+  }
   const save = async () => {
     await payExpense(key.current.key, id, { account_id: account as string, amount, paid_date: when === 'today' ? today : before.toISOString().slice(0, 10), method, reference: reference.trim() || null })
     setSent(true)
@@ -92,16 +99,24 @@ export default function SpentPage() {
           {paid.data?.payments.length ? (
             <Card>
               {paid.data.payments.map((p, i) => (
-                <View key={p.id} style={[styles.row, i > 0 && styles.line]}>
-                  <Text style={[font.body, { flex: 1 }]}>{[p.account_name, day(p.paid_date), p.status === 'confirmed' ? null : m.moves.reversal].filter(Boolean).join(' · ')}</Text>
+                <View key={p.id} style={[styles.pay, i > 0 && styles.line]}>
+                  <View style={styles.row}>
+                  <Text style={[font.body, { flex: 1 }]}>{[p.from_advance ? m.fromAdvance : p.account_name, day(p.paid_date), p.status === 'confirmed' ? null : m.moves.reversal].filter(Boolean).join(' · ')}</Text>
                   <Text style={[font.figure, p.status !== 'confirmed' && { textDecorationLine: 'line-through' }]}>{rupees(p.amount)}</Text>
+                  </View>
+                  {mayPay && !sent && p.status === 'confirmed' ? <AskFirst label={m.undo} ask={p.from_advance ? m.undoAdvanceAsk : m.undoPaidAsk(rupees(p.amount), p.account_name)} yes={m.undoYes} run={async () => { await undoExpensePayment(id, p.id); await again() }} /> : null}
                 </View>
               ))}
             </Card>
           ) : null}
           {paying ? (
             <>
-              {paid.data?.vendor_advance ? <Notice tone="info" text={m.holdsAdvance(paid.data.vendor_advance.vendor, rupees(paid.data.vendor_advance.left))} /> : null}
+              {paid.data?.vendor_advance ? (
+                <View style={{ gap: space.sm }}>
+                  <Notice tone="info" text={m.holdsAdvance(paid.data.vendor_advance.vendor, rupees(paid.data.vendor_advance.left))} />
+                  <AskFirst label={m.useAdvance} ask={m.useAdvanceAsk} yes={m.useAdvanceYes} run={async () => { await spendAdvance(id, paid.data.vendor_advance as NonNullable<typeof paid.data.vendor_advance>); await again() }} />
+                </View>
+              ) : null}
               <Field label={t.expense.amount} right={<Text style={font.small}>{m.leftOn(rupees(left))}</Text>}>
                 <Input accessibilityLabel={t.expense.amount} keyboardType="decimal-pad" value={amount} onChangeText={(v) => setTyped(digits(v))} placeholder="₹" style={{ fontSize: 28 }} />
               </Field>
@@ -132,6 +147,7 @@ export default function SpentPage() {
               </Field>
             </>
           ) : null}
+          {x && mayPay && !sent ? <AskFirst label={m.undoExpense} ask={m.undoExpenseAsk} yes={m.undoYes} run={async () => { await undoExpense(id); if (router.canGoBack()) router.back(); else router.replace('/money'); await again() }} /> : null}
         </ScrollView>
         {paying ? <SaveBar label={back ? m.payBack : m.markPaid} save={save} check={check} /> : null}
       </KeyboardAvoidingView>
@@ -142,7 +158,8 @@ export default function SpentPage() {
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 32, gap: space.xl },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, paddingHorizontal: 14, paddingVertical: 10 },
+  pay: { paddingHorizontal: 14, paddingVertical: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
   photo: { width: '100%', height: 320, borderRadius: 14, backgroundColor: colors.sand },
 })

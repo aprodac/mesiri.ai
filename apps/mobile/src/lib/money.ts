@@ -51,6 +51,8 @@ export interface MoneyMove {
   occurred_date: string
   from_account_id: string | null
   to_account_id: string | null
+  source_type: string | null
+  source_id: string | null
   vendor_name: string | null
   description: string | null
 }
@@ -75,8 +77,8 @@ export interface ExpensePayments {
   amount: string
   left: string
   payment_status: string
-  payments: { id: string; amount: string; paid_date: string; status: string; account_name: string }[]
-  vendor_advance: { vendor: string; left: string } | null
+  payments: { id: string; amount: string; paid_date: string; status: string; account_name: string; from_advance: boolean }[]
+  vendor_advance: { vendor_id: string; vendor: string; left: string; advances: { id: string }[] } | null
 }
 export const expenseQueries = (user: string) => ({
   list: (from: string) => read<Expense[]>(user, 'expenses', `/expenses?date_from=${from}`),
@@ -89,6 +91,18 @@ export const expenseQueries = (user: string) => ({
 export const stillOwed = (e: { payment_status: string }) => !['paid', 'reimbursed'].includes(e.payment_status.toLowerCase())
 export const payExpense = (key: string, id: string, body: { account_id: string; amount: string; paid_date: string; method: string | null; reference: string | null }) =>
   request<ExpensePayments>('POST', `/expenses/${id}/payments`, { json: body, headers: { 'Idempotency-Key': key } })
+
+// MOB-55: put right by the owner, an admin or accounts. The server refuses a second time, so a lost answer is safe.
+export const undoExpensePayment = (id: string, paymentId: string) => request<ExpensePayments>('POST', `/expenses/${id}/payments/${paymentId}/reverse`)
+export const undoExpense = (id: string) => request<unknown>('POST', `/expenses/${id}/reverse`, { headers: { 'Idempotency-Key': `app-undo-expense-${id}` } })
+export const undoMove = (id: string) => request<unknown>('POST', `/finance/transfers/${id}/reverse`, { headers: { 'Idempotency-Key': `app-undo-move-${id}` } })
+/** The supplier's advances on this bill, oldest first, until it is paid (as the dashboard does). No money moves. */
+export async function spendAdvance(id: string, held: NonNullable<ExpensePayments['vendor_advance']>): Promise<void> {
+  for (const a of held.advances) {
+    await request<unknown>('POST', `/finance/vendors/${held.vendor_id}/payments/${a.id}/apply`, { json: { bill_ids: [id] } })
+    if (!(Number((await get<ExpensePayments>(`/expenses/${id}/payments`)).left) > 0)) return
+  }
+}
 
 /** Who may move money between accounts (may_transfer_money): project managers too. */
 export const movesMoney = (role?: string | null) => seesMoney(role) || (role ?? '').toUpperCase() === 'PROJECT_MANAGER'
