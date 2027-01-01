@@ -203,6 +203,7 @@ function Request({ item }: { item: WaitingItem }) {
           })}
           {can ? <Text style={font.small}>{r.requested_by_name ? t.askerIsTold(r.requested_by_name) : ''}</Text> : null}
           {can ? <Button kind="secondary" label={t.place.open} onPress={() => router.push({ pathname: '/place-order', params: { request: item.id } })} /> : null}
+          {can ? <Button kind="text" label={t.quotes.ask} onPress={() => router.push({ pathname: '/quote-ask', params: { request: item.id } })} /> : null}
           {r.follows_order ? <Notice tone="info" text={t.followsOrder} /> : r.status !== 'waiting' ? <Notice tone="info" text={t.alreadyDecided} /> : null}
         </>
       ) : null}

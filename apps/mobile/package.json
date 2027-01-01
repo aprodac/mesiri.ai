@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "check": "node --experimental-strip-types scripts/check-numbers.mts && node --experimental-strip-types scripts/check-attendance.mts"
+    "check": "node --experimental-strip-types scripts/check-numbers.mts && node --experimental-strip-types scripts/check-attendance.mts && node --experimental-strip-types scripts/check-quotes.mts"
   },
   "dependencies": {
     "@babel/runtime": "^8.0.0",
