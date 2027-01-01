@@ -15,7 +15,8 @@ import { kept } from '../../src/lib/kept'
 import { Button, Card, CategoryTile, Label, Loading, Notice, PageHero, Screen, SectionHead, StateMark, TimeChip } from '../../src/components/ui'
 import { category, colors, family, font, space } from '../../src/theme'
 
-// The site's stock: running low first (it counts what is on order), days left at this week's use.
+// The site's stock: running low first (it counts what is on order), days left at this week's use. One opens with what came and went
+// (MOB-66).
 
 const num = (v: string | undefined | null) => Number(v ?? 0) || 0
 const show = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
@@ -101,7 +102,7 @@ export default function SiteStock() {
                 const days = r.days_left ?? null
                 const fill = days === null ? 0 : Math.max(0.04, Math.min(1, days / GAUGE_DAYS))
                 return (
-                  <View key={r.material_id} style={[styles.row, i > 0 && styles.line]} accessible accessibilityLabel={`${r.material_name}, ${show(num(r.closing))} ${r.unit}. ${note(r)}`}>
+                  <Pressable key={r.material_id} onPress={() => router.push({ pathname: '/material/[id]', params: { id: r.material_id, name: r.material_name } })} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]} accessibilityRole="button" accessibilityLabel={`${r.material_name}, ${show(num(r.closing))} ${r.unit}. ${note(r)}`}>
                     <CategoryTile cat="material" size={36} />
                     <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -121,7 +122,7 @@ export default function SiteStock() {
                       <Text style={styles.figure}>{show(num(r.closing))}</Text>
                       <Label>{r.unit}</Label>
                     </View>
-                  </View>
+                  </Pressable>
                 )
               })}
             </Card>
