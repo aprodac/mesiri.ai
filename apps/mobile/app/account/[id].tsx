@@ -1,18 +1,18 @@
 import * as React from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { num, rupees } from '../../src/lib/approvals'
-import { accountMoves, moneyQueries, seesMoney, undoMove, undoReceipt, undoSupplierPayment, type MoneyMove } from '../../src/lib/money'
+import { accountMoves, MOVES_PAGE, moneyQueries, seesMoney, undoMove, undoReceipt, undoSupplierPayment, type MoneyMove } from '../../src/lib/money'
 import { useSession } from '../../src/lib/session'
 import { AskFirst } from '../../src/components/TakeBack'
 import { useShortDate } from '../../src/components/WorkRows'
 import { BackHeader, Button, Card, Label, Loading, Notice, Screen } from '../../src/components/ui'
 import { colors, font, space } from '../../src/theme'
 
-// MOB-53: one account's last 50 lines in and out: where a site's cash went. Tap a
+// MOB-53: one account's lines in and out, the last 50 first and older on a tap (MOB-60): where a site's cash went. Tap a
 // line: owner, admin and accounts take back a move (MOB-55), a client's money or a supplier's payment (MOB-56); an
 // expense's payment opens the expense, where it is taken back.
 
@@ -24,7 +24,8 @@ export default function AccountPage() {
   const user = me?.user_id ?? ''
   const client = useQueryClient()
   const accounts = useQuery({ ...moneyQueries(user).accounts, enabled: !!me })
-  const moves = useQuery({ ...accountMoves(user, id), enabled: !!me && !!id })
+  const [shown, setShown] = React.useState(MOVES_PAGE)
+  const moves = useQuery({ ...accountMoves(user, id, shown), enabled: !!me && !!id, placeholderData: keepPreviousData })
   const list = accounts.data ?? []
   const account = list.find((a) => a.id === id)
   const day = useShortDate()
@@ -86,6 +87,7 @@ export default function AccountPage() {
             })}
           </Card>
         ) : null}
+        {moves.isSuccess && moves.data.length >= (moves.isPlaceholderData ? 1 : shown) ? <Button kind="secondary" label={m.older} busy={moves.isPlaceholderData} disabled={moves.isPlaceholderData} onPress={() => setShown(shown + MOVES_PAGE)} /> : null}
         {moves.isSuccess && !moves.data.length ? <Notice tone="info" text={m.noMoves} /> : null}
       </ScrollView>
     </Screen>

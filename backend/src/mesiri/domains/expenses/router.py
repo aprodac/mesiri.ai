@@ -454,10 +454,12 @@ async def list_expenses(
     vendor_id: uuid.UUID | None = None,
     date_from: datetime.date | None = None,
     date_to: datetime.date | None = None,
+    unpaid: bool = False,
     auth_context: AuthorizationContext = Depends(get_auth_context),
     conn: AsyncConnection = Depends(get_db_conn),
 ):
-    """Confirmed expenses, newest first. 7 Nov (PRC-18): ``vendor_id`` and the dates are honoured (the supplier sheet
+    """Confirmed expenses, newest first. MOB-60: ``unpaid`` keeps those with something still to pay, also to the
+    person who paid ("reimbursable"). 7 Nov (PRC-18): ``vendor_id`` and the dates are honoured (the supplier sheet
     asked for one supplier's expenses and got every expense), and each row says how it was paid (``paid_via``),
     from which account, and who recorded it (whom a "reimbursable" one is owed to)."""
     scope = _expense_view_scope(auth_context)
@@ -473,6 +475,8 @@ async def list_expenses(
         end_date=date_to,
     )
     items = [item for item in items if _in_scope(item.project_id, scope)]
+    if unpaid:
+        items = [item for item in items if (item.payment_status or "").lower() not in ("paid", "reimbursed")]
 
     # WEB-51: the list names the vendor, project and site (the dashboard showed "Direct Payee" / "Org Wide" for every
     # row without them), one query each; categories, payments and people the same way.

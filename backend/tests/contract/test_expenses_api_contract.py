@@ -545,8 +545,11 @@ async def test_repay_someone_who_paid_from_their_pocket(client, test_engine, tes
     assert part.status_code == 201 and part.json()["payment_status"] == "reimbursable" and part.json()["left"] == "150.00"
     row = next(r for r in (await client.get("/expenses", headers=h)).json() if r["id"] == eid)
     assert row["paid_via"] == "own_pocket"
+    # MOB-60: ``unpaid`` has what is still owed, also to the person who paid, and no longer once it is paid.
+    assert eid in [r["id"] for r in (await client.get("/expenses?unpaid=true", headers=h)).json()]
     paid = await client.post(f"/expenses/{eid}/payments", json={"account_id": str(box)}, headers=h)
     assert paid.status_code == 201 and paid.json()["payment_status"] == "reimbursed"
+    assert eid not in [r["id"] for r in (await client.get("/expenses?unpaid=true", headers=h)).json()]
     row = next(r for r in (await client.get("/expenses", headers=h)).json() if r["id"] == eid)
     assert row["paid_via"] == "petty_cash"
 

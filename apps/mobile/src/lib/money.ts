@@ -30,6 +30,7 @@ export interface MoneyAccount {
 }
 
 const read = <T,>(user: string, name: string, path: string) => ({ queryKey: ['money', user, name], staleTime: 30_000, retry: false as const, queryFn: kept(`money:${user}:${name}`, () => get<T>(path)) })
+const older = <T,>(user: string, name: string, path: string) => ({ queryKey: ['money', user, name], staleTime: 30_000, retry: false as const, queryFn: () => get<T>(path) })
 export const moneyQueries = (user: string) => ({
   collect: read<Receivables>(user, 'collect', '/billing/receivables'),
   pay: read<Payables>(user, 'pay', '/finance/vendors/payables'),
@@ -58,7 +59,10 @@ export interface MoneyMove {
   vendor_name: string | null
   description: string | null
 }
-export const accountMoves = (user: string, id: string) => read<MoneyMove[]>(user, `moves:${id}`, `/finance/accounts/${id}/transactions`)
+/** The first page is kept on the phone for no signal; what is older is read when asked for (MOB-60). */
+export const MOVES_PAGE = 50
+export const accountMoves = (user: string, id: string, shown = MOVES_PAGE) =>
+  shown === MOVES_PAGE ? read<MoneyMove[]>(user, `moves:${id}`, `/finance/accounts/${id}/transactions`) : older<MoneyMove[]>(user, `moves:${id}:${shown}`, `/finance/accounts/${id}/transactions?limit=${shown}`)
 
 // MOB-54: what was spent, one by one, and paying one (or paying back who paid it): the dashboard's own expense routes.
 export interface Expense {
@@ -83,7 +87,9 @@ export interface ExpensePayments {
   vendor_advance: { vendor_id: string; vendor: string; left: string; advances: { id: string }[] } | null
 }
 export const expenseQueries = (user: string) => ({
-  list: (from: string) => read<Expense[]>(user, 'expenses', `/expenses?date_from=${from}`),
+  list: (from: string, first = true) => (first ? read<Expense[]>(user, 'expenses', `/expenses?date_from=${from}`) : older<Expense[]>(user, `expenses:${from}`, `/expenses?date_from=${from}`)),
+  /** However old they are. */
+  unpaid: read<Expense[]>(user, 'expenses-unpaid', '/expenses?unpaid=true'),
   one: (id: string) => read<Expense>(user, `expense:${id}`, `/expenses/${id}`),
   payments: (id: string) => read<ExpensePayments>(user, `expense-paid:${id}`, `/expenses/${id}/payments`),
   // Not kept on the phone: the links run out in minutes.

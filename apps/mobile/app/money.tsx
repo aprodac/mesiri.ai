@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { num, rupees } from '../src/lib/approvals'
@@ -12,7 +12,8 @@ import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen } from '
 import { colors, font, space } from '../src/theme'
 
 // MOB-30: who owes us and whom we owe. A client's bill opens "Money received", a supplier "Pay a supplier" (MOB-31).
-// MOB-54: what was spent in the last three months, and what of it is not paid yet; one opens with its bill.
+// MOB-54: what was spent, the last three months first and older on a tap, and all that is not paid yet, however old
+// (MOB-60); one opens with its bill.
 // MOB-52: the cash and bank accounts with what is in them, and adding one.
 
 export default function MoneyPage() {
@@ -27,16 +28,20 @@ export default function MoneyPage() {
   const [unpaid, setUnpaid] = React.useState(false)
   const day = useShortDate()
   const from = new Date(`${todayFor(me)}T12:00:00Z`)
-  from.setUTCDate(from.getUTCDate() - 90)
+  const [months, setMonths] = React.useState(3)
+  from.setUTCDate(from.getUTCDate() - months * 30)
   const q = moneyQueries(me?.user_id ?? '')
   const collect = useQuery({ ...q.collect, enabled: !!me && all })
   const pay = useQuery({ ...q.pay, enabled: !!me && all })
   const accounts = useQuery({ ...q.accounts, enabled: !!me })
-  const spent = useQuery({ ...expenseQueries(me?.user_id ?? '').list(from.toISOString().slice(0, 10)), enabled: !!me && side === 'spent' })
+  const x = expenseQueries(me?.user_id ?? '')
+  const recent = useQuery({ ...x.list(from.toISOString().slice(0, 10), months === 3), enabled: !!me && side === 'spent' && !unpaid, placeholderData: keepPreviousData })
+  const owed = useQuery({ ...x.unpaid, enabled: !!me && side === 'spent' && unpaid })
+  const spent = unpaid ? owed : recent
   const expenses = (spent.data ?? []).filter((e) => !unpaid || stillOwed(e))
   const now = side === 'spent' ? spent : side === 'collect' ? collect : side === 'pay' ? pay : accounts
   const mine = (accounts.data ?? []).filter((a) => a.status.toLowerCase() === 'active')
-  const total = side === 'spent' ? undefined : side === 'collect' ? collect.data?.outstanding : side === 'pay' ? pay.data?.totals.payable : accounts.data ? String(mine.reduce((sum, a) => sum + num(a.current_balance), 0)) : undefined
+  const total = side === 'spent' ? (unpaid && owed.data ? String(expenses.reduce((sum, e) => sum + num(e.amount) - num(e.paid_amount), 0)) : undefined) : side === 'collect' ? collect.data?.outstanding : side === 'pay' ? pay.data?.totals.payable : accounts.data ? String(mine.reduce((sum, a) => sum + num(a.current_balance), 0)) : undefined
   const clients = (collect.data?.clients ?? []).filter((c) => num(c.outstanding) > 0 || num(c.unapplied) > 0)
   const vendors = (pay.data?.vendors ?? []).filter((v) => num(v.balance) !== 0)
 
@@ -54,7 +59,7 @@ export default function MoneyPage() {
         {now.isError ? <Notice text={t.couldNotLoad} /> : null}
         {total != null ? (
           <View>
-            <Label>{side === 'collect' ? m.collectTotal : side === 'pay' ? m.payTotal : m.accountsTotal}</Label>
+            <Label>{side === 'collect' ? m.collectTotal : side === 'pay' ? m.payTotal : side === 'spent' ? t.expense.notPaid : m.accountsTotal}</Label>
             <Text style={font.title}>{rupees(total)}</Text>
           </View>
         ) : null}
@@ -104,7 +109,7 @@ export default function MoneyPage() {
 
         {side === 'spent' && spent.isSuccess ? (
           <View style={styles.wrap}>
-            <Chip label={m.last3} selected={!unpaid} onPress={() => setUnpaid(false)} />
+            <Chip label={m.lastMonths(months)} selected={!unpaid} onPress={() => setUnpaid(false)} />
             <Chip label={t.expense.notPaid} selected={unpaid} onPress={() => setUnpaid(true)} />
           </View>
         ) : null}
@@ -126,7 +131,8 @@ export default function MoneyPage() {
             })}
           </Card>
         ) : null}
-        {side === 'spent' && spent.isSuccess && !expenses.length ? <Notice tone="info" text={unpaid ? m.allPaid : m.nothingSpent} /> : null}
+        {side === 'spent' && spent.isSuccess && !expenses.length ? <Notice tone="info" text={unpaid ? m.allPaid : m.nothingSpent(months)} /> : null}
+        {side === 'spent' && !unpaid && recent.isSuccess ? <Button kind="secondary" label={m.older} busy={recent.isPlaceholderData} disabled={recent.isPlaceholderData} onPress={() => setMonths(months + 3)} /> : null}
 
         {side === 'accounts' && mine.length ? (
           <Card>
