@@ -2,9 +2,11 @@
 """AIC-04: make Mesiri's public pages and the ChatGPT plugin ZIP from one set of facts (publisher.json).
 
     python3 tools/chatgpt-plugin/build.py --draft OUT   # to read: blanks are shown in yellow; nothing is published
-    python3 tools/chatgpt-plugin/build.py               # for real: refuses while any fact is missing
+    python3 tools/chatgpt-plugin/build.py --site DIR    # the public pages, into the mesiri.ai website repository at DIR
+    python3 tools/chatgpt-plugin/build.py               # the ZIP
 
-For real, it writes apps/dashboard/public/{privacy,terms,support}/index.html (live with the next deploy) and
+Both of the last two refuse while a fact is missing. The pages are text for the website (DIR/content/legal/*.html), which
+shows them at https://mesiri.ai/privacy, /terms and /support after a push there. The ZIP is
 tools/chatgpt-plugin/dist/mesiri-chatgpt-plugin.zip (upload it at platform.openai.com/plugins).
 """
 
@@ -18,7 +20,6 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PUBLIC = HERE.parents[1] / "apps" / "dashboard" / "public"
 PAGES = {"privacy": "Privacy policy", "terms": "Terms of service", "support": "Help"}
 #: Not needed for the pages, only for the ZIP: the video is recorded after the pages and the demo account exist.
 ZIP_ONLY = {"demo_recording_url"}
@@ -40,7 +41,7 @@ h1{{font-size:2rem;line-height:1.2;margin:2rem 0 .5rem}}h2{{font-size:1.25rem;li
 footer{{border-top:1px solid var(--line);color:var(--soft);margin-top:3rem;padding-top:1rem;padding-bottom:3rem}}
 mark{{background:#fde047;color:#1a1d21;padding:0 .3em}}.draft{{background:#fde047;color:#1a1d21;padding:.6rem 1.25rem;text-align:center}}
 </style></head><body>{banner}
-<header><b>Mesiri</b><nav><a href="/privacy/">Privacy</a> <a href="/terms/">Terms</a> <a href="/support/">Help</a></nav></header>
+<header><b>Mesiri</b><nav><a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/support">Help</a></nav></header>
 <main>{body}</main>
 <footer><p>{dated}</p></footer></body></html>
 """
@@ -57,7 +58,7 @@ def missing(f: dict, *, for_zip: bool) -> list[str]:
     return out
 
 
-def page(name: str, f: dict, *, draft: bool) -> str:
+def body(name: str, f: dict) -> str:
     def fill(m: re.Match) -> str:
         key = m.group(1)
         if key == "service_providers":
@@ -67,16 +68,27 @@ def page(name: str, f: dict, *, draft: bool) -> str:
             return html.escape(value)
         return f"[{key}]" if m.string[max(0, m.start() - 7):m.start()] == "mailto:" else f"<mark>{key.replace('_', ' ')}</mark>"
 
-    body = HOLE.sub(fill, (HERE / "pages" / f"{name}.html").read_text("utf-8"))
+    return HOLE.sub(fill, (HERE / "pages" / f"{name}.html").read_text("utf-8"))
+
+
+def page(name: str, f: dict, *, draft: bool) -> str:
     dated = f"In force from {f['effective_date'] or '(date)'}. {f['legal_name'] or '(company)'}"
     banner = '<div class="draft">Draft to check. Yellow words are still needed.</div>' if draft else ""
-    return SHELL.format(title=PAGES[name], body=body, dated=html.escape(dated), banner=banner)
+    return SHELL.format(title=PAGES[name], body=body(name, f), dated=html.escape(dated), banner=banner)
 
 
 def write_pages(f: dict, out: Path, *, draft: bool) -> None:
     for name in PAGES:
         (out / name).mkdir(parents=True, exist_ok=True)
         (out / name / "index.html").write_text(page(name, f, draft=draft), "utf-8")
+
+
+def write_site(f: dict, site: Path) -> None:
+    out = site / "content" / "legal"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in PAGES:
+        dated = html.escape(f"In force from {f['effective_date']}. {f['legal_name']}")
+        (out / f"{name}.html").write_text(f"{body(name, f).rstrip()}\n<p class=\"dated\">{dated}</p>\n", "utf-8", newline="\n")
 
 
 def manifest(f: dict) -> dict:
@@ -104,17 +116,20 @@ def main(args: list[str]) -> int:
         write_pages(f, Path(args[1]), draft=True)
         print("Draft pages in", args[1], "\nStill needed:", ", ".join(missing(f, for_zip=True)) or "nothing")
         return 0
-    if args:
+    for_site = args[:1] == ["--site"] and len(args) == 2
+    if args and not for_site:
         print(__doc__)
         return 2
     if gaps := missing(f, for_zip=False):
         print("Nothing written. Fill in publisher.json first:\n- " + "\n- ".join(gaps))
         return 1
-    write_pages(f, PUBLIC, draft=False)
-    print("Pages written to", PUBLIC)
+    if for_site:
+        write_site(f, Path(args[1]))
+        print("Page text written to", Path(args[1]) / "content" / "legal")
+        return 0
     if gaps := missing(f, for_zip=True):
         print("No ZIP yet. Still needed:\n- " + "\n- ".join(gaps))
-        return 0
+        return 1
     write_zip(f, HERE / "dist" / "mesiri-chatgpt-plugin.zip")
     print("ZIP written to", HERE / "dist")
     return 0

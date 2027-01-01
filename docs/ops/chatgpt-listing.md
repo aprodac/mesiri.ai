@@ -11,13 +11,18 @@ Everything the listing needs is in `tools/chatgpt-plugin/`: `publisher.json` (th
 
 1. Fill in `publisher.json`. **Promises to be sure of before writing them down:** `deletion_days` (deleting a company
    removes its database records; **its stored photos and documents are not removed by that step**, so someone must delete
-   them by hand), `server_log_days` (check what the server really keeps), `hosting_location`, and the `service_providers`
+   them by hand), `hosting_location`, and the `service_providers`
    list. **Decided 29 Dec 2026 (Ilan: "leave all four in"):** Gemini, DeepSeek, Sarvam and ElevenLabs are all named, so
    it is confirmed. Photos are on our own server (`/health`), so Cloudflare is not. A new provider, or moving photos to
    R2, means a new version of the policy.
 2. Read the drafts: `python3 tools/chatgpt-plugin/build.py --draft /tmp/legal`. Have a lawyer check privacy and terms.
-3. `python3 tools/chatgpt-plugin/build.py`, commit `apps/dashboard/public/{privacy,terms,support}`, deploy. They open at
-   `https://app.whatsapp.mesiri.ai/privacy/`, `/terms/` and `/support/`, with no sign-in.
+3. `python3 tools/chatgpt-plugin/build.py --site <mesiri_website checkout>`, then build, commit and push that repository
+   (`aprodac/mesiri_website`). They open at `https://mesiri.ai/privacy`, `/terms` and `/support`, with no sign-in.
+
+**Published 1 Jan 2027** (facts and address approved by Ilan; website commit `5998c7d`). **Not done: a lawyer's check.** The
+policy gives no number of days for server logs, because what the server keeps is not checked. It promises deletion within 30
+days of a company asking, photos and documents included, so someone must delete those by hand. It also covers the website's
+own trackers: change it when `tracking` in the website's `content/site.ts` changes.
 
 ## 2. The reviewer's company (control panel)
 

@@ -165,8 +165,8 @@ Publishing puts Mesiri in each app's own list, one click to add. Checked against
 | Needs from us | Privacy policy URL, support contact, documentation URL, icon, use cases, data-handling answers; a test account if Anthropic asks for Verified review | OpenAI organization identity verification; privacy policy, terms and support URLs; domain check (`MESIRI_OPENAI_APPS_CHALLENGE` → `/.well-known/openai-apps-challenge`, served); 5 positive + 3 negative test cases and a demo recording; a reviewer account without 2-step sign-in | A public repo (this one is private): copy `tools/gemini-extension/gemini-extension.json` to its root |
 | Already done in code | Every tool has a `title` and `readOnlyHint` / `destructiveHint`; OAuth 2.1 with dynamic registration; https | OAuth with dynamic registration (`dcr`); annotations match behaviour (reads read only, writes not) | The manifest |
 
-**Missing before any listing:** a public **privacy policy** and **terms** page (Mesiri has none today), a support
-email, and a **test company with a reviewer login** (WhatsApp-code login needs a phone: the reviewer needs a password
+**Public pages (1 Jan 2027):** https://mesiri.ai/privacy, /terms and /support; support email hello@mesiri.ai.
+**Missing before the ChatGPT listing:** a **test company with a reviewer login** (WhatsApp-code login needs a phone: the reviewer needs a password
 login). These are company tasks, not code.
 
 Unconfirmed: ChatGPT's exact OAuth return address (its domains are allowed whole); whether the consumer Gemini app

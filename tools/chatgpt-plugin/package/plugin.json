@@ -16,9 +16,9 @@
         "category": "Business & Operations",
         "capabilities": ["Look up site records", "Record site updates", "Show whether an entry was accepted"],
         "websiteURL": "{{website_url}}",
-        "supportURL": "https://app.whatsapp.mesiri.ai/support/",
-        "privacyPolicyURL": "https://app.whatsapp.mesiri.ai/privacy/",
-        "termsOfServiceURL": "https://app.whatsapp.mesiri.ai/terms/",
+        "supportURL": "https://mesiri.ai/support",
+        "privacyPolicyURL": "https://mesiri.ai/privacy",
+        "termsOfServiceURL": "https://mesiri.ai/terms",
         "defaultPrompt": [
           "How much cement is left at my site?",
           "Record a delivery that came to my site today.",
