@@ -194,6 +194,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
     void client.invalidateQueries({ queryKey: ['stock-count'] })
     void client.invalidateQueries({ queryKey: ['expenses'] })
     void client.invalidateQueries({ queryKey: ['quality'] })
+    void client.invalidateQueries({ queryKey: ['work-orders'] })
   }, [client])
 
   /** One try at one item. Answered and saved records leave the list; a later answer stays for Today. */

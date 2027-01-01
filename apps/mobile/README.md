@@ -122,6 +122,9 @@ or a use is taken back and told again, by the office once it is in the books. Li
 `app/material/[id].tsx` (MOB-66), from a row in Stock, is every movement of one material at the site with what was left
 after it; the office takes back a delivery or use of any day there.
 
+`app/work-orders.tsx` and `app/work-order/[id].tsx` (MOB-67) are the work given to subcontractors: measuring goes through the
+outbox, checking and taking off are live. The server leaves rates and money out for site roles.
+
 `app/place-order.tsx` (MOB-34) makes a purchase order from a site's request, live. If something is already ordered or asked
 for, the server says so and the person decides.
 
