@@ -4,13 +4,13 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { ApiError } from '../src/lib/api'
-import { quoteQueries, type Quotation } from '../src/lib/quotes'
+import { asksPrices, quoteQueries, type Quotation } from '../src/lib/quotes'
 import { useSession } from '../src/lib/session'
 import { useShortDate } from '../src/components/WorkRows'
-import { BackHeader, Card, Loading, Notice, Screen, SectionHead, TimeChip } from '../src/components/ui'
+import { BackHeader, Button, Card, Loading, Notice, Screen, SectionHead, TimeChip } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
 
-// MOB-59: prices asked from suppliers: what is still open first, then the last ones. Asking starts at a site's request.
+// MOB-59: prices asked from suppliers: what is still open first, then the last ones. Asking starts at a site's request, or here (MOB-63).
 
 const PAST = 20
 
@@ -21,6 +21,7 @@ export default function QuotesPage() {
   const list = useQuery({ ...quoteQueries(me?.user_id ?? '').list, enabled: !!me })
   const live = (x: Quotation) => x.status === 'open' || x.status === 'ready'
   const all = list.data ?? []
+  const router = useRouter()
   return (
     <Screen>
       <BackHeader cat="material" title={q.title} />
@@ -29,6 +30,7 @@ export default function QuotesPage() {
         {list.isError ? <Notice text={list.error instanceof ApiError ? list.error.message : t.couldNotLoad} /> : null}
         {list.isSuccess && !all.length ? <Notice tone="info" text={q.none} /> : null}
         <Rows label={q.open} rows={all.filter(live)} />
+        {asksPrices(me?.role) ? <Button kind="accent" label={q.ask} onPress={() => router.push('/quote-ask')} /> : null}
         <Rows label={q.past} rows={all.filter((x) => !live(x)).slice(0, PAST)} />
       </ScrollView>
     </Screen>

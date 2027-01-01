@@ -71,7 +71,10 @@ export const quoteQueries = (user: string) => ({
   one: (id: string) => ({ queryKey: ['quotes', user, id], staleTime: 15_000, retry: false as const, queryFn: kept(`quote:${user}:${id}`, () => get<Quotation>(`${PATH}/${id}`)) }),
 })
 
-export const askForQuotes = (key: string, body: { request_id: string; vendor_ids: string[]; suppliers: string[]; due_date: string | null }) =>
+/** Who the server lets ask for prices (may_act_on_material_requests): shown to them only. */
+export const asksPrices = (role?: string | null) => ['ADMIN', 'OWNER', 'SUPER_ADMIN', 'PROJECT_MANAGER'].includes((role ?? '').toUpperCase())
+
+export const askForQuotes = (key: string, body: ({ request_id: string } | { project_id: string; site_id: string; lines: { material_id: string; unit_id: string | null; quantity: string }[] }) & { vendor_ids: string[]; suppliers: string[]; due_date: string | null }) =>
   request<Quotation>('POST', PATH, { json: body, headers: { 'Idempotency-Key': key } })
 /** Adding one who is on it already changes nothing. */
 export const askAnother = (id: string, supplier: string) => request<Quotation>('POST', `${PATH}/${id}/suppliers`, { json: { supplier } })
