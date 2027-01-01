@@ -125,6 +125,9 @@ after it; the office takes back a delivery or use of any day there.
 `app/work-orders.tsx` and `app/work-order/[id].tsx` (MOB-67) are the work given to subcontractors: measuring goes through the
 outbox, checking and taking off are live. The server leaves rates and money out for site roles.
 
+`app/bill/` (MOB-69) is the project's bills to the client (the dashboard's RA bills): make, put right, mark sent, what the
+client passed. Live; the server allows one draft a project. `components/BillFacts.tsx` shows a bill here and in Approvals.
+
 `app/extra/` (MOB-68) is extra work the client asked for (the dashboard's Variations), for who sees client bills. Live; a yes
 puts it in the BOQ. `components/PickLine.tsx` picks a BOQ work, here and for labour in Approvals.
 

@@ -37,6 +37,7 @@ import {
   type WorkLine,
 } from '../../src/lib/approvals'
 import { todayFor, useSession } from '../../src/lib/session'
+import { BillFacts } from '../../src/components/BillFacts'
 import { Decision, type Choice } from '../../src/components/Decision'
 import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen, SectionHead } from '../../src/components/ui'
 import { colors, family, font, radius, space } from '../../src/theme'
@@ -261,39 +262,11 @@ function ClientBillItem({ item }: { item: WaitingItem }) {
   const facts = useQuery({ queryKey: ['approval', item.kind, item.id], queryFn: () => fetchClientBill(item.id) })
   const b = facts.data
   const draft = b?.status === 'draft'
-  const lines = (b?.lines ?? []).filter((l) => num(l.quantity) > 0)
   return (
-    <Page item={item} facts={facts} choices={draft && lines.length ? [{ id: 'submit', label: t.markSent, kind: 'accent', run: () => submitClientBill(item.id) }] : []}>
+    <Page item={item} facts={facts} choices={draft && b.lines.some((l) => num(l.quantity) > 0) ? [{ id: 'submit', label: t.markSent, kind: 'accent', run: () => submitClientBill(item.id) }] : []}>
       {b ? (
         <>
-          {b.warnings.map((w, i) => (
-            <Notice key={i} text={w.message} />
-          ))}
-          <View style={{ gap: space.sm }}>
-            <SectionHead label={t.workDone} count={lines.length} />
-            <Card>
-              {lines.map((l, i) => (
-                <View key={l.id} style={[styles.block, i > 0 && styles.line]}>
-                  <View style={styles.split}>
-                    <Text style={[font.strong, { flex: 1 }]}>{l.work}</Text>
-                    <Text style={font.figure}>{rupees(l.amount)}</Text>
-                  </View>
-                  <Text style={[font.small, l.edited && { color: colors.warn }]}>
-                    {`${show(l.quantity)} ${l.unit ?? ''} × ₹${show(l.client_rate)}`}
-                    {l.edited ? ` · ${t.measuredWas(`${show(l.suggested_quantity)} ${l.unit ?? ''}`)}` : ''}
-                  </Text>
-                </View>
-              ))}
-            </Card>
-          </View>
-          <Card>
-            <Fact first label={t.billTotal} value={rupees(b.gross)} />
-            {num(b.retention) ? <Fact label={t.retention} value={`− ${rupees(b.retention)}`} /> : null}
-            {num(b.advance_recovery) ? <Fact label={t.advanceBack} value={`− ${rupees(b.advance_recovery)}`} /> : null}
-            {num(b.gst) ? <Fact label="GST" value={rupees(b.gst)} /> : null}
-            {num(b.tds) ? <Fact label="TDS" value={`− ${rupees(b.tds)}`} /> : null}
-            <Fact strong label={t.clientPays} value={rupees(b.net)} />
-          </Card>
+          <BillFacts bill={b} />
           {draft ? <Text style={font.small}>{t.sendItYourself}</Text> : <Notice tone="info" text={t.alreadyDecided} />}
         </>
       ) : null}
