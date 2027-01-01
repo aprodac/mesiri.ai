@@ -34,6 +34,7 @@
     "expo-modules-core": "~3.0.30",
     "expo-router": "^6.0.24",
     "expo-secure-store": "^15.0.8",
+    "expo-splash-screen": "~31.0.13",
     "expo-status-bar": "^3.0.9",
     "expo-task-manager": "~14.0.9",
     "invariant": "^2.2.4",

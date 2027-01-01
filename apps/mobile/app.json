@@ -28,7 +28,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-front.png",
-        "backgroundColor": "#1a1d21"
+        "backgroundColor": "#242424"
       }
     },
     "web": {},
@@ -58,6 +58,19 @@
           "cameraPermission": "Mesiri takes a photo when you check in at a site, and photos of the site.",
           "photosPermission": "Mesiri attaches the site photos you choose.",
           "microphonePermission": "Mesiri listens to your voice notes about the site, in Malayalam, English or any language you speak."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#242424",
+          "android": {
+            "image": "./assets/icon-front.png",
+            "imageWidth": 288
+          }
         }
       ]
     ],
