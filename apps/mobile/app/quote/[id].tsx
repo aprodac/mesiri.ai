@@ -5,12 +5,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWords } from '../../src/lib/i18n'
 import { ApiError } from '../../src/lib/api'
 import { num, rupees, show } from '../../src/lib/approvals'
-import { askText, closeQuotes, markSent, orderFrom, quoteQueries, wontQuote, type QuoteSupplier } from '../../src/lib/quotes'
+import { askAnother, askText, closeQuotes, markSent, orderFrom, quoteQueries, wontQuote, type QuoteSupplier } from '../../src/lib/quotes'
 import { waysToOrder } from '../../src/lib/quote-ways'
 import { waNumber } from '../../src/lib/suppliers'
 import { useSession } from '../../src/lib/session'
 import { useShortDate } from '../../src/components/WorkRows'
 import { Field, Input, SaveBar } from '../../src/components/FormBits'
+import { AddSupplier } from '../../src/components/AddSupplier'
 import { AskFirst } from '../../src/components/TakeBack'
 import { BackHeader, Button, Card, Chip, Loading, Notice, Screen, SectionHead, TimeChip } from '../../src/components/ui'
 import { colors, font, space } from '../../src/theme'
@@ -83,6 +84,7 @@ export default function QuotePage() {
                     </View>
                   ))}
                 </Card>
+                {q.may_edit ? <AddSupplier already={q.suppliers.map((s) => s.name)} add={(name) => askAnother(id, name).then(() => fresh(['quotes', 'suppliers']))} /> : null}
               </View>
 
               <View style={{ gap: space.sm }}>

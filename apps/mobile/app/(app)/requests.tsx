@@ -8,6 +8,7 @@ import { fetchRequests, type MaterialRequest } from '../../src/lib/mesiri'
 import { useSite } from '../../src/lib/session'
 import { ApiError } from '../../src/lib/api'
 import { kept } from '../../src/lib/kept'
+import { useShortDate } from '../../src/components/WorkRows'
 import { Button, Card, CategoryTile, Label, Loading, Notice, PageHero, Screen, SectionHead, StateMark, TimeChip } from '../../src/components/ui'
 import { colors, family, font, space } from '../../src/theme'
 
@@ -31,7 +32,7 @@ const qty = (v: string) => {
 }
 
 export default function Requests() {
-  const { t, lang } = useWords()
+  const { t } = useWords()
   const router = useRouter()
   const { current } = useSite()
   const siteId = current?.site.id
@@ -39,7 +40,7 @@ export default function Requests() {
   const list = useQuery({ queryKey: ['requests', siteId], queryFn: kept(`requests:${siteId}`, () => fetchRequests(projectId as string, siteId as string)), enabled: !!siteId })
   const items = list.data?.items ?? []
 
-  const date = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { day: 'numeric', month: 'short' })
+  const date = useShortDate()
 
   const detail = (r: MaterialRequest) =>
     [r.needed_by ? t.neededBy(date(r.needed_by)) : null, r.orders[0] ? `${r.orders[0].ref} · ${r.orders[0].vendor_name}` : null, r.decision_note]

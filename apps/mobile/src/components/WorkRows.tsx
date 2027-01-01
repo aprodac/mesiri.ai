@@ -4,15 +4,16 @@ import { useRouter } from 'expo-router'
 import { useWords } from '../lib/i18n'
 import type { Activity, Issue, Task } from '../lib/work'
 import { words } from '../lib/day'
+import { shortDate } from '../lib/short-date'
 import { CategoryTile, TimeChip, type Urgency } from './ui'
 import { category, colors, family, font, space } from '../theme'
 
 // MOB-18: the rows of the Work tab, shared with Today.
 
-/** "3 Jan" in the person's language. */
+/** "3 Jan" in the person's language; with the year when it is long ago. */
 export function useShortDate(): (iso: string) => string {
   const { lang } = useWords()
-  return React.useCallback((iso) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { day: 'numeric', month: 'short' }), [lang])
+  return React.useCallback((iso) => shortDate(iso, lang), [lang])
 }
 
 /** How far, with a tick where it should be by today. */

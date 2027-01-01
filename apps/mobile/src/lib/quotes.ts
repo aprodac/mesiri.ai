@@ -60,6 +60,7 @@ export interface Quotation {
   lines: QuoteLine[]
   suppliers: QuoteSupplier[]
   may_award: boolean
+  may_edit: boolean
   may_cancel: boolean
   may_record: boolean
 }
@@ -72,6 +73,8 @@ export const quoteQueries = (user: string) => ({
 
 export const askForQuotes = (key: string, body: { request_id: string; vendor_ids: string[]; suppliers: string[]; due_date: string | null }) =>
   request<Quotation>('POST', PATH, { json: body, headers: { 'Idempotency-Key': key } })
+/** Adding one who is on it already changes nothing. */
+export const askAnother = (id: string, supplier: string) => request<Quotation>('POST', `${PATH}/${id}/suppliers`, { json: { supplier } })
 export const markSent = (id: string, supplier: string) => request<Quotation>('POST', `${PATH}/${id}/suppliers/${supplier}/sent`)
 export const wontQuote = (id: string, supplier: string) => request<Quotation>('POST', `${PATH}/${id}/suppliers/${supplier}/decline`, { json: {} })
 /** A quote replaces the one before it, whole: what the app does not ask (validity, credit, brand) is sent back as it was. */
