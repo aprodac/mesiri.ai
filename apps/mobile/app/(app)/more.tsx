@@ -1,11 +1,11 @@
 import * as React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter, type Href } from 'expo-router'
-import { Building2, ChevronRight, ClipboardCheck, Hammer, Handshake, Languages, LayoutGrid, LogOut, MapPin, HardHat, Stamp, CalendarDays, Forklift, ReceiptIndianRupee, Ruler, Sun, Wallet, type LucideIcon, Scale, Store } from 'lucide-react-native'
+import { Building2, ChevronRight, ClipboardCheck, Hammer, Handshake, Languages, LayoutGrid, LogOut, MapPin, HardHat, Stamp, CalendarDays, FilePlus2, Forklift, ReceiptIndianRupee, Ruler, Sun, Wallet, type LucideIcon, Scale, Store } from 'lucide-react-native'
 import { LANGS, useWords } from '../../src/lib/i18n'
 import { isOffice } from '../../src/lib/approvals'
 import { personName, useSession, useSite } from '../../src/lib/session'
-import { movesMoney } from '../../src/lib/money'
+import { movesMoney, seesMoney } from '../../src/lib/money'
 import { seesTeam } from '../../src/lib/duty'
 import { useDuty } from '../../src/lib/useDuty'
 import { Button, Card, CategoryTile, Chip, Label, PageHero, Screen, SectionHead } from '../../src/components/ui'
@@ -31,6 +31,7 @@ export default function More() {
     office ? { label: t.work.title, to: '/work', Icon: Hammer } : { label: t.approvals, to: '/approvals', Icon: Stamp },
     { label: t.requests, to: '/requests', Icon: LayoutGrid },
     ...(movesMoney(me?.role) ? [{ label: t.money.title, to: '/money' as Href, Icon: Wallet }] : []),
+    ...(seesMoney(me?.role) ? [{ label: t.extra.title, to: '/extra' as Href, Icon: FilePlus2 }] : []),
     { label: t.register.title, to: '/workers', Icon: HardHat },
     { label: t.subs.title, to: '/work-orders', Icon: Handshake },
     { label: t.suppliers.title, to: '/suppliers', Icon: Store },

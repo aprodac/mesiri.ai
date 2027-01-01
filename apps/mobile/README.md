@@ -125,6 +125,9 @@ after it; the office takes back a delivery or use of any day there.
 `app/work-orders.tsx` and `app/work-order/[id].tsx` (MOB-67) are the work given to subcontractors: measuring goes through the
 outbox, checking and taking off are live. The server leaves rates and money out for site roles.
 
+`app/extra/` (MOB-68) is extra work the client asked for (the dashboard's Variations), for who sees client bills. Live; a yes
+puts it in the BOQ. `components/PickLine.tsx` picks a BOQ work, here and for labour in Approvals.
+
 `app/place-order.tsx` (MOB-34) makes a purchase order from a site's request, live. If something is already ordered or asked
 for, the server says so and the person decides.
 

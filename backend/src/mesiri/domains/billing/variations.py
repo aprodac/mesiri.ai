@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from mesiri.authorization.context import AuthorizationContext
 from mesiri.authorization.roles import may_manage_money
 from mesiri.domains.projects.router import get_auth_context
+from mesiri.domains.shared.once import once
 from mesiri.infrastructure.postgres.dependency import get_db_conn
 
 router = APIRouter(tags=["billing"])
@@ -304,6 +305,7 @@ async def get_variation(variation_id: uuid.UUID, auth: AuthorizationContext = De
 
 
 @router.post("/projects/{project_id}/variations", status_code=201)
+@once("create_variation")
 async def create_variation(project_id: uuid.UUID, body: VariationIn, auth: AuthorizationContext = Depends(get_auth_context),
                            conn: AsyncConnection = Depends(get_db_conn)):
     from mesiri.infrastructure.postgres.repositories.boq import PostgresBoqRepository

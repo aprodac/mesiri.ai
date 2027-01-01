@@ -86,6 +86,16 @@ async def test_new_work_asked_sent_approved_becomes_a_boq_line_that_is_measured_
     assert (summary["approved"], summary["billed"], summary["days_added"]) == ("70000.00", "42000.00", 6)
 
 
+async def test_extra_work_sent_twice_from_a_phone_is_kept_once(client, ctx):  # noqa: F811
+    """MOB-68: the same Idempotency-Key answers with the first variation."""
+    h = {**_h(ctx["admin"]), "Idempotency-Key": str(uuid.uuid4())}
+    body = {"title": "Extra shelf", "unit": "ls", "quantity": "1", "client_rate": "5000"}
+    first, again = [await client.post(f"/projects/{ctx['project']}/variations", headers=h, json=body) for _ in range(2)]
+    assert (first.status_code, again.status_code) == (201, 200), again.text
+    assert again.json()["id"] == first.json()["id"]
+    assert len((await client.get("/billing/variations", headers=_h(ctx["admin"]))).json()["items"]) == 1
+
+
 async def test_more_of_a_boq_line_raises_its_quantity_as_a_revision(client, ctx, test_engine):  # noqa: F811
     h, p = _h(ctx["admin"]), ctx["project"]
     _m20, plaster = await _boq(client, ctx)

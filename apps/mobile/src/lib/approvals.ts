@@ -197,10 +197,12 @@ export interface WorkLine {
   boq_code: string | null
   work: string
   section: string
+  unit?: string | null
+  client_rate?: string | null
 }
 export const fetchWorkLines = async (projectId: string): Promise<WorkLine[]> => {
   const boq = await get<{ sections: { name: string; lines: Omit<WorkLine, 'section'>[] }[] }>(`/projects/${projectId}/boq`)
-  return boq.sections.flatMap((s) => s.lines.map((l) => ({ id: l.id, boq_code: l.boq_code, work: l.work, section: s.name })))
+  return boq.sections.flatMap((s) => s.lines.map((l) => ({ id: l.id, boq_code: l.boq_code, work: l.work, section: s.name, unit: l.unit, client_rate: l.client_rate })))
 }
 /** The works whose name, number or part of the BOQ holds every word typed. */
 export function findLines(lines: WorkLine[], typed: string): WorkLine[] {
