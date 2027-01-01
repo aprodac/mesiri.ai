@@ -1,0 +1,22 @@
+# What an app build sends to Expo: the mobile app and the workspace files it installs from, nothing else.
+# This file replaces every .gitignore for EAS, so it allows by name; secrets and the backend never go.
+/*
+!/apps
+/apps/*
+!/apps/mobile
+!/package.json
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
+!/.npmrc
+!/tsconfig.base.json
+node_modules
+/apps/mobile/dist
+/apps/mobile/.expo
+/apps/mobile/ios
+/apps/mobile/android
+.env*
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore

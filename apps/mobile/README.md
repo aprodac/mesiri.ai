@@ -134,3 +134,18 @@ Needs an Expo account (and the Play Store account only for the second):
 npx eas-cli build --profile preview --platform android      # an APK to install on a phone
 npx eas-cli build --profile production --platform android   # the store's bundle
 ```
+
+## iPhone build and TestFlight
+
+Runs on Expo's servers, so no Mac is needed. Expo project `@ilan20/mesiri-mobile`; bundle ID `ai.mesiri.site`; App Store
+Connect app `6855095724`. The signing certificate and profile are kept by Expo.
+
+```bash
+npx eas-cli@latest build --profile production --platform ios     # the signed build
+npx eas-cli@latest submit --profile production --platform ios --latest   # send it to TestFlight
+npx eas-cli@latest build --profile simulator --platform ios      # only to check that it compiles; no Apple login
+```
+
+The Apple API key (`.p8`) never goes in the repo. To submit, add `ascApiKeyPath`, `ascApiKeyId` and
+`ascApiKeyIssuerId` under `submit.production.ios` in `eas.json` on your own computer, and do not commit them. `.easignore` at the repo root names what is sent to Expo: only this app
+and the workspace files it installs from. A new shared package the app needs must be added there.

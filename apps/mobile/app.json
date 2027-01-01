@@ -10,6 +10,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "ai.mesiri.site",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "Mesiri listens to your voice notes about the site, in Malayalam, English or any language you speak."
       }
     },
@@ -61,6 +62,13 @@
       ]
     ],
     "backgroundColor": "#f6f3ed",
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ebe03f7b-ef60-4857-b612-c848e963f962"
+      }
+    },
+    "owner": "ilan20"
   }
 }
