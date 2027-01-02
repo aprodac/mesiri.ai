@@ -53,14 +53,14 @@ export default function EntryForm() {
   const outbox = useOutbox()
   const { me } = useSession()
   const { current, places } = useSite()
-  const params = useLocalSearchParams<{ kind: string; work?: string; unit?: string }>()
+  const params = useLocalSearchParams<{ kind: string; work?: string; unit?: string; lost?: string }>()
   const kind: Kind = params.kind === 'used' || params.kind === 'problem' || params.kind === 'work' ? params.kind : 'received'
   const spec = KINDS[kind]
   const isWork = kind === 'work'
   const isMaterial = kind === 'received' || kind === 'used'
 
-  const materials = useQuery({ queryKey: ['materials'], queryFn: kept('materials', fetchMaterials), enabled: isMaterial, staleTime: 10 * 60_000 })
-  const units = useQuery({ queryKey: ['units'], queryFn: kept('units', fetchUnits), enabled: isMaterial || isWork, staleTime: 60 * 60_000 })
+  const materials = useQuery({ queryKey: ['materials'], queryFn: kept('materials', fetchMaterials), enabled: !!me && isMaterial, staleTime: 10 * 60_000 })
+  const units = useQuery({ queryKey: ['units'], queryFn: kept('units', fetchUnits), enabled: !!me && (isMaterial || isWork), staleTime: 60 * 60_000 })
 
   // The record as it will be sent: the voice entry's whole body (fields the form doesn't show, like a rate or an
   // order line, are kept), with what the form shows on top.
@@ -80,6 +80,8 @@ export default function EntryForm() {
   const [supplier, setSupplier] = React.useState('')
   const [workItem, setWorkItem] = React.useState('')
   const [note, setNote] = React.useState('')
+  // MOB-71: gone without being used (wasted, broken, lost). The server keeps it apart from use.
+  const [lost, setLost] = React.useState(params.lost === '1')
   const [issueType, setIssueType] = React.useState('OTHER')
   const [severity, setSeverity] = React.useState('MEDIUM')
   const [narrative, setNarrative] = React.useState('')
@@ -122,6 +124,7 @@ export default function EntryForm() {
           setSupplier(str(b.supplier))
           got.add('supplier')
         }
+        if (b.movement_reason) setLost(b.movement_reason === 'WASTAGE')
         if (b.work_item) {
           setWorkItem(str(b.work_item))
           got.add('work')
@@ -262,7 +265,12 @@ export default function EntryForm() {
           notes: note.trim() || null,
         })
         if (kind === 'received') body.supplier = supplier.trim() || null
-        else body.work_item = workItem.trim() || null
+        else {
+          body.work_item = (!lost && workItem.trim()) || null
+          // Anything else a voice entry said (a move, a return) stays as it is unless it was called lost.
+          if (lost) body.movement_reason = 'WASTAGE'
+          else if (body.movement_reason === 'WASTAGE') body.movement_reason = 'CONSUMED'
+        }
       } else if (isWork) {
         const [first, ...rest] = (base.quantities as Record<string, unknown>[] | undefined) ?? []
         Object.assign(body, {
@@ -317,7 +325,7 @@ export default function EntryForm() {
     return (materials.data?.items ?? []).filter((m) => m.name.toLowerCase().includes(q) || (m.category ?? '').toLowerCase().includes(q)).slice(0, 6)
   }, [search, materials.data])
 
-  const title = kind === 'received' ? t.materialsIn : kind === 'used' ? t.materialsUsed : isWork ? t.workDone : t.problems
+  const title = kind === 'received' ? t.materialsIn : kind === 'used' ? (lost ? t.tools.lostTitle : t.materialsUsed) : isWork ? t.workDone : t.problems
   const tag = (field: string) =>
     heard.has(field) ? (
       <View style={styles.tag}>
@@ -352,6 +360,12 @@ export default function EntryForm() {
 
           {isMaterial ? (
             <>
+              {kind === 'used' ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                  <Chip label={t.tools.used} selected={!lost} onPress={() => setLost(false)} />
+                  <Chip label={t.tools.lostTitle} selected={lost} onPress={() => setLost(true)} />
+                </View>
+              ) : null}
               <Field label={t.material} tag={tag('material')}>
                 {material ? (
                   <Pressable accessibilityRole="button" onPress={() => setMaterial(null)} style={[styles.input, styles.picked, heard.has('material') && styles.fromVoice]}>
@@ -405,7 +419,7 @@ export default function EntryForm() {
                   </View>
                   {under('supplier')}
                 </Field>
-              ) : (
+              ) : lost ? null : (
                 <Field label={t.usedFor} tag={tag('work')}>
                   <View style={styles.withMic}>
                     <TextInput accessibilityLabel={t.usedFor} value={workItem} onChangeText={setWorkItem} style={[styles.input, styles.grow, heard.has('work') && styles.fromVoice]} />

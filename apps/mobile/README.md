@@ -125,6 +125,9 @@ after it; the office takes back a delivery or use of any day there.
 `app/work-orders.tsx` and `app/work-order/[id].tsx` (MOB-67) are the work given to subcontractors: measuring goes through the
 outbox, checking and taking off are live. The server leaves rates and money out for site roles.
 
+`app/tools.tsx` (MOB-71) is what comes back to use again (plates, props, tools), per site. A loss is told in the used form
+(`/form/used?lost=1`), sent as WASTAGE.
+
 `app/plan.tsx` (MOB-70) is the project's whole schedule, opened from Work. `components/PlanDays.tsx`, on a work's page,
 changes its days: the server's preview first, then the save. Live; only for who the server lets plan.
 
