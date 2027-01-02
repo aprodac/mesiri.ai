@@ -97,26 +97,6 @@ export function lastCrew(reports: AttendanceReport[], date: string): { rows: Cre
   return { rows, date: day }
 }
 
-/** What was said, on top of the rows: the same person or trade takes the new figure, the rest is added. */
-export function withSaid(rows: CrewRow[], said: AttendanceLine[]): CrewRow[] {
-  const out = [...rows]
-  const taken = new Set<number>()
-  for (const l of said) {
-    const row = newRow(l)
-    const at = out.findIndex((r, i) => !taken.has(i) && sameLine(r.line, row.line))
-    if (at < 0) {
-      out.push(row)
-      taken.add(out.length - 1)
-    } else {
-      const old = out[at]
-      const heard = Object.fromEntries(Object.entries(l).filter(([, v]) => v !== null && v !== undefined))
-      out[at] = { ...old, line: { ...old.line, ...heard }, count: row.count, came: row.came }
-      taken.add(at)
-    }
-  }
-  return out
-}
-
 /** People on site: half days are people too; not here is not. */
 export function heads(rows: CrewRow[]): number {
   return rows.reduce((n, r) => n + (isPerson(r.line) ? (r.came === 'absent' ? 0 : 1) : r.came === 'absent' ? 0 : r.count), 0)

@@ -8,13 +8,10 @@ import { SessionProvider, SiteProvider, useSession } from '../src/lib/session'
 import { OutboxProvider } from '../src/lib/outbox'
 import { DutyProvider } from '../src/lib/useDuty'
 import { useFonts } from 'expo-font'
-import { ArchivoNarrow_600SemiBold } from '@expo-google-fonts/archivo-narrow/600SemiBold'
-import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow/700Bold'
 import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular'
 import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium'
 import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold'
-import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
-import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium'
+import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold'
 import { look } from '../src/lib/look'
 import { colors } from '../src/theme'
 
@@ -39,7 +36,6 @@ function Gate() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
       <Stack.Screen name="(app)" />
       <Stack.Screen name="login" />
-      <Stack.Screen name="speak" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="switch-site" options={{ presentation: 'transparentModal', animation: 'fade' }} />
       <Stack.Screen name="quick-add" options={{ presentation: 'transparentModal', animation: 'fade' }} />
       <Stack.Screen name="day/[section]" />
@@ -68,13 +64,10 @@ function Gate() {
 export default function RootLayout() {
   // Only the weights the app uses (src/theme.ts family); Malayalam falls back to the phone's Noto Sans.
   const [fontsReady, fontError] = useFonts({
-    ArchivoNarrow_600SemiBold,
-    ArchivoNarrow_700Bold,
+    Archivo_700Bold,
     Archivo_400Regular,
     Archivo_500Medium,
     Archivo_600SemiBold,
-    JetBrainsMono_400Regular,
-    JetBrainsMono_500Medium,
   })
   // A font that fails to load never blocks the app: it opens in the phone's own font.
   if (!fontsReady && !fontError) return null

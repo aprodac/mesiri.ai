@@ -5,14 +5,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Minus, Plus } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { ApiError } from '../src/lib/api'
-import { dayRows, heads, isPerson, lastCrew, linesToSave, newRow, sameLine, tradeName, TRADES, withSaid, type AttendanceLine, type Came, type CrewRow } from '../src/lib/attendance'
+import { dayRows, heads, isPerson, lastCrew, linesToSave, newRow, sameLine, tradeName, TRADES, type AttendanceLine, type Came, type CrewRow } from '../src/lib/attendance'
 import { daysBefore, recentAttendance, registerWorkers } from '../src/lib/crew'
-import { newKey, type AssistantResponse, type ReadyEntry, type Worker } from '../src/lib/mesiri'
+import { newKey, type Worker } from '../src/lib/mesiri'
 import { useOutbox } from '../src/lib/outbox'
 import { todayFor, useSession, useSite } from '../src/lib/session'
-import { useVoiceNote } from '../src/lib/useVoiceNote'
-import { SpeakBar } from '../src/components/SpeakBar'
-import { BackHeader, Button, Card, Chip, Label, Loading, MesiriPanel, Notice, Screen, SectionHead, StateMark } from '../src/components/ui'
+import { BackHeader, Button, Card, Chip, Label, Loading, Notice, Screen, SectionHead } from '../src/components/ui'
 import { colors, family, font, radius, space, TOUCH } from '../src/theme'
 
 // MOB-16: who came today. Opens on what was told already, else on the last day's crew, so most days are one or two
@@ -51,13 +49,9 @@ export default function Attendance() {
   const [unsentId, setUnsentId] = React.useState<string | null>(null)
   const [touched, setTouched] = React.useState(false)
 
-  const [entry, setEntry] = React.useState<ReadyEntry | null>(null)
-  const [key, setKey] = React.useState(newKey)
-  const [said, setSaid] = React.useState<string | null>(null)
-  const [mesiri, setMesiri] = React.useState<string | null>(null)
+  const [key] = React.useState(newKey)
   const [problem, setProblem] = React.useState<string | null>(null)
   const [saved, setSaved] = React.useState<'sent' | 'queued' | null>(null)
-  const used = React.useRef<Set<string>>(new Set())
 
   React.useEffect(() => {
     if (rows === null) setDate(today)
@@ -96,36 +90,6 @@ export default function Attendance() {
     setRows((all) => [...(all ?? []), newRow(line)])
   }
 
-  // Said: the assistant's prepared attendance, as data. On the last day's crew nobody has checked yet, what was said
-  // is the day; on figures told or changed here, it goes on top.
-  const onAnswer = React.useCallback(
-    (res: AssistantResponse) => {
-      setSaid(res.transcript)
-      setMesiri(null)
-      const mine = [...(res.ready ?? [])].reverse().find((e) => e.tool === 'record_attendance' && !used.current.has(e.key))
-      if (!mine) {
-        setMesiri(res.replies.map((r) => r.text).filter(Boolean).join('\n') || null)
-        setProblem(t.nothingFromVoice)
-        return
-      }
-      used.current.add(mine.key)
-      const elsewhere = (mine.body.site_id && mine.body.site_id !== siteId) || (mine.body.occurred_date && mine.body.occurred_date !== date)
-      if (elsewhere) {
-        setProblem(t.otherDayOrSite)
-        return
-      }
-      const lines = (mine.body.lines as AttendanceLine[] | undefined) ?? []
-      setRows((all) => withSaid(from === 'last' && !touched ? [] : (all ?? []), lines))
-      setTouched(true)
-      setEntry(mine)
-      setKey(mine.key)
-      setProblem(null)
-    },
-    [t, siteId, date, from, touched],
-  )
-  const onVoiceError = React.useCallback((m: string) => setProblem(m === 'mic' ? t.micDenied : m), [t.micDenied])
-  const voice = useVoiceNote(onAnswer, onVoiceError)
-
   const all = rows ?? []
   const trades = all.filter((r) => !isPerson(r.line))
   const people = all.filter((r) => isPerson(r.line))
@@ -135,23 +99,19 @@ export default function Attendance() {
     mutationFn: async () => {
       const lines = linesToSave(all)
       const body: Record<string, unknown> = {
-        ...(entry?.body ?? {}),
         project_id: projectId,
         site_id: siteId,
         occurred_date: date,
         lines,
-        recorded_via: entry?.body.recorded_via ?? 'dashboard',
+        recorded_via: 'dashboard',
       }
-      const replaces = corrects ?? entry?.body.corrects_report_id
-      if (replaces) body.corrects_report_id = replaces
-      else delete body.corrects_report_id
+      if (corrects) body.corrects_report_id = corrects
       if (unsentId && outbox.items.some((x) => x.id === unsentId && x.status === 'waiting')) outbox.dismiss(unsentId)
       return outbox.saveRecord({
         method: 'POST',
         path: PATH,
         body,
         key,
-        removeId: entry?.remove_id,
         title: `${t.attendance}: ${t.people(total)}`,
         place: current ? `${current.project.name} · ${current.site.name}` : '',
       })
@@ -208,21 +168,6 @@ export default function Attendance() {
             !placesLoading && !current ? <Notice tone="info" text={t.noSites} /> : <Loading label={t.loading} />
           ) : (
             <>
-              <SpeakBar voice={voice} />
-              {said ? (
-                <View style={styles.heard}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <StateMark state="voice" size={16} />
-                    <Label>{t.youSaid}</Label>
-                  </View>
-                  <Text style={font.body}>{said}</Text>
-                </View>
-              ) : null}
-              {mesiri ? (
-                <MesiriPanel>
-                  <Text style={[font.body, { color: colors.blueprint }]}>{mesiri}</Text>
-                </MesiriPanel>
-              ) : null}
               {past.isError ? <Notice text={past.error instanceof ApiError && past.error.status === 403 ? past.error.message : t.todayUnknown} /> : null}
               {from !== 'empty' && all.length ? (
                 <View style={[styles.from, from === 'last' && styles.fromLast]}>
@@ -357,7 +302,7 @@ export default function Attendance() {
               kind="accent"
               label={saved ? `✓ ${t.saved}` : total ? t.saveCrew(total) : t.save}
               busy={save.isPending}
-              disabled={busy || voice.phase !== 'idle'}
+              disabled={busy}
               onPress={() => {
                 if (!total) return setProblem(t.whoCame)
                 setProblem(null)
@@ -424,7 +369,6 @@ function CameChoice({ name, came, onChange }: { name: string; came: Came; onChan
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space.lg, paddingBottom: 32, gap: space.lg },
-  heard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: space.md, gap: 4 },
   from: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.blueprintPale, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10 },
   fromLast: { backgroundColor: colors.brandSoft },
   link: { minHeight: TOUCH, justifyContent: 'center' },
@@ -434,7 +378,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 66, paddingLeft: 14, paddingRight: space.md, paddingVertical: 8 },
   person: { gap: space.sm, paddingHorizontal: 14, paddingVertical: 12 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
-  name: { fontFamily: family.display, fontSize: 18, lineHeight: 23, letterSpacing: 0.2, color: colors.ink },
+  name: { fontFamily: family.display, fontSize: 18, lineHeight: 23, color: colors.ink },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   step: { width: TOUCH, height: TOUCH, borderRadius: radius.md, backgroundColor: colors.sand, alignItems: 'center', justifyContent: 'center' },
   stepMore: { backgroundColor: colors.solid },

@@ -2,7 +2,6 @@ import * as React from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
-import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg'
 import {
   ArrowLeft,
   Camera,
@@ -34,23 +33,23 @@ export function HazardStripe() {
   return <View style={{ height: 3, backgroundColor: colors.hero }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
 }
 
-/** Drawing capitals: "NEEDS YOU", "PO-0005". */
+/** A small head, or a field's name. */
 export function Label({ children, style, tone }: { children: React.ReactNode; style?: StyleProp<TextStyle>; tone?: 'ink' | 'muted' | 'light' | 'yellow' }) {
   const color = tone === 'ink' ? colors.ink : tone === 'light' ? colors.blueprintMid : tone === 'yellow' ? colors.brand : colors.muted
   return <Text style={[font.label, { color }, style]}>{children}</Text>
 }
 
-/** A section's head: its label, a count badge when it has one, a hairline, and what is on the right. */
+/** A section's head: its words, a count when it has one, and what is on the right. */
 export function SectionHead({ label, count, right, style }: { label: string; count?: number; right?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.sectionHead, style]}>
-      <Label>{label}</Label>
+      <Text style={font.heading}>{label}</Text>
       {count ? (
         <View style={styles.countBadge}>
           <Text style={styles.countText}>{count}</Text>
         </View>
       ) : null}
-      <View style={styles.sectionRule} />
+      <View style={{ flex: 1 }} />
       {right}
     </View>
   )
@@ -58,25 +57,10 @@ export function SectionHead({ label, count, right, style }: { label: string; cou
 
 // ── The blueprint ──────────────────────────────────────────────────────────
 
-/** The drawing grid, drawn once (only behind Today's title block). */
-function DrawingGrid() {
-  return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <Pattern id="drawing-grid" width={16} height={16} patternUnits="userSpaceOnUse">
-          <Path d="M16 0H0V16" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#drawing-grid)" />
-    </Svg>
-  )
-}
-
-/** The one hero of a screen: a rounded blueprint panel; with ``grid`` its drawing grid (Today only). */
-export function TitleBlock({ children, grid, style }: { children: React.ReactNode; grid?: boolean; style?: StyleProp<ViewStyle> }) {
+/** The one hero of a screen: a rounded blueprint panel. */
+export function TitleBlock({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.titleBlock, style]}>
-      {grid ? <DrawingGrid /> : null}
       {children}
     </View>
   )
@@ -115,7 +99,7 @@ export function PageHero({ title, figure, figureLabel, over, children }: { title
       {over === undefined ? <SiteButton light /> : <Label tone="light">{over}</Label>}
       <View style={styles.heroRow}>
         <Text style={styles.heroTitle} numberOfLines={1}>
-          {title.toUpperCase()}
+          {title}
         </Text>
         {figure !== undefined && figure !== null ? (
           <View style={{ alignItems: 'flex-end' }}>
@@ -201,7 +185,7 @@ export function CategoryTile({ cat, size = 36, dim }: { cat: Category; size?: nu
 
 // ── Cue 2: what state ──────────────────────────────────────────────────────
 
-export type State = 'done' | 'todo' | 'warn' | 'waiting' | 'pending' | 'voice' | 'question'
+export type State = 'done' | 'todo' | 'warn' | 'waiting' | 'pending' | 'question'
 
 /** A round mark; the shape differs as well as the colour, so it reads without colour too. */
 export function StateMark({ state, size = 24 }: { state: State; size?: number }) {
@@ -216,12 +200,11 @@ export function StateMark({ state, size = 24 }: { state: State; size?: number })
   )
 }
 const MARKS: Record<State, { bg: string; border: string; fg: string; mark: string; dashed?: boolean; label: string }> = {
-  done: { bg: colors.solid, border: colors.solid, fg: '#fff', mark: '✓', label: 'done' },
+  done: { bg: '#1f6b52', border: '#1f6b52', fg: '#fff', mark: '✓', label: 'done' },
   todo: { bg: 'transparent', border: colors.faint, fg: colors.muted, mark: '', dashed: true, label: 'to tell' },
   warn: { bg: colors.alarm, border: colors.alarm, fg: '#fff', mark: '!', label: 'needs attention' },
   waiting: { bg: colors.card, border: colors.blueprint, fg: colors.blueprint, mark: '◔', label: 'waiting' },
   pending: { bg: colors.brandSoft, border: colors.brandEdge, fg: colors.brandInk, mark: '', dashed: true, label: 'not saved yet' },
-  voice: { bg: colors.brand, border: colors.brand, fg: colors.onBrand, mark: '◉', label: 'from your voice' },
   question: { bg: colors.blueprintPale, border: colors.blueprint, fg: colors.blueprint, mark: '?', dashed: true, label: 'Mesiri asks' },
 }
 /** The old name, kept for the screens that use it. */
@@ -283,7 +266,7 @@ export function Button({
       style={({ pressed }) => [styles.button, small && styles.buttonSmall, look, pressed && styles.pressed, disabled && !busy && { opacity: 0.35 }, style]}
     >
       {busy ? <ActivityIndicator color={text} /> : icon}
-      <Text style={[font.button, { color: text }, small && { fontSize: 14 }]}>{label}</Text>
+      <Text style={[font.button, { color: text }, small && { fontSize: 15 }]}>{label}</Text>
     </Pressable>
   )
 }
@@ -329,6 +312,39 @@ export function Loading({ label }: { label: string }) {
       <ActivityIndicator color={colors.ink} />
       <Label>{label}</Label>
     </View>
+  )
+}
+
+/** A big picture to tap: what it is, and when told a green ✓ with its figure. Today and Add (MOB-73). */
+export function ActionTile({ cat, icon, label, figure, state, onPress }: { cat: Category; icon?: LucideIcon; label: string; figure?: string | null; state?: 'done' | 'todo' | 'warn'; onPress: () => void }) {
+  const c = CAT[cat]
+  const Icon = icon ?? CATEGORY_ICON[cat]
+  const told = state === 'done' || state === 'warn'
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={figure ? `${label}: ${figure}` : label}
+      accessibilityState={state ? { checked: told } : undefined}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, state === 'done' && styles.tileDone, state === 'warn' && styles.tileWarn, pressed && styles.pressed]}
+    >
+      <View style={[styles.tileIcon, { backgroundColor: c.tint }]}>
+        <Icon size={28} color={c.fg} strokeWidth={2} />
+      </View>
+      <Text style={styles.tileLabel} numberOfLines={3}>
+        {label}
+      </Text>
+      {figure ? (
+        <Text style={[styles.tileFigure, state === 'warn' && { color: colors.warn }]} numberOfLines={1}>
+          {figure}
+        </Text>
+      ) : null}
+      {told ? (
+        <View style={styles.tileMark}>
+          <StateMark state={state} size={24} />
+        </View>
+      ) : null}
+    </Pressable>
   )
 }
 
@@ -380,60 +396,32 @@ export function DayRow({
   )
 }
 
-/** The day as a scale bar: one segment per part, in its kind's colour when told, dashed when not, brick when it
- * needs attention, with the kind's icon under it. On the blueprint. */
-export function ScaleBar({ parts }: { parts: { cat: Category; state: 'done' | 'todo' | 'warn' }[] }) {
-  return (
-    <View style={styles.scale} accessibilityLabel={`${parts.filter((p) => p.state !== 'todo').length} / ${parts.length}`}>
-      {parts.map((p, i) => {
-        const c = CAT[p.cat]
-        const Icon = CATEGORY_ICON[p.cat]
-        const fill = p.state === 'todo' ? 'transparent' : p.state === 'warn' ? '#ff8a72' : c.light
-        const edge = p.state === 'todo' ? 'rgba(255,255,255,0.55)' : fill
-        return (
-          <View key={i} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-            <View style={{ alignSelf: 'stretch', height: 10, borderRadius: 3, backgroundColor: fill, borderWidth: 1.5, borderColor: edge, borderStyle: p.state === 'todo' ? 'dashed' : 'solid' }} />
-            <Icon size={12} color={p.state === 'todo' ? 'rgba(255,255,255,0.45)' : fill} strokeWidth={2.4} />
-          </View>
-        )
-      })}
-    </View>
-  )
-}
-
-/** The old progress tape's name, kept for any screen still using it. */
-export const Tape = ({ done, total }: { done: number; total: number }) => (
-  <ScaleBar parts={Array.from({ length: total }, (_, i) => ({ cat: 'work' as Category, state: i < done ? ('done' as const) : ('todo' as const) }))} />
-)
-
 export const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, gap: space.md },
   heroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.md },
-  heroTitle: { fontFamily: family.display, fontSize: 40, lineHeight: 42, letterSpacing: 0.5, color: '#fff', flexShrink: 1 },
+  heroTitle: { fontFamily: family.display, fontSize: 30, lineHeight: 36, color: '#fff', flexShrink: 1 },
   heroFigure: { fontFamily: family.display, fontSize: 28, lineHeight: 30, color: colors.brand },
   titleBlock: { backgroundColor: colors.hero, borderRadius: radius.xl, padding: space.lg, gap: space.md, overflow: 'hidden' },
   siteButton: { minHeight: TOUCH, justifyContent: 'center', gap: 2, flexShrink: 1, paddingRight: space.sm },
   siteRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  siteName: { fontFamily: family.display, fontSize: 24, lineHeight: 28, letterSpacing: 0.2, color: colors.ink, flexShrink: 1 },
+  siteName: { fontFamily: family.display, fontSize: 22, lineHeight: 28, color: colors.ink, flexShrink: 1 },
   siteChevron: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 20 },
-  sectionRule: { flex: 1, height: HAIRLINE, backgroundColor: colors.line },
-  countBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.solid, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
-  countText: { color: '#fff', fontFamily: family.semi, fontSize: 11 },
+  countBadge: { minWidth: 24, height: 24, borderRadius: 12, backgroundColor: colors.solid, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  countText: { color: '#fff', fontFamily: family.semi, fontSize: 14 },
   backHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: HAIRLINE, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: HAIRLINE, borderColor: colors.line, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 58, paddingHorizontal: space.md, paddingVertical: 8 },
   rowLine: { borderBottomWidth: HAIRLINE, borderBottomColor: colors.lineSoft },
-  rowTitle: { fontFamily: family.display, fontSize: 17, lineHeight: 21, letterSpacing: 0.2, color: colors.ink },
-  figure: { fontFamily: family.mono, fontSize: 13, color: colors.ink, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  rowTitle: { fontFamily: family.semi, fontSize: 16, lineHeight: 22, color: colors.ink },
+  figure: { fontFamily: family.semi, fontSize: 15, color: colors.ink, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   tell: { minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.faint, justifyContent: 'center' },
   tellText: { fontFamily: family.display, fontSize: 14, color: colors.ink },
-  scale: { flexDirection: 'row', gap: 4 },
-  chipTime: { alignSelf: 'flex-start', borderRadius: radius.pill, borderWidth: 1.5, paddingHorizontal: 7, paddingVertical: 1 },
-  chipTimeText: { fontFamily: family.monoMedium, fontSize: 9, letterSpacing: 0.8 },
+  chipTime: { alignSelf: 'flex-start', borderRadius: radius.pill, borderWidth: 1.5, paddingHorizontal: 9, paddingVertical: 2 },
+  chipTimeText: { fontFamily: family.semi, fontSize: 13 },
   button: { minHeight: MAIN_ACTION, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   buttonSmall: { minHeight: 40, paddingHorizontal: 14 },
   accent: { backgroundColor: colors.brand },
@@ -446,5 +434,13 @@ export const styles = StyleSheet.create({
   mesiri: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: colors.blueprintPale, borderRadius: radius.lg, padding: space.md },
   mesiriMark: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.hero, alignItems: 'center', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 14, borderRadius: radius.md, backgroundColor: colors.warnSoft, borderWidth: HAIRLINE, borderColor: colors.warnSoft },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { flexGrow: 1, flexBasis: '30%', minHeight: 126, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 12, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  tileDone: { backgroundColor: colors.doneSoft, borderColor: colors.done },
+  tileWarn: { backgroundColor: colors.warnSoft, borderColor: colors.danger },
+  tileIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  tileLabel: { fontFamily: family.semi, fontSize: 15, lineHeight: 19, color: colors.ink, textAlign: 'center' },
+  tileFigure: { fontFamily: family.display, fontSize: 17, lineHeight: 22, color: colors.done },
+  tileMark: { position: 'absolute', top: 8, right: 8 },
   pressed: { opacity: 0.6 },
 })

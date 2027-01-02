@@ -137,6 +137,6 @@ const styles = StyleSheet.create({
   next: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
   rowPlain: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   settingIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.blueprintPale, alignItems: 'center', justifyContent: 'center' },
-  big: { fontFamily: family.display, fontSize: 20, lineHeight: 24, letterSpacing: 0.2, color: colors.ink },
+  big: { fontFamily: family.display, fontSize: 20, lineHeight: 24, color: colors.ink },
   chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 })

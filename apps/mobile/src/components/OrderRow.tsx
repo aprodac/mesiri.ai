@@ -21,12 +21,12 @@ export function useWhen(today: string): (o: Order) => { urgency: Urgency; label:
   const date = useShortDate()
   return (o) =>
     !o.expected_date
-      ? { urgency: 'tomorrow', label: t.orders.noDate.toUpperCase() }
+      ? { urgency: 'tomorrow', label: t.orders.noDate }
       : o.expected_date < today
-        ? { urgency: 'overdue', label: t.orders.late(date(o.expected_date)).toUpperCase() }
+        ? { urgency: 'overdue', label: t.orders.late(date(o.expected_date)) }
         : o.expected_date === today
-          ? { urgency: 'today', label: t.today.toUpperCase() }
-          : { urgency: 'tomorrow', label: date(o.expected_date).toUpperCase() }
+          ? { urgency: 'today', label: t.today }
+          : { urgency: 'tomorrow', label: date(o.expected_date) }
 }
 
 export function OrderChip({ order, today }: { order: Order; today: string }) {
@@ -64,5 +64,5 @@ export function OrderRow({ order, today, first, before }: { order: Order; today:
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 68, paddingHorizontal: space.md, paddingVertical: 12 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
-  name: { fontFamily: family.display, fontSize: 17, lineHeight: 21, letterSpacing: 0.2, color: colors.ink },
+  name: { fontFamily: family.display, fontSize: 17, lineHeight: 21, color: colors.ink },
 })

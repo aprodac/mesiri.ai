@@ -233,13 +233,11 @@ export interface ReadyEntry {
 export interface AssistantResponse {
   message_id: string
   replies: AssistantReply[]
-  /** A voice note's words, as Mesiri heard them. */
-  transcript: string | null
   /** The list waiting for Save after this message; null when it could not be read. */
   ready?: ReadyEntry[] | null
 }
 
-/** A voice note plus the model usually answers in 5–20 s; the door waits up to a minute. */
+/** A photo plus the model usually answers in 5–20 s; the door waits up to a minute. */
 const ASSISTANT_TIMEOUT_MS = 90_000
 
 /** MOB-07: the message's own id, so the same message sent again from the phone's queue is answered once. */
@@ -254,15 +252,6 @@ export const sendText = (text: string, messageId?: string) =>
 
 export const sendTap = (id: string) =>
   post<AssistantResponse>('/assistant/messages', { interactive_reply_id: id }, ASSISTANT_TIMEOUT_MS)
-
-/** A recording from the phone: AAC in MP4 (.m4a) on Android and iPhone; Ogg from a browser. */
-export const sendVoice = (audio: Blob, contentType: string, messageId?: string) =>
-  request<AssistantResponse>('POST', '/assistant/messages/voice', {
-    body: audio,
-    contentType,
-    timeoutMs: ASSISTANT_TIMEOUT_MS,
-    headers: once(messageId),
-  })
 
 /** MOB-17: a photo (JPEG): a bill, a delivery slip or the site, read by the assistant as on WhatsApp. */
 export const sendPhoto = (photo: Blob, caption: string, messageId?: string) =>
@@ -317,20 +306,6 @@ export const saveRecord = (method: string, path: string, body: Record<string, un
     // A photo inside takes longer than a form on a weak signal.
     timeoutMs: 'photo' in body || 'file' in body || 'data_base64' in body ? 120_000 : undefined,
   })
-
-// ── One field, spoken into (MOB-06) ─────────────────────────────────────────
-
-export interface Dictated {
-  /** The words in English: what goes in the field. */
-  text: string
-  /** The words as heard, when different (their language). */
-  heard: string | null
-  language: string | null
-}
-
-/** Just the words of a short recording, for one field: no message to Mesiri, nothing prepared or saved. */
-export const dictate = (audio: Blob, contentType: string) =>
-  request<Dictated>('POST', '/assistant/dictate', { body: audio, contentType, timeoutMs: 60_000 })
 
 // ── Attendance (MOB-16): the Labour page's own routes ─────────────────────
 

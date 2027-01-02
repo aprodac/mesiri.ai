@@ -165,5 +165,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, minHeight: 64 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
-  mono: { fontFamily: family.mono, fontSize: 12, color: colors.muted },
+  mono: { fontFamily: family.medium, fontSize: 14, color: colors.muted },
 })

@@ -89,7 +89,7 @@ function Row({ item, first, today }: { item: WaitingItem; first: boolean; today:
         <CategoryTile cat={KIND_CAT[item.kind]} size={40} />
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={styles.top}>
-            <TimeChip urgency={item.urgent ? 'overdue' : 'tomorrow'} label={(days ? t.waitedDays(days) : t.today).toUpperCase()} />
+            <TimeChip urgency={item.urgent ? 'overdue' : 'tomorrow'} label={(days ? t.waitedDays(days) : t.today)} />
             {Number(item.amount) ? <Text style={styles.amount}>{rupees(item.amount)}</Text> : null}
           </View>
           <Text style={styles.title}>{item.title}</Text>
@@ -116,6 +116,6 @@ const styles = StyleSheet.create({
   open: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   amount: { fontFamily: family.display, fontSize: 18, color: colors.ink, fontVariant: ['tabular-nums'] },
-  title: { fontFamily: family.display, fontSize: 17, lineHeight: 21, letterSpacing: 0.2, color: colors.ink },
-  where: { fontFamily: family.mono, fontSize: 11, color: colors.muted },
+  title: { fontFamily: family.display, fontSize: 17, lineHeight: 21, color: colors.ink },
+  where: { fontFamily: family.medium, fontSize: 14, color: colors.muted },
 })

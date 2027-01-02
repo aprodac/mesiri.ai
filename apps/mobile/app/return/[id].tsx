@@ -43,7 +43,7 @@ export default function ReturnPage() {
           {r ? (
             <>
               <View style={{ alignItems: 'flex-start', gap: space.sm }}>
-                <TimeChip urgency={r.status === 'waiting' ? 'today' : r.status === 'sent' ? 'answered' : 'tomorrow'} label={b.status[r.status].toUpperCase()} />
+                <TimeChip urgency={r.status === 'waiting' ? 'today' : r.status === 'sent' ? 'answered' : 'tomorrow'} label={b.status[r.status]} />
                 <Label>{date(r.returned_on)}</Label>
                 {r.notes ? <Text style={font.body}>{r.notes}</Text> : null}
               </View>

@@ -84,7 +84,7 @@ export default function SiteStock() {
                       {x.lines.map((l) => `${show(num(l.quantity))} ${l.unit} ${l.material}`).join(', ')}
                     </Text>
                   </View>
-                  <TimeChip urgency={x.status === 'waiting' ? 'today' : 'answered'} label={t.returns.status[x.status].toUpperCase()} />
+                  <TimeChip urgency={x.status === 'waiting' ? 'today' : 'answered'} label={t.returns.status[x.status]} />
                 </Pressable>
               ))}
             </Card>
@@ -109,7 +109,7 @@ export default function SiteStock() {
                         <Text style={styles.name} numberOfLines={1}>
                           {r.material_name}
                         </Text>
-                        {r.running_low ? <TimeChip urgency="overdue" label={t.low.toUpperCase()} /> : null}
+                        {r.running_low ? <TimeChip urgency="overdue" label={t.low} /> : null}
                       </View>
                       <View style={styles.gauge}>
                         <View style={[styles.gaugeFill, { width: `${fill * 100}%`, backgroundColor: r.running_low ? colors.danger : category.material.fg }]} />
@@ -146,9 +146,9 @@ const styles = StyleSheet.create({
   heroNoteText: { flex: 1, fontFamily: family.body, fontSize: 13, color: '#fff' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 76, paddingHorizontal: space.md, paddingVertical: 12 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
-  name: { fontFamily: family.display, fontSize: 17, letterSpacing: 0.2, color: colors.ink, flexShrink: 1 },
+  name: { fontFamily: family.display, fontSize: 17, color: colors.ink, flexShrink: 1 },
   gauge: { height: 4, backgroundColor: colors.lineSoft, borderRadius: 2, overflow: 'hidden' },
   gaugeFill: { height: 4, borderRadius: 2 },
   qty: { alignItems: 'flex-end', minWidth: 56 },
-  figure: { fontFamily: family.mono, fontSize: 18, color: colors.ink },
+  figure: { fontFamily: family.semi, fontSize: 18, color: colors.ink },
 })

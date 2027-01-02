@@ -1,15 +1,12 @@
 // The app's look: the blueprint system (22 Nov 2026, docs/plans/mobile-ux-v2-plan.md §4c–4d; canvas page V4).
 //
 // Colours keep one job each:
-//   paper (the ground) · drawing ink (words, structure, the bottom bar, navy actions) · blueprint (the one hero per
-//   screen; its drawing grid only on Today's title block) · highlighter yellow (do this now: the one main button,
-//   TODAY, the mic) · brick (something is wrong).
-// Four kinds of cue, the same on every screen: a category tile (what kind of thing), a round state mark (what state,
-// by shape as well as colour), a time chip (how urgent), and the action / voice rules (one yellow button per screen;
-// Mesiri speaks from a pale-blueprint panel).
-// Soft shapes: rounded cards, pill buttons and chips. Type: Archivo Narrow headings, Archivo text, JetBrains Mono for
-// figures and references. Site sizes: 48 px targets, 54 px main actions, 56 px mic in the bar.
-
+//   paper (the ground) · drawing ink (words, the bottom bar, navy actions) · blueprint (the one hero per screen) ·
+//   highlighter yellow (do this now: the one main button, Add) · green (told, done) · brick (something is wrong).
+// Three kinds of cue, the same on every screen: a category tile (what kind of thing), a round state mark (what state,
+// by shape as well as colour), a time chip (how urgent).
+// MOB-73, readability: one font (Archivo), nothing under 12 px and little under 14, no words in capitals, a picture
+// before words, and a word under every icon in the bar. 48 px targets, 54 px main actions.
 //
 // Three looks (MOB-22): day (this paper), sun (black on white, for full sunlight) and dusk (dark). The look is read
 // once as the app opens, before any style is made, and changing it reopens the app (src/lib/look.ts). So a colour used
@@ -43,7 +40,7 @@ const day = {
   blueprintSoft: '#b9c8e6',
   blueprintMid: '#9fb3da',
   charcoal: '#2c3a57',
-  // The blueprint screens (Speak): kept under the old names so every screen reads one set
+  // Words on the blueprint
   night: '#1e3a6e',
   nightCard: '#2a4778',
   nightRaised: '#3a5688',
@@ -140,38 +137,35 @@ export const category =
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const
 export const radius = { sm: 10, md: 14, lg: 18, xl: 22, pill: 999 } as const
 
-/** Smallest touch target on a site screen; main actions and the mic are larger. */
+/** Smallest touch target on a site screen; main actions are larger. */
 export const TOUCH = 48
 export const MAIN_ACTION = 54
-export const MIC = 56
 export const HAIRLINE = 1
 
 /** The font files loaded at start (app/_layout.tsx). */
 export const family = {
-  display: 'ArchivoNarrow_700Bold',
-  displaySemi: 'ArchivoNarrow_600SemiBold',
+  display: 'Archivo_700Bold',
+  displaySemi: 'Archivo_600SemiBold',
   body: 'Archivo_400Regular',
   medium: 'Archivo_500Medium',
   semi: 'Archivo_600SemiBold',
-  mono: 'JetBrainsMono_400Regular',
-  monoMedium: 'JetBrainsMono_500Medium',
 } as const
 
 const tabular = { fontVariant: ['tabular-nums' as const] }
 
 export const font = {
-  /** The page's one big word: "TODAY". */
-  display: { fontFamily: family.display, fontSize: 40, lineHeight: 42, letterSpacing: 0.4, color: colors.ink },
-  title: { fontFamily: family.display, fontSize: 26, lineHeight: 30, letterSpacing: 0.2, color: colors.ink },
-  heading: { fontFamily: family.display, fontSize: 18, lineHeight: 22, letterSpacing: 0.2, color: colors.ink },
-  body: { fontFamily: family.body, fontSize: 15, lineHeight: 22, color: colors.ink },
-  strong: { fontFamily: family.semi, fontSize: 15, lineHeight: 21, color: colors.ink },
-  small: { fontFamily: family.body, fontSize: 13, lineHeight: 18, color: colors.muted },
-  tiny: { fontFamily: family.body, fontSize: 12, lineHeight: 16, color: colors.muted },
-  /** Labels and references, in drawing capitals: "NEEDS YOU", "PO-0005". */
-  label: { fontFamily: family.monoMedium, fontSize: 10, lineHeight: 14, letterSpacing: 1.1, textTransform: 'uppercase' as const, color: colors.muted },
+  /** The page's one big word. */
+  display: { fontFamily: family.display, fontSize: 32, lineHeight: 38, color: colors.ink },
+  title: { fontFamily: family.display, fontSize: 24, lineHeight: 30, color: colors.ink },
+  heading: { fontFamily: family.display, fontSize: 18, lineHeight: 24, color: colors.ink },
+  body: { fontFamily: family.body, fontSize: 16, lineHeight: 23, color: colors.ink },
+  strong: { fontFamily: family.semi, fontSize: 16, lineHeight: 22, color: colors.ink },
+  small: { fontFamily: family.body, fontSize: 14, lineHeight: 20, color: colors.muted },
+  tiny: { fontFamily: family.body, fontSize: 14, lineHeight: 19, color: colors.muted },
+  /** A small head or a field's name: "Needs you", "How much". Plain words, never capitals (MOB-73). */
+  label: { fontFamily: family.semi, fontSize: 14, lineHeight: 19, color: colors.muted },
   /** A figure: a count, a quantity, a reference. */
-  figure: { fontFamily: family.mono, fontSize: 14, lineHeight: 18, color: colors.ink, ...tabular },
-  bigFigure: { fontFamily: family.display, fontSize: 30, lineHeight: 32, color: colors.ink, ...tabular },
-  button: { fontFamily: family.display, fontSize: 16, letterSpacing: 0.3 },
+  figure: { fontFamily: family.semi, fontSize: 16, lineHeight: 21, color: colors.ink, ...tabular },
+  bigFigure: { fontFamily: family.display, fontSize: 24, lineHeight: 30, color: colors.ink, ...tabular },
+  button: { fontFamily: family.display, fontSize: 16 },
 }

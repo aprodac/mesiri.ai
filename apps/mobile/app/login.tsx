@@ -64,7 +64,7 @@ export default function Login() {
               <View style={styles.dot} />
             </View>
             <Label tone="light">{t.siteApp}</Label>
-            <Text style={styles.signIn}>{t.signInTitle.toUpperCase()}</Text>
+            <Text style={styles.signIn}>{t.signInTitle}</Text>
             <Text style={[font.body, { color: colors.blueprintSoft }]}>{t.signInLead}</Text>
           </TitleBlock>
 
@@ -151,8 +151,8 @@ const styles = StyleSheet.create({
   langs: { flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end' },
   mark: { gap: 6, paddingTop: space.xl, paddingBottom: space.md },
   wordRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  word: { fontFamily: family.display, fontSize: 30, lineHeight: 32, letterSpacing: 0.3, color: '#fff' },
-  signIn: { fontFamily: family.display, fontSize: 40, lineHeight: 42, letterSpacing: 0.5, color: '#fff', marginTop: space.md },
+  word: { fontFamily: family.display, fontSize: 30, lineHeight: 32, color: '#fff' },
+  signIn: { fontFamily: family.display, fontSize: 40, lineHeight: 42, color: '#fff', marginTop: space.md },
   dot: { width: 9, height: 9, borderRadius: 1, backgroundColor: colors.brand, marginBottom: 6 },
   input: {
     height: 56,

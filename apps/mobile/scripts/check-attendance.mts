@@ -1,6 +1,6 @@
 // MOB-16: the attendance form's rules (src/lib/attendance.ts) against the way the API counts a day. Run: pnpm check
 import assert from 'node:assert/strict'
-import { dayRows, heads, lastCrew, linesToSave, newRow, withSaid, type AttendanceLine, type AttendanceReport } from '../src/lib/attendance.ts'
+import { dayRows, heads, lastCrew, linesToSave, newRow, type AttendanceLine, type AttendanceReport } from '../src/lib/attendance.ts'
 
 const trade = (t: string, n: number, more: Partial<AttendanceLine> = {}): AttendanceLine => ({ worker_id: null, worker_name: null, trade: t, headcount: n, ...more })
 const person = (id: string, name: string, more: Partial<AttendanceLine> = {}): AttendanceLine => ({ worker_id: id, worker_name: name, trade: 'mason', headcount: 1, ...more })
@@ -49,15 +49,6 @@ const cases: Record<string, () => void> = {
     const more = [...rows, { ...newRow(person('2', 'Anu')), came: 'absent' as const }, { ...newRow(trade('helper', 1)), count: 0 }]
     assert.deepEqual(linesToSave(more).map((l) => l.worker_name ?? l.trade), ['Ravi', 'mason'])
     assert.equal(heads(more), 2)
-  },
-  'said on top: the same trade takes the new figure, a new one is added, the wage stays': () => {
-    const { rows } = dayRows([report('a', D, '03:00', [trade('mason', 6, { daily_wage: 900 }), trade('helper', 8)])])
-    const out = withSaid(rows, [trade('mason', 5, { daily_wage: null }), trade('plumber', 1)])
-    assert.deepEqual(linesToSave(out).map((l) => [l.trade, l.headcount, l.daily_wage]), [['mason', 5, 900], ['helper', 8, undefined], ['plumber', 1, undefined]])
-  },
-  'a name matches with or without its register id': () => {
-    const { rows } = dayRows([report('a', D, '03:00', [person('1', 'Ravi')])])
-    assert.equal(withSaid(rows, [{ worker_id: null, worker_name: ' ravi', trade: 'mason', headcount: 1, attendance_status: 'half_day' }]).length, 1)
   },
 }
 let bad = 0

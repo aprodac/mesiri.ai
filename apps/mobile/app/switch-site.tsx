@@ -60,5 +60,5 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: colors.ground, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: space.lg, gap: space.lg },
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.field, alignSelf: 'center' },
   place: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, borderBottomWidth: 1, borderBottomColor: colors.line },
-  name: { fontFamily: family.displaySemi, fontSize: 18, letterSpacing: -0.2, color: colors.inkSoft },
+  name: { fontFamily: family.displaySemi, fontSize: 18, color: colors.inkSoft },
 })

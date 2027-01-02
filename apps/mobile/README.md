@@ -1,7 +1,7 @@
 # Mesiri mobile app (site engineer)
 
-The site engineer's day on a phone: **Today** (the site's day as rows), **Work** (the week's plan, tasks, problems), **Stock**, **More**,
-and the mic in the middle of the bottom bar that speaks to the same Mesiri as WhatsApp.
+The site engineer's day on a phone: **Today** (the site's day as pictures to tap), **Work** (the week's plan, tasks, problems), **Stock**, **More**,
+and Add in the middle of the bottom bar.
 Design and build order: [docs/plans/mobile-site-engineer-plan.md](../../docs/plans/mobile-site-engineer-plan.md)
 (tracker section MOB).
 
@@ -19,8 +19,7 @@ Without `EXPO_PUBLIC_API_URL` the app talks to production (`https://api.whatsapp
 After changing it, start with `--clear`: Metro caches the old value.
 
 To look at the screens in a browser (Chromium at 390 px): `npx expo export --clear --platform web`, then serve
-`dist/`. The browser build is for looking only: Chrome records WebM, which the voice route refuses; phones
-record m4a, which it takes.
+`dist/`. The browser build is for looking only.
 
 ## The look: the blueprint system (MOB-14, 22 Nov 2026)
 
@@ -28,24 +27,23 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 `src/theme.ts`, parts in `src/components/ui.tsx`; new screens use those, never their own colours or sizes.
 
 - **Colours, one job each:** paper `#f8f7f3` (ground), white cards, drawing ink `#15233f` (words, structure, the
-  bottom bar, navy actions), blueprint `#1e3a6e` (the one hero per screen; its drawing grid only on Today's title
-  block), highlighter yellow `#ffd23f` (do this now), brick `#c4472f` (something is wrong).
+  bottom bar, navy actions), blueprint `#1e3a6e` (the one hero per screen), highlighter yellow `#ffd23f` (do this now), brick `#c4472f` (something is wrong).
 - **Four cues, the same everywhere:**
   - `CategoryTile`: what kind of thing (people, work, materials, machines, problems, photos, weather), one tinted tile
     and icon each (`category` in the theme).
   - `StateMark`: what state, by shape and colour: done ✓, to tell (dashed), needs attention !, waiting, not saved yet
-    (dashed yellow), from your voice.
-  - `TimeChip`: how urgent: solid = act now (OVERDUE, TODAY, ANSWERED), outlined = know it (TOMORROW, OPEN).
+    (dashed yellow).
+  - `TimeChip`: how urgent: solid = act now (late, today, answered), outlined = know it (tomorrow, open).
   - Actions: **one `accent` (yellow) button per screen**, `primary` navy on a card, `secondary` outline, `text` to look;
     `MesiriPanel` whenever Mesiri talks.
-- **Soft shapes:** cards 18–22 px, pill buttons and chips. The bottom bar is a floating ink pill with the yellow mic.
-- **Type:** Archivo Narrow headings (swap in `family`), Archivo text, JetBrains Mono for figures and references.
+- **Soft shapes:** cards 18–22 px, pill buttons and chips. The bottom bar is dark: an icon with its word for each tab, and the yellow Add.
+- **Type:** Archivo only (MOB-73): little under 14 px, nothing in capitals, a picture before words.
   Malayalam falls back to the phone's Noto Sans.
 
 ## Attendance and quick add (MOB-16, 29 Dec 2026)
 
-- **Quick add**: hold the mic, or Add on Today. Machines have no form yet: they go through Speak.
-- **Camera** (MOB-17): Photo on Quick add, the camera on Speak (hold it to choose from the phone), Photos and Today. The photo is shrunk to 1600 px, sent through the outbox to `POST /assistant/messages/photo`, and Mesiri shows what it read, to Save.
+- **Add** (`quick-add.tsx`, the yellow + in the bar): every kind of entry as a picture (`ActionTile`, the same as on Today).
+- **Camera** (MOB-17, MOB-72): `app/photo.tsx`, from Add, Photos and Today. The photo is shrunk to 1600 px, sent through the outbox to `POST /assistant/messages/photo`, and Mesiri shows what it read, to Save. There is no voice in the app; voice notes are for WhatsApp.
 - **Photos by hand** (MOB-49): on the Work done form, or on today's work from the Photos page (`app/work-photos.tsx`). No AI reads
   them. The outbox saves the work, then sends each photo by itself (`photoUris`) to `/progress/activities/{id}/photos`.
 - **Attendance** opens on what was told today, else on the last crew (up to 14 days back), and saves one report that
@@ -72,15 +70,14 @@ Design: canvas page V4 and [mobile-ux-v2-plan.md](../../docs/plans/mobile-ux-v2-
 
 | | |
 |---|---|
-| `app/` | Screens (expo-router): `(app)/` the four tabs, `speak.tsx`, `switch-site.tsx`, `quick-add.tsx`, `day/[section].tsx`, `form/[kind].tsx`, `attendance.tsx`, `approval/[kind].tsx`, `duty.tsx` (check in), `team/` (the office's view of site engineers), `login.tsx` |
+| `app/` | Screens (expo-router): `(app)/` the four tabs, `photo.tsx`, `switch-site.tsx`, `quick-add.tsx`, `day/[section].tsx`, `form/[kind].tsx`, `attendance.tsx`, `approval/[kind].tsx`, `duty.tsx` (check in), `team/` (the office's view of site engineers), `login.tsx` |
 | `src/lib/mesiri.ts` | The API routes the app uses, with their shapes |
 | `src/lib/session.tsx` | Who is signed in; the working site |
 | `src/lib/day.ts` | The site's day as Today's rows |
 | `src/lib/attendance.ts` | The attendance form's rules: which reports count, the last crew, what a save sends (`pnpm check`) |
 | `src/lib/tracker.ts` | On duty (MOB-26): what the phone notes between check-in and check-out, and what waits for signal. `EXPO_PUBLIC_DUTY_EVERY_MS` shortens the 5 minutes for a test build |
 | `src/lib/i18n.tsx` | The app's words, English and Malayalam |
-| `src/lib/recorder.ts` | Voice note settings (AAC in .m4a, mono, 16 kHz, up to 60 s) |
-| `src/theme.ts` | Brand colours and sizes (48 px touch targets, 56 px main actions, 72 px mic) |
+| `src/theme.ts` | Colours, type and sizes (48 px touch targets, 54 px main actions) |
 
 `react`, `react-dom` and `react-native` are pinned to what Expo 54 expects (19.1.0 / 0.81.5); the dashboard
 uses a newer React, and a mismatch renders nothing.

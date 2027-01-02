@@ -1,5 +1,9 @@
 # Mobile app, part 2: a site engineer's whole day, well arranged
 
+> **2 Jan 2027 (Ilan):** voice is out of the app (MOB-72) and the home page, type and bottom bar were redone for
+> reading at a glance (MOB-73). Where this plan speaks of the mic, Speak, the drawing grid, capitals or the mono font,
+> `apps/mobile/src/theme.ts` and the README are what holds now.
+
 > Asked 22 Nov 2026 (in session): *"so now every important pages and all for site engineer is there in this? but i
 > think ui still needs a more improvement overall. our main thing should be ui and the ux, feature rich ux, layouting
 > and arrangement all well thought and very easy to use … it lacks a third colour or life to feel balanced."*

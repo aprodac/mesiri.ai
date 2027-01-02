@@ -10,20 +10,19 @@
       "supportsTablet": false,
       "bundleIdentifier": "ai.mesiri.site",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "Mesiri listens to your voice notes about the site, in Malayalam, English or any language you speak."
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "ai.mesiri.site",
       "permissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
         "android.permission.VIBRATE",
         "android.permission.POST_NOTIFICATIONS"
       ],
       "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
       ],
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
@@ -36,12 +35,6 @@
       "expo-router",
       "expo-secure-store",
       "expo-localization",
-      [
-        "expo-audio",
-        {
-          "microphonePermission": "Mesiri listens to your voice notes about the site, in Malayalam, English or any language you speak."
-        }
-      ],
       [
         "expo-location",
         {
@@ -57,7 +50,7 @@
         {
           "cameraPermission": "Mesiri takes a photo when you check in at a site, and photos of the site.",
           "photosPermission": "Mesiri attaches the site photos you choose.",
-          "microphonePermission": "Mesiri listens to your voice notes about the site, in Malayalam, English or any language you speak."
+          "microphonePermission": false
         }
       ],
       [

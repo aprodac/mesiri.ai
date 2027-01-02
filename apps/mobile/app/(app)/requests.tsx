@@ -13,7 +13,7 @@ import { Button, Card, CategoryTile, Label, Loading, Notice, PageHero, Screen, S
 import { colors, family, font, space } from '../../src/theme'
 
 // What this site asked for, and the office's answer; a tap opens one (MOB-40). Asking is a form
-// (MOB-44) or by voice.
+// (MOB-44).
 
 /** A request's status in the cue system: waiting = the waiting mark; ordered / sent = ANSWERED (solid blueprint);
  * received = done; not approved = brick; cancelled = outlined. */
@@ -62,7 +62,7 @@ export default function Requests() {
             <Card>
               {items.map((r, i) => {
                 const st = STATUS[r.status] ?? STATUS.waiting
-                const word = (t.status[r.status] ?? r.status).toUpperCase()
+                const word = (t.status[r.status] ?? r.status)
                 return (
                   <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/request/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.sand }]}>
                     <CategoryTile cat="material" size={36} />
@@ -92,6 +92,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 12, paddingBottom: 24, gap: space.lg },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.md, paddingVertical: 14 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
-  ref: { fontFamily: family.mono, fontSize: 11, color: colors.muted },
-  what: { fontFamily: family.display, fontSize: 17, lineHeight: 21, letterSpacing: 0.2, color: colors.ink },
+  ref: { fontFamily: family.medium, fontSize: 14, color: colors.muted },
+  what: { fontFamily: family.display, fontSize: 17, lineHeight: 21, color: colors.ink },
 })

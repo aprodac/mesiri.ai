@@ -51,7 +51,7 @@ function Rows({ label, rows }: { label: string; rows: Quotation[] }) {
             <View style={{ flex: 1, gap: 4, alignItems: 'flex-start' }}>
               <Text style={font.small}>{[x.ref, x.site_name, day(x.created_at)].join(' · ')}</Text>
               <Text style={font.strong}>{x.lines.map((l) => l.material).join(', ')}</Text>
-              <TimeChip urgency={x.status === 'ready' ? 'today' : x.status === 'awarded' ? 'answered' : 'tomorrow'} label={t.quotes.status[x.status].toUpperCase()} />
+              <TimeChip urgency={x.status === 'ready' ? 'today' : x.status === 'awarded' ? 'answered' : 'tomorrow'} label={t.quotes.status[x.status]} />
               {x.status === 'open' || x.status === 'ready' ? <Text style={font.small}>{t.quotes.came(x.counts.quoted, x.suppliers.length - x.counts.declined)}</Text> : null}
             </View>
             <ChevronRight size={18} color={colors.muted} />

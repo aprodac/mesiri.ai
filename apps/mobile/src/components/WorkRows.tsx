@@ -44,7 +44,7 @@ export function ActivityRow({ a, first }: { a: Activity; first?: boolean }) {
           <Text style={styles.name} numberOfLines={2}>
             {a.name}
           </Text>
-          <TimeChip urgency={STATE_CHIP[a.state] ?? 'tomorrow'} label={chip.toUpperCase()} />
+          <TimeChip urgency={STATE_CHIP[a.state] ?? 'tomorrow'} label={chip} />
         </View>
         <Progress value={a.progress} expected={a.expected} warn={behind} />
         <Text style={font.tiny}>{detail}</Text>
@@ -59,10 +59,10 @@ export function useDue(today: string): (task: Task) => { urgency: Urgency; label
   const date = useShortDate()
   return (task) =>
     task.overdue
-      ? { urgency: 'overdue', label: t.work.lateBy(task.days_late).toUpperCase() }
+      ? { urgency: 'overdue', label: t.work.lateBy(task.days_late) }
       : task.due_date === today
-        ? { urgency: 'today', label: t.work.dueToday.toUpperCase() }
-        : { urgency: 'tomorrow', label: (task.due_date ? t.work.due(date(task.due_date)) : t.work.noDue).toUpperCase() }
+        ? { urgency: 'today', label: t.work.dueToday }
+        : { urgency: 'tomorrow', label: (task.due_date ? t.work.due(date(task.due_date)) : t.work.noDue) }
 }
 
 export function TaskRow({ task, today, first, given }: { task: Task; today: string; first?: boolean; /** One the person gave: says who has it. */ given?: boolean }) {
@@ -102,7 +102,7 @@ export function ProblemRow({ issue, first }: { issue: Issue; first?: boolean }) 
           {words(issue.issue_type)} · {t.work.since(date(issue.occurred_at))}
         </Text>
       </View>
-      {serious ? <TimeChip urgency="overdue" label={words(issue.severity).toUpperCase()} /> : null}
+      {serious ? <TimeChip urgency="overdue" label={words(issue.severity)} /> : null}
     </Pressable>
   )
 }
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
   main: { flex: 1, minWidth: 0, gap: 5 },
   top: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  name: { fontFamily: family.display, fontSize: 17, lineHeight: 21, letterSpacing: 0.2, color: colors.ink, flexShrink: 1 },
+  name: { fontFamily: family.display, fontSize: 17, lineHeight: 21, color: colors.ink, flexShrink: 1 },
   bar: { height: 6, backgroundColor: colors.lineSoft, borderRadius: 3 },
   fill: { height: 6, borderRadius: 3 },
   tick: { position: 'absolute', top: -2, width: 2, height: 10, backgroundColor: colors.solid },

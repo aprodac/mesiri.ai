@@ -1,7 +1,7 @@
 import type { Href } from 'expo-router'
 import type { Section } from './day'
 
-/** The rows of the day with a form of their own (MOB-05, 16, 18); the rest are told by voice or on their own page. */
+/** The rows of the day with a form of their own (MOB-05, 16, 18); the rest are told on their own page. */
 export const FORMS: Partial<Record<Section, Href>> = {
   labour: '/attendance',
   work: { pathname: '/form/[kind]', params: { kind: 'work' } },

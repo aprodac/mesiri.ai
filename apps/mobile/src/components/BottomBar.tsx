@@ -1,18 +1,17 @@
 import * as React from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs'
-import { Hammer, House, Menu, Mic, Package, Stamp } from 'lucide-react-native'
+import { Hammer, House, Menu, Package, Plus, Stamp } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
-import { colors, MIC, radius } from '../theme'
+import { colors, family, radius } from '../theme'
 import { useWords } from '../lib/i18n'
-import { buzz } from '../lib/buzz'
 import { isOffice, waitingQuery } from '../lib/approvals'
 import { useSession } from '../lib/session'
 
-// The floating drawing-ink pill (canvas V4): round tab buttons, the one you are on sits on paper; the yellow mic in
-// the middle, the same place on every screen. A small yellow dot on a tab means something there needs you.
+// The dark bar: an icon with its word for each tab, the one you are on in white, and the yellow Add in the middle, the
+// same place on every screen. A number on Approvals is what waits on you.
 
 const ICONS: Record<string, typeof House> = {
   index: House,
@@ -22,7 +21,7 @@ const ICONS: Record<string, typeof House> = {
   more: Menu,
 }
 
-export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps) {
+export function BottomBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { t } = useWords()
@@ -36,7 +35,7 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
   const tab = (route: (typeof tabs)[number]) => {
     const focused = state.routes[state.index]?.key === route.key
     const Icon = ICONS[route.name]
-    const badge = (route.name === 'approvals' && !!waiting.data?.total) || (descriptors[route.key]?.options as { tabBarBadge?: unknown } | undefined)?.tabBarBadge
+    const count = route.name === 'approvals' ? waiting.data?.total : 0
     return (
       <Pressable
         key={route.key}
@@ -50,32 +49,29 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
         style={styles.slot}
       >
         <View style={[styles.tab, focused && styles.tabOn]}>
-          <Icon size={22} color={focused ? colors.onBrand : colors.blueprintMid} strokeWidth={2} />
-          {badge ? <View style={styles.badge} /> : null}
+          <Icon size={24} color={focused ? colors.onBrand : '#fff'} strokeWidth={2} />
+          {count ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+            </View>
+          ) : null}
         </View>
+        <Text numberOfLines={1} style={[styles.word, focused && styles.wordOn]}>
+          {labels[route.name]}
+        </Text>
       </Pressable>
     )
   }
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <View style={styles.pill}>
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View style={styles.bar}>
         {tabs.slice(0, 2).map(tab)}
-        <View style={styles.slot}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t.speakToMesiri}
-            accessibilityHint={t.quickAdd}
-            onPress={() => {
-              buzz('mic')
-              router.push('/speak')
-            }}
-            onLongPress={() => router.push('/quick-add')}
-            style={({ pressed }) => [styles.mic, pressed && { transform: [{ scale: 0.94 }] }]}
-          >
-            <Mic size={24} color={colors.onBrand} strokeWidth={2.3} />
-          </Pressable>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={t.add} onPress={() => router.push('/quick-add')} style={({ pressed }) => [styles.slot, pressed && { opacity: 0.7 }]}>
+          <View style={styles.add}>
+            <Plus size={28} color={colors.onBrand} strokeWidth={2.6} />
+          </View>
+        </Pressable>
         {tabs.slice(2).map(tab)}
       </View>
     </View>
@@ -83,11 +79,14 @@ export function BottomBar({ state, navigation, descriptors }: BottomTabBarProps)
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.ground, paddingHorizontal: 14, paddingTop: 8 },
-  pill: { height: 68, borderRadius: radius.pill, backgroundColor: colors.bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 },
-  slot: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 68 },
-  tab: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  wrap: { backgroundColor: colors.ground, paddingHorizontal: 12, paddingTop: 8 },
+  bar: { height: 76, borderRadius: radius.xl, backgroundColor: colors.bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
+  slot: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 76, gap: 4 },
+  tab: { width: 56, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: '#fff' },
-  badge: { position: 'absolute', top: 8, right: 9, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.brand, borderWidth: 2, borderColor: colors.bar },
-  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  word: { fontFamily: family.medium, fontSize: 12.5, lineHeight: 17, color: colors.blueprintSoft, maxWidth: '100%' },
+  wordOn: { fontFamily: family.display, color: '#fff' },
+  badge: { position: 'absolute', top: -4, right: 2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: family.display, fontSize: 12, color: colors.onBrand },
+  add: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
 })

@@ -53,7 +53,7 @@ export default function RequestPage() {
           {it ? (
             <>
               <View style={{ alignItems: 'flex-start', gap: space.sm }}>
-                <TimeChip urgency={urgency} label={(t.status[it.status] ?? it.status).toUpperCase()} />
+                <TimeChip urgency={urgency} label={(t.status[it.status] ?? it.status)} />
                 {it.needed_by ? <Label>{t.neededBy(date(it.needed_by))}</Label> : null}
                 {it.requested_by_name ? <Label>{r.askedBy(it.requested_by_name, date(it.created_at))}</Label> : null}
                 {it.purpose ? <Text style={font.body}>{it.purpose}</Text> : null}

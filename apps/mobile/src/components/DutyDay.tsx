@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   pad: { padding: space.md, gap: space.sm },
   top: { flexDirection: 'row', gap: space.md },
   figure: { ...font.bigFigure },
-  mono: { fontFamily: family.mono, fontSize: 12, color: colors.muted },
+  mono: { fontFamily: family.medium, fontSize: 14, color: colors.muted },
   photo: { width: 84, height: 112, borderRadius: radius.md, backgroundColor: colors.sand },
   spell: { flexDirection: 'row', gap: space.md, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.lineSoft },
   input: { minHeight: 48, borderWidth: 1, borderColor: colors.field, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: family.body, fontSize: 16, color: colors.ink, backgroundColor: colors.card },

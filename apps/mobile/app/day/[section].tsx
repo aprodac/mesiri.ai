@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { tradeName } from '../../src/lib/attendance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, ChevronRight, ClipboardPen, Images, Keyboard, Mic } from 'lucide-react-native'
+import { Camera, ChevronRight, ClipboardPen, Images } from 'lucide-react-native'
 import { useWords } from '../../src/lib/i18n'
 import { fetchSiteDay, setConditions, type Weather } from '../../src/lib/mesiri'
 import { todayFor, useSession, useSite } from '../../src/lib/session'
@@ -15,7 +15,7 @@ import { PhotoStrip, useDayPhotos } from '../../src/components/PhotoStrip'
 import { BackHeader, Button, Card, CategoryTile, Chip, Label, Loading, Notice, Screen, SectionHead, StateMark } from '../../src/components/ui'
 import { colors, family, font, space } from '../../src/theme'
 
-// One row of Today opened: what was told for it today, and the way to tell more (speak or type).
+// One row of Today opened: what was told for it today, and the way to tell more.
 // Weather is a direct tap, saved through the site day's own route (PATCH conditions).
 
 const num = (v: string | null | undefined) => Number(v ?? 0) || 0
@@ -156,11 +156,11 @@ export default function DaySection() {
           </View>
         ) : null}
 
-        <SectionHead label={t.tellMore} />
+        {FORMS[section] || section === 'photos' ? <SectionHead label={t.tellMore} /> : null}
         {section === 'photos' ? (
           <>
-            <Button kind="accent" label={t.takePhoto} icon={<Camera size={20} color={colors.onBrand} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'camera' } })} />
-            <Button kind="secondary" label={t.fromPhone} icon={<Images size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push({ pathname: '/speak', params: { photo: 'library' } })} />
+            <Button kind="accent" label={t.takePhoto} icon={<Camera size={20} color={colors.onBrand} strokeWidth={2} />} onPress={() => router.push({ pathname: '/photo', params: { from: 'camera' } })} />
+            <Button kind="secondary" label={t.fromPhone} icon={<Images size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push({ pathname: '/photo', params: { from: 'library' } })} />
             <Text style={font.small}>{t.photoHelp}</Text>
           </>
         ) : null}
@@ -172,13 +172,6 @@ export default function DaySection() {
             onPress={() => router.push(FORMS[section] as Href)}
           />
         ) : null}
-        <Button
-          kind={FORMS[section] || section === 'photos' ? 'secondary' : 'accent'}
-          label={t.speakToMesiri}
-          icon={<Mic size={20} color={colors.ink} strokeWidth={2} />}
-          onPress={() => router.push('/speak')}
-        />
-        <Button kind="secondary" label={t.typeInstead} icon={<Keyboard size={20} color={colors.ink} />} onPress={() => router.push({ pathname: '/speak', params: { typing: '1' } })} />
       </ScrollView>
     </Screen>
   )
@@ -188,6 +181,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 12, paddingBottom: 32, gap: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: 10 },
-  title: { fontFamily: family.displaySemi, fontSize: 16, lineHeight: 21, letterSpacing: -0.2, color: colors.ink },
+  title: { fontFamily: family.displaySemi, fontSize: 16, lineHeight: 21, color: colors.ink },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
 })

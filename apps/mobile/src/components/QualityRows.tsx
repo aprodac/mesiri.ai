@@ -25,7 +25,7 @@ export function CheckRow({ check, first }: { check: Check; first?: boolean }) {
         <Text style={styles.name} numberOfLines={2}>{check.title}</Text>
         <Text style={font.tiny}>{[check.ref, check.place_name, check.created_by_name].filter(Boolean).join(' · ')}</Text>
       </View>
-      <TimeChip urgency={chip[0]} label={chip[1].toUpperCase()} />
+      <TimeChip urgency={chip[0]} label={chip[1]} />
     </Pressable>
   )
 }
@@ -35,11 +35,11 @@ export function useCubeChip(): (c: Cube) => { urgency: Urgency; label: string } 
   const date = useShortDate()
   const q = t.quality
   return (c) => {
-    if (c.state === 'passed') return { urgency: 'tomorrow', label: q.passed.toUpperCase() }
-    if (c.state === 'low') return { urgency: 'overdue', label: q.low.toUpperCase() }
-    if (c.state === 'due') return { urgency: 'today', label: q.dueNow(c.due_age as number).toUpperCase() }
-    if (c.state === 'early_low') return { urgency: 'open', label: q.earlyLow.toUpperCase() }
-    return { urgency: 'tomorrow', label: (c.due_on ? q.testOn(c.due_age as number, date(c.due_on)) : '').toUpperCase() }
+    if (c.state === 'passed') return { urgency: 'tomorrow', label: q.passed }
+    if (c.state === 'low') return { urgency: 'overdue', label: q.low }
+    if (c.state === 'due') return { urgency: 'today', label: q.dueNow(c.due_age as number) }
+    if (c.state === 'early_low') return { urgency: 'open', label: q.earlyLow }
+    return { urgency: 'tomorrow', label: (c.due_on ? q.testOn(c.due_age as number, date(c.due_on)) : '') }
   }
 }
 
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 68, paddingHorizontal: space.md, paddingVertical: 12 },
   line: { borderTopWidth: 1, borderTopColor: colors.lineSoft },
   main: { flex: 1, minWidth: 0, gap: 5 },
-  name: { fontFamily: family.display, fontSize: 17, lineHeight: 21, letterSpacing: 0.2, color: colors.ink },
+  name: { fontFamily: family.display, fontSize: 17, lineHeight: 21, color: colors.ink },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   photo: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.doneSoft },
 })

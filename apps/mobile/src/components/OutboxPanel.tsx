@@ -7,7 +7,7 @@ import { useOutbox, useSignal, type OutboxItem } from '../lib/outbox'
 import { useWords } from '../lib/i18n'
 import { colors, family, font, radius, space, TOUCH } from '../theme'
 
-// MOB-07 on Today: what waits on the phone for signal, the answers that came for notes sent later, and anything
+// MOB-07 on Today: what waits on the phone for signal, the answers that came for photos sent later, and anything
 // the API refused (with its reason, to try again or discard). Nothing here goes away without the person seeing it.
 
 export function OutboxPanel() {
@@ -21,7 +21,7 @@ export function OutboxPanel() {
 
   const when = (x: OutboxItem) =>
     new Date(x.createdAt).toLocaleTimeString(lang === 'ml' ? 'ml-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })
-  const name = (x: OutboxItem) => (x.kind === 'voice' ? `${t.voiceNote} ${x.title}` : x.kind === 'photo' ? [t.photo, x.title].filter(Boolean).join(': ') : x.title)
+  const name = (x: OutboxItem) => (x.kind === 'photo' ? [t.photo, x.title].filter(Boolean).join(': ') : x.title)
 
   return (
     <View style={{ gap: space.sm }}>
@@ -38,14 +38,14 @@ export function OutboxPanel() {
         <Pressable
           key={x.id}
           accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/speak', params: { from: x.id } })}
+          onPress={() => router.push({ pathname: '/photo', params: { answer: x.id } })}
           style={({ pressed }) => [styles.card, styles.answered, pressed && { opacity: 0.7 }]}
         >
           <View style={styles.mesiriMark}>
             <Text style={styles.mesiriM}>M</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <TimeChip urgency="answered" label={t.answered.toUpperCase()} />
+            <TimeChip urgency="answered" label={t.answered} />
             <Text style={font.tiny} numberOfLines={1}>
               {[name(x), when(x), x.place].filter(Boolean).join(' · ')}
             </Text>

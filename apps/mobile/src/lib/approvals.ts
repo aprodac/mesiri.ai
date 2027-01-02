@@ -71,6 +71,14 @@ export function daysWaited(since: string | null, today: string): number {
 export const num = (v: string | number | null | undefined) => Number(v ?? 0) || 0
 export const show = (v: string | number | null | undefined) => String(+num(v).toFixed(2))
 /** Rupees as the company writes them: ₹1,25,000. */
+/** An amount to read at a glance: ₹4 Cr, ₹1.25 L, ₹45,000. */
+export function rupeesShort(v: string | number | null | undefined): string {
+  const n = num(v)
+  const a = Math.abs(n)
+  // By what it rounds to: ₹99,99,999 is ₹1 Cr, never ₹100 L.
+  const [by, word] = a >= 9_999_500 ? [10_000_000, ' Cr'] : a >= 100_000 ? [100_000, ' L'] : [1, '']
+  return `${n < 0 ? '−' : ''}₹${(a / by).toLocaleString('en-IN', { maximumFractionDigits: by === 1 ? 0 : 2 })}${word}`
+}
 export const rupees = (v: string | number | null | undefined) => `${num(v) < 0 ? '−' : ''}₹${Math.abs(num(v)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 
 // ── What a decision is made on ──────────────────────────────────────────────

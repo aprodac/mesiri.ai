@@ -4,25 +4,25 @@ import NetInfo from '@react-native-community/netinfo'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, base64Of, fileBody } from './api'
-import { newKey, saveRecord, sendPhoto, sendTap, sendText, sendVoice, type AssistantResponse } from './mesiri'
+import { newKey, saveRecord, sendPhoto, sendTap, sendText, type AssistantResponse } from './mesiri'
 import { getValue, setValue } from './storage'
 import { useSession } from './session'
 import { useOnline } from './online'
 import { buzz } from './buzz'
 import { stampSent } from './tracker'
 
-// MOB-07: nothing said or filled in on site is lost for want of signal. Every voice note, typed message and form
-// save goes through this outbox: kept on the phone (the recording copied out of the recorder's cache), sent at once
+// MOB-07: nothing filled in on site is lost for want of signal. Every photo, typed message and form
+// save goes through this outbox: kept on the phone (the photo copied out of the camera's cache), sent at once
 // when there is signal, else when it comes back (signal returns, the app is opened, every 30 s while waiting).
-// Never twice: a voice note, photo (MOB-17) or message carries its own id (the assistant's door answers the same id once,
+// Never twice: a photo (MOB-17) or message carries its own id (the assistant's door answers the same id once,
 // X-Mesiri-Message-Id) and a form save its idempotency key (the API answers the same key with the first record).
-// A queued note's answer, which comes later, waits on Today until it is opened.
+// A queued photo's answer, which comes later, waits on Today until it is opened.
 
-export type OutboxKind = 'voice' | 'photo' | 'text' | 'record'
+export type OutboxKind = 'photo' | 'text' | 'record'
 export type OutboxStatus = 'waiting' | 'sending' | 'answered' | 'failed'
 
 export interface OutboxItem {
-  /** The message id (voice, text) or the idempotency key (record). */
+  /** The message id (photo, text) or the idempotency key (record). */
   id: string
   kind: OutboxKind
   /** Whose it is: only its owner's sign-in sends it. */
@@ -30,7 +30,7 @@ export interface OutboxItem {
   createdAt: number
   /** "Green Villa · Annex": where it was said, for the card on Today. */
   place: string
-  /** What it is, for the card: "Voice note 0:14", the typed words, "Materials in: 20 bags Cement". */
+  /** What it is, for the card: the typed words, "Materials in: 20 bags Cement". */
   title: string
   status: OutboxStatus
   attempts: number
@@ -39,7 +39,6 @@ export interface OutboxItem {
   /** Refused with a question the person can answer yes to (asked already, more than ordered): the field that says so. */
   confirm?: string
   fileUri?: string
-  contentType?: string
   text?: string
   method?: string
   path?: string
@@ -85,7 +84,7 @@ function backoff(attempts: number): number {
 
 const noSignal = (e: unknown) => e instanceof ApiError && e.status === 0
 
-async function keepFile(uri: string, id: string, ext = 'm4a'): Promise<string> {
+async function keepFile(uri: string, id: string, ext: string): Promise<string> {
   if (WEB || !DIR) return uri // the web build is for looking only: its blob lives as long as the tab
   await FileSystem.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => undefined)
   const to = `${DIR}${id}.${ext}`
@@ -131,7 +130,6 @@ interface Outbox {
   pending: number
   /** False after a send found no way through (bars but no data happen on site); true after any send got through. */
   reachable: boolean
-  sendVoice: (uri: string, contentType: string, seconds: number, place: string) => Promise<Sent>
   sendPhoto: (uri: string, caption: string, place: string) => Promise<Sent>
   sendText: (text: string, place: string) => Promise<Sent>
   saveRecord: (r: { method: string; path: string; body: Record<string, unknown>; key: string; removeId?: string | null; title: string; place: string; /** A photo sent in the body as `photo` (MOB-26). */ photoUri?: string | null; /** Its name in the body when not `photo`. */ photoField?: string; /** Sent after the record instead, to this path ({id}: the record's). */ photoTo?: string; /** Photos of the work this saves, sent after it. */ photoUris?: string[]; inOrder?: boolean }) => Promise<Sent>
@@ -204,9 +202,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       update(item.id, { status: 'sending' })
       try {
         let answer: AssistantResponse | null = null
-        if (item.kind === 'voice') {
-          answer = await sendVoice(await fileBody(item.fileUri as string), item.contentType ?? 'audio/mp4', item.id)
-        } else if (item.kind === 'photo') {
+        if (item.kind === 'photo') {
           answer = await sendPhoto(await fileBody(item.fileUri as string), item.text ?? '', item.id)
         } else if (item.kind === 'text') {
           answer = await sendText(item.text as string, item.id)
@@ -308,7 +304,7 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       if (item.kind === 'record') buzz('saved')
       if (item.inOrder && sent.status !== 'queued') void flush() // one that waited behind it
       // MOB-26: on duty, from where it was sent; nothing is read or kept while the mode is off.
-      if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'voice' ? 'Voice note' : item.kind === 'photo' ? 'Photo' : 'Message')
+      if (!item.path?.startsWith('/duty/')) void stampSent(item.kind === 'record' ? item.title : item.kind === 'photo' ? 'Photo' : 'Message')
       if (item.photoUris?.length) void flush()
       return sent
     },
@@ -335,10 +331,6 @@ export function OutboxProvider({ children }: { children: React.ReactNode }) {
       items: items.filter((x) => x.userId === userId),
       pending: items.filter((x) => x.userId === userId && (x.status === 'waiting' || x.status === 'sending')).length,
       reachable,
-      sendVoice: async (uri, contentType, seconds, place) => {
-        const item = base('voice', place, `0:${String(Math.round(seconds)).padStart(2, '0')}`)
-        return submit({ ...item, fileUri: await keepFile(uri, item.id), contentType })
-      },
       sendPhoto: async (uri, caption, place) => {
         const item = base('photo', place, caption)
         return submit({ ...item, fileUri: await keepFile(uri, item.id, 'jpg'), text: caption })

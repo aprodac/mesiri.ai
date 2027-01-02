@@ -57,7 +57,7 @@ export default function QuotePage() {
           {q ? (
             <>
               <View style={{ alignItems: 'flex-start', gap: space.sm }}>
-                <TimeChip urgency={q.status === 'ready' ? 'today' : q.status === 'awarded' ? 'answered' : 'tomorrow'} label={p.status[q.status].toUpperCase()} />
+                <TimeChip urgency={q.status === 'ready' ? 'today' : q.status === 'awarded' ? 'answered' : 'tomorrow'} label={p.status[q.status]} />
                 {q.due_date ? <Text style={font.small}>{p.due(day(q.due_date))}</Text> : null}
               </View>
               {q.status_note ? <Notice tone="info" text={q.status_note} /> : null}

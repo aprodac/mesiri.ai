@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Mic, X } from 'lucide-react-native'
+import { X } from 'lucide-react-native'
 import { useWords } from '../src/lib/i18n'
 import { ApiError } from '../src/lib/api'
 import { num } from '../src/lib/approvals'
@@ -13,7 +13,7 @@ import { Field, Input, SaveBar, Stepper } from '../src/components/FormBits'
 import { BackHeader, Button, Card, Screen } from '../src/components/ui'
 import { colors, font, space } from '../src/theme'
 
-// MOB-44: ask for material without speaking: several items, by when, and what for. The dashboard's own request
+// MOB-44: ask for material: several items, by when, and what for. The dashboard's own request
 // (POST /procurement/requests), through the outbox. Asked for or on order already: the server says so, and it is
 // asked again only when the person says so.
 
@@ -60,7 +60,6 @@ export default function AskPage() {
       <BackHeader cat="material" title={t.askForMaterial} subtitle={current ? `${current.project.name} · ${current.site.name}` : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Button small kind="secondary" label={a.speak} icon={<Mic size={18} color={colors.ink} strokeWidth={2} />} onPress={() => router.replace('/speak')} style={{ alignSelf: 'flex-start' }} />
           {lines.map((l) => (
             <Card key={l.material.id} style={styles.line}>
               <View style={styles.top}>
