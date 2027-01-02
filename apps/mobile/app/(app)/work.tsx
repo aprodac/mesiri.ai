@@ -47,6 +47,7 @@ export default function Work() {
         <Button kind="accent" label={t.work.tellDone} icon={<Plus size={20} color={colors.onBrand} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/form/[kind]', params: { kind: 'work' } })} />
         <Button kind="secondary" label={t.give.title} icon={<ListTodo size={20} color={colors.ink} strokeWidth={2} />} onPress={() => router.push('/give-task')} />
         {part(t.work.thisWeek, schedule, week.length, schedule.data?.activities.length ? t.work.noPlan : t.work.noPlanAtAll, week.map((a, i) => <ActivityRow key={a.id} a={a} first={i === 0} />))}
+        {schedule.data?.activities.length ? <Button small kind="text" label={t.plan.whole} onPress={() => router.push('/plan')} style={{ alignSelf: 'flex-start' }} /> : null}
         {part(t.work.tasks, tasks, tasks.data?.items.length ?? 0, t.work.noTasks, tasks.data?.items.map((x, i) => <TaskRow key={x.id} task={x} today={today} first={i === 0} />))}
         {given.data?.items.length ? part(t.work.given, given, given.data.items.length, '', given.data.items.map((x, i) => <TaskRow key={x.id} task={x} today={today} first={i === 0} given />)) : null}
         {part(t.work.openProblems, issues, issues.data?.length ?? 0, t.work.noProblems, issues.data?.map((x, i) => <ProblemRow key={x.id} issue={x} first={i === 0} />))}

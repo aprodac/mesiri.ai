@@ -26,6 +26,8 @@ export interface Activity {
   expected: number | null
   state: ActivityState
   days_late: number
+  milestone: boolean
+  done: boolean
   assigned_to: string | null
   issues?: { id: string; what: string; severity: string; since: string | null }[]
   lines: PlanLine[]
@@ -34,6 +36,10 @@ export interface Activity {
 export interface Schedule {
   today: string
   activities: Activity[]
+  /** At this pace (the server's own forecast). */
+  summary: { planned_finish: string | null; contract_finish: string | null; forecast_finish: string | null; slip_days: number; progress: number | null }
+  /** Who plans: the server's own rule. */
+  can_edit: boolean
 }
 
 /** Whom a task can be for (GET /tasks/options). The server says who may give one. */
@@ -153,3 +159,28 @@ export const correctIssue = (id: string, change: { issue_type: string; severity:
 export const seeIssue = (id: string) => post<unknown>(`/progress/issues/${id}/acknowledge`, {})
 export const leaveIssue = (id: string, why: string) => post<unknown>(`/progress/issues/${id}/wont-fix`, { resolution_notes: why })
 export const resolveIssue = (id: string, notes: string) => post<unknown>(`/progress/issues/${id}/resolve`, { resolution_notes: notes || null })
+
+/** MOB-70: every work of the plan at every site: being done or late first, then to come, without days, and finished. */
+export function wholePlan(schedule: Schedule | undefined): ['now' | 'coming' | 'unscheduled' | 'done', Activity[]][] {
+  const all = schedule?.activities ?? []
+  const today = schedule?.today ?? ''
+  const going = (a: Activity) => ORDER.includes(a.state) && (a.state !== 'not_started' || (a.start ?? '9') <= today)
+  const byDay = (x: Activity, y: Activity) => (x.start ?? '9').localeCompare(y.start ?? '9')
+  const groups: ['now' | 'coming' | 'unscheduled' | 'done', Activity[]][] = [
+    ['now', all.filter(going).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || (a.end ?? '9').localeCompare(b.end ?? '9'))],
+    ['coming', all.filter((a) => a.state === 'not_started' && !going(a)).sort(byDay)],
+    ['unscheduled', all.filter((a) => a.state === 'unscheduled')],
+    ['done', all.filter((a) => a.state === 'done').sort(byDay)],
+  ]
+  return groups.filter(([, rows]) => rows.length)
+}
+
+export interface PlanChange {
+  moved: { id: string; name: string; start: string; end: string }[]
+  /** How many days the whole project's end moves. */
+  finish_moves: number
+  schedule: Schedule
+}
+/** The works after it that would start too early move with it; `preview` saves nothing and says which. */
+export const changeActivity = (projectId: string, id: string, body: { start?: string; end?: string; done?: boolean; preview?: boolean }) =>
+  patch<PlanChange>(`/projects/${projectId}/schedule/activities/${id}`, body)

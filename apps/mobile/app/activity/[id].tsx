@@ -7,12 +7,13 @@ import { useWords } from '../../src/lib/i18n'
 import { amount } from '../../src/lib/day'
 import { useSite } from '../../src/lib/session'
 import { scheduleQuery, type PlanLine } from '../../src/lib/work'
+import { PlanDays } from '../../src/components/PlanDays'
 import { Progress, useShortDate } from '../../src/components/WorkRows'
 import { BackHeader, Button, Card, Label, Loading, Notice, Screen, SectionHead } from '../../src/components/ui'
 import { colors, font, space } from '../../src/theme'
 
 // MOB-18: one activity of the plan: how far, how far it should be, and its BOQ lines. A tap on a line tells work
-// done on it, with the plan's own name and unit, so it lands on that line.
+// done on it, with the plan's own name and unit, so it lands on that line. MOB-70: who plans changes its days here.
 
 export default function ActivityPage() {
   const { t } = useWords()
@@ -40,6 +41,7 @@ export default function ActivityPage() {
               </Text>
               <Text style={font.small}>{[a.start && a.end ? `${date(a.start)} – ${date(a.end)}` : null, a.assigned_to ? w.byWhom(a.assigned_to) : null].filter(Boolean).join(' · ')}</Text>
             </Card>
+            {schedule.data?.can_edit && current ? <PlanDays key={a.id} projectId={current.project.id} a={a} today={schedule.data.today} /> : null}
             {a.issues?.length ? (
               <View style={{ gap: space.sm }}>
                 <SectionHead label={w.holdsUp} count={a.issues.length} />
